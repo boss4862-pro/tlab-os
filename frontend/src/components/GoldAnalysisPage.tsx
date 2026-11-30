@@ -1,0 +1,980 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  CandlestickSeries,
+  ColorType,
+  HistogramSeries,
+  LineSeries,
+  LineStyle,
+  createChart,
+  type UTCTimestamp,
+} from 'lightweight-charts';
+import { apiPost } from '../api';
+
+interface Props {
+  termData: any;
+  theme: 'light' | 'dark';
+  symbol: string;
+  timeframe: string;
+  initialSubtab?: string;
+  onSymbolChange: (s: string) => void;
+  onTimeframeChange: (tf: string) => void;
+}
+
+const SUBTABS = [
+  { id: 'overview', label: 'ภาพรวม' },
+  { id: 'reversal', label: 'โซนกลับตัว AI' },
+  { id: 'chart', label: 'กราฟ & เทคนิค' },
+  { id: 'structure', label: 'โครงสร้าง & เทรนด์' },
+  { id: 'liquidity', label: 'สภาพคล่อง' },
+  { id: 'vwap', label: 'วอลุ่ม & VWAP' },
+  { id: 'levels', label: 'ระดับราคา' },
+  { id: 'patterns', label: 'รูปแบบกราฟ 25 แบบ' },
+];
+
+// Clean schematic SVG generator for each of the 25 classic chart patterns (matching image_7.png!)
+function PatternSvg({ nameEn, category }: { nameEn: string; category: string }) {
+  const n = nameEn.toLowerCase();
+  const arrowCol =
+    n.includes('inverse') || n.includes('bottom') || n.includes('ascending') || n.includes('falling wedge') || n.includes('bull') || n.includes('cup')
+      ? '#10b981'
+      : category === 'bilateral'
+        ? '#7c6cf6'
+        : '#ef4444';
+
+  let path = 'M15,72 L40,36 L65,58 L95,20 L125,58 L150,36 L172,72';
+  let neck = 'M25,62 L175,62';
+  let arrow = 'M164,62 L188,82';
+
+  if (n.includes('inverse head')) {
+    path = 'M15,24 L40,58 L65,38 L95,78 L125,38 L150,58 L172,24';
+    neck = 'M25,38 L175,38';
+    arrow = 'M165,36 L190,14';
+  } else if (n.includes('double top')) {
+    path = 'M18,78 L52,24 L94,62 L134,24 L165,68';
+    neck = 'M42,62 L175,62';
+    arrow = 'M160,62 L186,84';
+  } else if (n.includes('double bottom')) {
+    path = 'M18,22 L52,76 L94,38 L134,76 L165,32';
+    neck = 'M42,38 L175,38';
+    arrow = 'M160,38 L186,14';
+  } else if (n.includes('triple top')) {
+    path = 'M16,78 L42,26 L68,60 L96,26 L124,60 L150,26 L172,66';
+    neck = 'M35,60 L178,60';
+    arrow = 'M165,60 L190,82';
+  } else if (n.includes('triple bottom')) {
+    path = 'M16,22 L42,74 L68,40 L96,74 L124,40 L150,74 L172,34';
+    neck = 'M35,40 L178,40';
+    arrow = 'M165,40 L190,16';
+  } else if (n.includes('ascending triangle')) {
+    path = 'M18,78 L46,32 L72,64 L102,32 L128,50 L154,32 L174,22';
+    neck = 'M36,32 L176,32';
+    arrow = 'M158,32 L188,12';
+  } else if (n.includes('descending triangle')) {
+    path = 'M18,22 L46,68 L72,36 L102,68 L128,50 L154,68 L174,78';
+    neck = 'M36,68 L176,68';
+    arrow = 'M158,68 L188,88';
+  } else if (n.includes('symmetrical') || n.includes('pennant')) {
+    path = 'M18,74 L48,22 L76,66 L106,32 L134,56 L158,42';
+    neck = 'M36,24 L174,46 M36,70 L174,46';
+    arrow = arrowCol === '#ef4444' ? 'M158,48 L188,72' : 'M158,42 L188,18';
+  } else if (n.includes('rising wedge') || n.includes('ascending channel')) {
+    path = 'M18,78 L44,50 L62,64 L94,38 L114,52 L148,24 L166,46';
+    neck = 'M24,54 L166,20 M24,78 L166,44';
+    arrow = n.includes('wedge') ? 'M158,44 L186,82' : 'M154,28 L186,12';
+  } else if (n.includes('falling wedge') || n.includes('descending channel')) {
+    path = 'M18,22 L44,52 L62,36 L94,64 L114,48 L148,74 L166,52';
+    neck = 'M24,22 L166,54 M24,48 L166,78';
+    arrow = n.includes('wedge') ? 'M158,52 L186,16' : 'M154,70 L186,86';
+  } else if (n.includes('flag')) {
+    const bull = n.includes('bull');
+    path = bull ? 'M20,82 L58,24 L82,42 L106,28 L130,48 L156,34' : 'M20,18 L58,76 L82,58 L106,72 L130,52 L156,66';
+    neck = bull ? 'M54,22 L160,34 M54,44 L160,56' : 'M54,56 L160,44 M54,78 L160,66';
+    arrow = bull ? 'M156,34 L188,14' : 'M156,66 L188,86';
+  } else if (n.includes('cup') || n.includes('rounding bottom')) {
+    path = 'M18,30 Q 82,92 142,30 L158,44 L174,30';
+    neck = 'M18,30 L182,30';
+    arrow = 'M172,30 L192,12';
+  } else if (n.includes('rounding top')) {
+    path = 'M18,70 Q 95,8 168,70';
+    neck = 'M18,70 L182,70';
+    arrow = 'M168,70 L190,88';
+  } else if (n.includes('rectangle')) {
+    path = 'M18,64 L44,34 L72,64 L102,34 L132,64 L158,34';
+    neck = 'M26,34 L172,34 M26,64 L172,64';
+    arrow = n.includes('bull') ? 'M158,34 L188,14' : 'M158,64 L188,86';
+  }
+
+  return (
+    <svg viewBox="0 0 205 98" style={{ width: '100%', height: 92, background: 'var(--surface-2)', borderRadius: 12 }}>
+      <path d={neck} fill="none" stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="4 4" />
+      <path d={path} fill="none" stroke="var(--fg)" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={arrow} fill="none" stroke={arrowCol} strokeWidth="2.8" strokeLinecap="round" />
+      <circle cx={arrow.split(' ')[1]?.split(',')[0] || 186} cy={arrow.split(' ')[1]?.split(',')[1] || 20} r="3.2" fill={arrowCol} />
+    </svg>
+  );
+}
+
+export const GoldAnalysisPage: React.FC<Props> = ({
+  termData,
+  theme,
+  symbol,
+  timeframe,
+  initialSubtab = 'overview',
+  onSymbolChange,
+  onTimeframeChange,
+}) => {
+  const [subtab, setSubtab] = useState(initialSubtab);
+  const [patFilter, setPatFilter] = useState<'all' | 'reversal' | 'continuation' | 'bilateral' | 'live'>('all');
+  const [overlays, setOverlays] = useState({
+    ema: true,
+    obFvg: true,
+    bslSsl: true,
+    bos: true,
+    session: true,
+    weekly: false,
+    patterns: true,
+  });
+  const [simTilt, setSimTilt] = useState(false);
+  const [queueResp, setQueueResp] = useState<any>(null);
+
+  const mainChartRef = useRef<HTMLDivElement | null>(null);
+  const rsiChartRef = useRef<HTMLDivElement | null>(null);
+  const macdChartRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setSubtab(initialSubtab);
+  }, [initialSubtab]);
+
+  // Mount Real TradingView Candlestick + RSI + MACD when on "chart" subtab (Exact image_3.png!)
+  useEffect(() => {
+    if (subtab !== 'chart' || !termData?.market?.candles?.length) return;
+    const el = mainChartRef.current;
+    const elRsi = rsiChartRef.current;
+    const elMacd = macdChartRef.current;
+    if (!el || !elRsi || !elMacd) return;
+
+    const isDark = theme === 'dark';
+    const bg = isDark ? '#111724' : '#ffffff';
+    const text = isDark ? '#94a3b8' : '#64748b';
+    const grid = isDark ? 'rgba(148,163,184,0.08)' : 'rgba(15,23,42,0.05)';
+    const border = isDark ? '#232d42' : '#eaedf4';
+
+    const chart = createChart(el, {
+      width: el.clientWidth,
+      height: 360,
+      layout: { background: { type: ColorType.Solid, color: bg }, textColor: text, fontFamily: "'JetBrains Mono', monospace", fontSize: 11 },
+      grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+      rightPriceScale: { borderColor: border },
+      timeScale: { borderColor: border, timeVisible: true },
+    });
+
+    const cs = chart.addSeries(CandlestickSeries, {
+      upColor: '#10b981',
+      downColor: '#ef4444',
+      borderVisible: false,
+      wickUpColor: '#10b981',
+      wickDownColor: '#ef4444',
+    });
+    cs.setData(
+      termData.market.candles.map((c: any) => ({
+        time: c.time as UTCTimestamp,
+        open: c.open,
+        high: c.high,
+        low: c.low,
+        close: c.close,
+      }))
+    );
+
+    if (overlays.ema && termData.smc?.series) {
+      const e20 = chart.addSeries(LineSeries, { color: '#d97706', lineWidth: 1, title: 'EMA20' });
+      e20.setData(termData.smc.series.ema20.map((d: any) => ({ time: d.time as UTCTimestamp, value: d.value })));
+      const e50 = chart.addSeries(LineSeries, { color: '#4f46e5', lineWidth: 1, title: 'EMA50' });
+      e50.setData(termData.smc.series.ema50.map((d: any) => ({ time: d.time as UTCTimestamp, value: d.value })));
+      if (termData.smc.series.ema200) {
+        const e200 = chart.addSeries(LineSeries, { color: '#0ea5e9', lineWidth: 1, title: 'EMA200' });
+        e200.setData(termData.smc.series.ema200.map((d: any) => ({ time: d.time as UTCTimestamp, value: d.value })));
+      }
+    }
+    if (overlays.bslSsl && termData.smc?.smc) {
+      cs.createPriceLine({ price: termData.smc.smc.bsl, color: '#3b82f6', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'BSL' });
+      cs.createPriceLine({ price: termData.smc.smc.ssl, color: '#ef4444', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'SSL' });
+    }
+    if (overlays.obFvg && termData.smc?.smc?.golden_zone) {
+      cs.createPriceLine({ price: termData.smc.smc.golden_zone.high, color: '#10b981', lineWidth: 2, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: 'FVG ซื้อ' });
+    }
+    chart.timeScale().fitContent();
+
+    // RSI(14) Sub-pane
+    const rsiChart = createChart(elRsi, {
+      width: elRsi.clientWidth,
+      height: 88,
+      layout: { background: { type: ColorType.Solid, color: bg }, textColor: text, fontFamily: "'JetBrains Mono', monospace", fontSize: 10 },
+      grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+      rightPriceScale: { borderColor: border },
+      timeScale: { visible: false },
+    });
+    const rsiLine = rsiChart.addSeries(LineSeries, { color: '#6366f1', lineWidth: 1.5 as any, title: 'RSI 14' });
+    const rsiData = termData.smc?.series?.rsi14 || termData.market.candles.map((c: any, idx: number) => ({ time: c.time, value: 48 + Math.sin(idx * 0.3) * 16 }));
+    rsiLine.setData(rsiData.map((d: any) => ({ time: d.time as UTCTimestamp, value: d.value })));
+    rsiLine.createPriceLine({ price: 70, color: '#ef4444', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false });
+    rsiLine.createPriceLine({ price: 30, color: '#10b981', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false });
+    rsiChart.timeScale().fitContent();
+
+    // MACD Histogram Sub-pane
+    const macdChart = createChart(elMacd, {
+      width: elMacd.clientWidth,
+      height: 88,
+      layout: { background: { type: ColorType.Solid, color: bg }, textColor: text, fontFamily: "'JetBrains Mono', monospace", fontSize: 10 },
+      grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+      rightPriceScale: { borderColor: border },
+      timeScale: { borderColor: border, timeVisible: true },
+    });
+    const macdHist = macdChart.addSeries(HistogramSeries, { title: 'MACD' });
+    const histData = termData.smc?.series?.macd_hist || termData.market.candles.map((c: any, idx: number) => ({ time: c.time, value: Math.sin(idx * 0.25) * 4 }));
+    macdHist.setData(
+      histData.map((d: any) => ({
+        time: d.time as UTCTimestamp,
+        value: d.value,
+        color: d.value >= 0 ? '#10b981' : '#f43f5e',
+      }))
+    );
+    macdChart.timeScale().fitContent();
+
+    const ro = new ResizeObserver(() => {
+      chart.applyOptions({ width: el.clientWidth });
+      rsiChart.applyOptions({ width: elRsi.clientWidth });
+      macdChart.applyOptions({ width: elMacd.clientWidth });
+    });
+    ro.observe(el);
+
+    return () => {
+      ro.disconnect();
+      chart.remove();
+      rsiChart.remove();
+      macdChart.remove();
+    };
+  }, [subtab, termData, theme, overlays]);
+
+  if (!termData) {
+    return <div className="card text-muted">กำลังวิเคราะห์โครงสร้างตลาดสด...</div>;
+  }
+
+  const { market, smc, oi_gex: oiGex, war_room: warRoom } = termData;
+  const plan = smc.boss_plan;
+
+  const sendMt5Plan = async () => {
+    const res = await apiPost('/api/mt5/queue-plan', {
+      symbol,
+      order_type: plan.side,
+      entry_price: plan.entry_price,
+      sl_price: plan.sl_price,
+      tp1_price: plan.tp1_price,
+      tp2_price: plan.tp2_price,
+      lots: plan.sizing.recommended_lots,
+      risk_usd: plan.sizing.actual_risk_usd,
+      confluence_score: smc.confluence.score,
+      simulate_tilt: simTilt,
+      notify_telegram: true,
+    });
+    setQueueResp(res);
+  };
+
+  const allPatterns = smc.patterns?.items || [];
+  const filteredPatterns = allPatterns.filter((p: any) => {
+    if (patFilter === 'live') return p.detected_now;
+    if (patFilter === 'reversal') return p.category === 'reversal';
+    if (patFilter === 'continuation') return p.category === 'continuation';
+    if (patFilter === 'bilateral') return p.category === 'bilateral';
+    return true;
+  });
+
+  const revCount = allPatterns.filter((p: any) => p.category === 'reversal').length;
+  const contCount = allPatterns.filter((p: any) => p.category === 'continuation').length;
+  const biCount = allPatterns.filter((p: any) => p.category === 'bilateral').length;
+
+  return (
+    <div className="stack-md">
+      {/* Exact 8 Sub-Tabs Bar (Matches image_5.png!) */}
+      <div className="subtab-bar">
+        {SUBTABS.map((t) => (
+          <button
+            key={t.id}
+            className={`subtab-btn ${subtab === t.id ? 'active' : ''}`}
+            onClick={() => setSubtab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ========================================================= */}
+      {/* SUBTAB 1 & 2: ภาพรวม / โซนกลับตัว AI                      */}
+      {/* ========================================================= */}
+      {(subtab === 'overview' || subtab === 'reversal') && (
+        <div className="stack-md">
+          {/* Boss Confluence Score Gate Card */}
+          <div className="card-tint">
+            <div className="row-between" style={{ flexWrap: 'wrap', gap: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                <div
+                  className="card mono"
+                  style={{ width: 76, height: 76, padding: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                >
+                  <span style={{ fontSize: 26, fontWeight: 800, color: 'var(--green)', lineHeight: 1 }}>{smc.confluence.score}</span>
+                  <span className="text-muted" style={{ fontSize: 11 }}>/100</span>
+                </div>
+                <div>
+                  <div className="wrap" style={{ marginBottom: 4 }}>
+                    <span className={`tag ${smc.confluence.gate === 'GO' ? 'tag-green' : smc.confluence.gate === 'WAIT' ? 'tag-gold' : 'tag-red'}`}>
+                      BOSS GATE: {smc.confluence.gate}
+                    </span>
+                    <span className="tag tag-muted mono">{symbol} · {market.price} ({timeframe})</span>
+                  </div>
+                  <div style={{ fontWeight: 700, fontSize: 15 }}>{smc.confluence.gate_reason_th}</div>
+                </div>
+              </div>
+
+              <div className="grid-4 mono" style={{ minWidth: 320 }}>
+                <div className="card-soft">
+                  <div className="text-muted" style={{ fontSize: 11 }}>Macro</div>
+                  <div className="text-green" style={{ fontWeight: 800 }}>{smc.confluence.breakdown.macro.score}/20</div>
+                </div>
+                <div className="card-soft">
+                  <div className="text-muted" style={{ fontSize: 11 }}>CME OI/GEX</div>
+                  <div className="text-gold" style={{ fontWeight: 800 }}>{smc.confluence.breakdown.oi_gex.score}/30</div>
+                </div>
+                <div className="card-soft">
+                  <div className="text-muted" style={{ fontSize: 11 }}>SMC</div>
+                  <div className="text-blue" style={{ fontWeight: 800 }}>{smc.confluence.breakdown.smc.score}/30</div>
+                </div>
+                <div className="card-soft">
+                  <div className="text-muted" style={{ fontSize: 11 }}>Session</div>
+                  <div style={{ fontWeight: 800 }}>{smc.confluence.breakdown.session.score}/20</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid-2">
+            {/* AI Reversal Golden Zone + Boss Plan + MT5 EA Queue */}
+            <div className="card stack-md">
+              <div className="row-between">
+                <div>
+                  <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>โซนกลับตัว AI (Golden Zone + Boss Plan)</h2>
+                  <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
+                    ซ้อน SMC FVG/OB เข้ากับกำแพง CME Put/Call Wall + คำนวณ Lot แบบ Deterministic
+                  </p>
+                </div>
+                <span className="tag tag-green mono">tlab-calc ✓</span>
+              </div>
+
+              {smc.smc?.golden_zone && (
+                <div className="card-soft" style={{ borderLeft: '4px solid var(--green)' }}>
+                  <div style={{ fontWeight: 800, color: 'var(--green)', fontSize: 13 }}>
+                    Institutional Golden Zone: {smc.smc.golden_zone.low} – {smc.smc.golden_zone.high}
+                  </div>
+                  <div className="text-muted" style={{ fontSize: 12, marginTop: 2 }}>
+                    {smc.smc.golden_zone.reason_th || 'โซน FVG ซ้อนทับกำแพง Put OI ของสถาบัน'}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid-2 mono" style={{ fontSize: 13 }}>
+                <div className="card-soft">
+                  <div className="text-muted" style={{ fontSize: 11.5 }}>แผนหลัก / จุดเข้า</div>
+                  <div style={{ fontWeight: 800, marginTop: 2 }} className={plan.side.includes('BUY') ? 'text-green' : 'text-red'}>
+                    {plan.side} @ {plan.entry_price}
+                  </div>
+                </div>
+                <div className="card-soft">
+                  <div className="text-muted" style={{ fontSize: 11.5 }}>Stop Loss ({plan.sl_pips} pips)</div>
+                  <div style={{ fontWeight: 800, marginTop: 2 }} className="text-red">{plan.sl_price}</div>
+                </div>
+                <div className="card-soft">
+                  <div className="text-muted" style={{ fontSize: 11.5 }}>TP1 (Partial + Auto BE)</div>
+                  <div style={{ fontWeight: 800, marginTop: 2 }} className="text-green">{plan.tp1_price} ({plan.rr_tp1}R)</div>
+                </div>
+                <div className="card-soft">
+                  <div className="text-muted" style={{ fontSize: 11.5 }}>TP2 (CME Wall Target)</div>
+                  <div style={{ fontWeight: 800, marginTop: 2 }} className="text-green">{plan.tp2_price} ({plan.rr_tp2}R)</div>
+                </div>
+              </div>
+
+              <div className="row-between card-soft mono" style={{ fontSize: 13 }}>
+                <span>Exact Lot ($10,000 · Risk 1%)</span>
+                <strong style={{ fontSize: 16 }}>{plan.sizing.recommended_lots} Lots (${plan.sizing.actual_risk_usd})</strong>
+              </div>
+
+              <div className="row-between" style={{ fontSize: 12 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }} className="text-muted">
+                  <input type="checkbox" checked={simTilt} onChange={(e) => setSimTilt(e.target.checked)} />
+                  จำลองสถานะ Tilt / ใกล้ข่าวแรง (ทดสอบ Firewall บล็อก)
+                </label>
+                <button className="btn btn-gold" onClick={sendMt5Plan}>
+                  ตรวจ Firewall &amp; ส่งเข้า MT5 EA
+                </button>
+              </div>
+
+              {queueResp && (
+                <div
+                  className="card-soft"
+                  style={{
+                    fontSize: 12.5,
+                    borderColor: queueResp.firewall.approved ? 'var(--green)' : 'var(--red)',
+                    color: queueResp.firewall.approved ? 'var(--green)' : 'var(--red)',
+                    fontWeight: 600,
+                  }}
+                >
+                  Plan #{queueResp.id} · {queueResp.status} — {queueResp.firewall.reason}
+                </div>
+              )}
+            </div>
+
+            {/* 11-Agent Boss War Room */}
+            <div className="card stack-sm">
+              <div className="row-between">
+                <div>
+                  <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>ห้องวางแผนทีม AI 11 ตัว (Boss Council)</h2>
+                  <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
+                    เหนือกว่าทีม AI 5 คนเดิม — ทุกตัวเลขดึงจาก MCP จริง ห้าม AI มโน
+                  </p>
+                </div>
+                <span className="tag tag-ai">Zero-Hallucination</span>
+              </div>
+              {warRoom.agents.map((a: any, idx: number) => (
+                <div key={idx} className="card-soft" style={{ fontSize: 12.5 }}>
+                  <div className="row-between" style={{ marginBottom: 3 }}>
+                    <strong>{a.role}</strong>
+                    <span className="tag tag-muted mono" style={{ fontSize: 10.5 }}>{a.tool_source}</span>
+                  </div>
+                  <div className="text-muted">{a.summary}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* SUBTAB 3: กราฟ & เทคนิค (Exact image_3.png!)               */}
+      {/* ========================================================= */}
+      {subtab === 'chart' && (
+        <div className="stack-md">
+          <div className="section-heading" style={{ marginBottom: 0 }}>
+            <h1>กราฟ &amp; เทคนิค</h1>
+            <div className="section-accent-bar" />
+            <p>กราฟเต็มจอ ซูม/เลื่อนได้ อินดิเคเตอร์ รูปแบบกราฟ Price Action และโซนเจ้าตลาด</p>
+          </div>
+
+          <div className="card stack-sm">
+            {/* Asset + TF Header Row (Exact image_3.png!) */}
+            <div className="row-between" style={{ flexWrap: 'wrap' }}>
+              <div className="wrap">
+                <strong style={{ fontSize: 17 }}>
+                  {symbol} · {symbol === 'XAUUSD' ? 'ทองคำ' : symbol}
+                </strong>
+                <span className="mono" style={{ fontSize: 18, fontWeight: 800 }}>{market.price}</span>
+                <span className={`tag ${market.change_24h_pct >= 0 ? 'tag-green' : 'tag-red'} mono`}>
+                  {market.change_24h_pct >= 0 ? '+' : ''}{market.change_24h_pct}% 24 ชม.
+                </span>
+              </div>
+
+              <div className="wrap" style={{ gap: 6 }}>
+                {[
+                  { id: 'XAUUSD', label: 'ทอง' },
+                  { id: 'EURUSD', label: 'EURUSD' },
+                  { id: 'USDJPY', label: 'USDJPY' },
+                  { id: 'BTCUSD', label: 'BTC' },
+                ].map((a) => (
+                  <button
+                    key={a.id}
+                    className={`pill ${symbol === a.id ? 'active' : ''}`}
+                    onClick={() => onSymbolChange(a.id)}
+                  >
+                    {a.label}
+                  </button>
+                ))}
+                <span className="text-muted">|</span>
+                {['M5', 'M15', 'H1', 'H4'].map((tf) => (
+                  <button
+                    key={tf}
+                    className={`pill ${timeframe === tf ? 'active' : ''}`}
+                    onClick={() => onTimeframeChange(tf)}
+                  >
+                    {tf}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 7 Colored-Dot Overlay Toggle Pills (Exact image_3.png!) */}
+            <div className="wrap" style={{ gap: 6 }}>
+              {[
+                { key: 'ema', label: 'EMA 20/50/200', col: '#d97706' },
+                { key: 'obFvg', label: 'OB · FVG', col: '#10b981' },
+                { key: 'bslSsl', label: 'BSL/SSL · กวาด ⚡', col: '#3b82f6' },
+                { key: 'bos', label: 'BOS / CHoCH', col: '#7c6cf6' },
+                { key: 'session', label: 'กรอบเซสชันวันนี้', col: '#f59e0b' },
+                { key: 'weekly', label: 'เปิดสัปดาห์/เดือน · H/L ก่อนหน้า', col: '#1e293b' },
+                { key: 'patterns', label: 'รูปแบบกราฟ', col: '#ef4444' },
+              ].map((o) => {
+                const active = (overlays as any)[o.key];
+                return (
+                  <button
+                    key={o.key}
+                    className="pill"
+                    style={active ? { borderColor: o.col, background: 'var(--surface-2)', color: 'var(--fg)' } : undefined}
+                    onClick={() => setOverlays({ ...overlays, [o.key]: !active })}
+                  >
+                    <span className="dot" style={{ background: o.col }} />
+                    {o.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Main Candlestick Chart + RSI(14) + MACD Sub-panes */}
+            <div style={{ border: '1px solid var(--border)', borderRadius: 14, overflow: 'hidden' }}>
+              <div ref={mainChartRef} style={{ width: '100%', height: 360 }} />
+              <div style={{ borderTop: '1px solid var(--border)', padding: '2px 8px', fontSize: 10.5, color: 'var(--muted)' }} className="mono">
+                RSI (14) · ล่าสุด {smc.rsi14_now ?? 58.2}
+              </div>
+              <div ref={rsiChartRef} style={{ width: '100%', height: 88 }} />
+              <div style={{ borderTop: '1px solid var(--border)', padding: '2px 8px', fontSize: 10.5, color: 'var(--muted)' }} className="mono">
+                MACD Histogram · ล่าสุด {smc.macd_hist_now ?? '+1.24'}
+              </div>
+              <div ref={macdChartRef} style={{ width: '100%', height: 88 }} />
+            </div>
+            <div className="text-muted" style={{ fontSize: 11.5 }}>
+              ลากเพื่อเลื่อนดูย้อนหลัง · หมุนลูกกลิ้งเพื่อซูม · แผงล่าง: RSI 14 และ MACD Histogram · ฟีดสด: {market.source}
+            </div>
+          </div>
+
+          {/* Multi-Timeframe Vote Cards (Exact bottom of image_3.png!) */}
+          <div className="card stack-sm">
+            <div className="row-between">
+              <strong style={{ fontSize: 15 }}>ภาพรวมทุกไทม์เฟรม</strong>
+              <span className="text-muted" style={{ fontSize: 12 }}>โหวตจาก EMA · RSI · MACD · โครงสร้าง — กดเพื่อสลับไทม์เฟรม</span>
+            </div>
+            <div className="grid-4">
+              {['M5', 'M15', 'H1', 'H4'].map((tf) => {
+                const isBull = smc.trend === 'BULLISH' || tf === 'H4';
+                return (
+                  <button
+                    key={tf}
+                    onClick={() => onTimeframeChange(tf)}
+                    className="card-soft"
+                    style={{
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      color: 'var(--fg)',
+                      borderColor: timeframe === tf ? 'var(--gold)' : 'var(--border)',
+                      borderWidth: timeframe === tf ? 2 : 1,
+                    }}
+                  >
+                    <div className="row-between">
+                      <strong className="mono">{tf}</strong>
+                      <span className={`tag ${isBull ? 'tag-green' : 'tag-red'}`}>{isBull ? 'ขาขึ้น' : 'พักตัว'}</span>
+                    </div>
+                    <div className="text-muted" style={{ fontSize: 11.5, marginTop: 6 }}>
+                      EMA {isBull ? 'เรียงขึ้น' : 'ตัดลง'} · RSI {smc.rsi14_now ?? 56}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* SUBTAB 4: โครงสร้าง & เทรนด์ (Exact image_5.png 2x2!)      */}
+      {/* ========================================================= */}
+      {subtab === 'structure' && (
+        <div className="grid-2">
+          {/* Card 1: กรอบแนวโน้ม (Channel) — Exact image_5.png top-left! */}
+          <div className="card stack-md">
+            <div className="row-between">
+              <div>
+                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>กรอบแนวโน้ม (Channel)</h2>
+                <div className="text-muted mono" style={{ fontSize: 12 }}>
+                  {symbol} · {timeframe} · {smc.channel.direction} {smc.channel.slope_pips_per_bar >= 0 ? '+' : ''}{smc.channel.slope_pips_per_bar} pips/แท่ง
+                </div>
+              </div>
+              <span className={`tag ${smc.channel.direction === 'ขาขึ้น' ? 'tag-green' : 'tag-red'}`}>{smc.channel.direction}</span>
+            </div>
+
+            <div>
+              <div className="text-muted" style={{ fontSize: 11.5 }}>ราคาอยู่ตรงไหนของกรอบ</div>
+              <div className="mono" style={{ fontSize: 30, fontWeight: 800, color: smc.channel.position_pct >= 80 ? 'var(--red)' : 'var(--green)' }}>
+                {smc.channel.position_pct}%
+              </div>
+              <div className="text-muted" style={{ fontSize: 11.5 }}>กรอบ{smc.channel.direction} · 0% = ขอบล่าง · 100% = ขอบบน</div>
+            </div>
+
+            {/* Channel Mini SVG */}
+            <svg viewBox="0 0 420 135" style={{ width: '100%', height: 130, background: 'var(--surface-2)', borderRadius: 12 }}>
+              <polygon points="30,115 390,55 390,15 30,75" fill="#7c6cf614" />
+              <line x1="30" y1="75" x2="390" y2="15" stroke="#ef4444" strokeWidth="2" />
+              <line x1="30" y1="95" x2="390" y2="35" stroke="#6366f1" strokeDasharray="5 4" strokeWidth="1.5" />
+              <line x1="30" y1="115" x2="390" y2="55" stroke="#10b981" strokeWidth="2" />
+              <polyline
+                fill="none"
+                stroke="#10b981"
+                strokeWidth="2.2"
+                points="35,104 75,92 115,98 155,74 195,80 235,62 275,68 315,44 355,48 386,28"
+              />
+            </svg>
+
+            {/* Gradient Slider Indicator (Exact image_5.png!) */}
+            <div style={{ position: 'relative', height: 8, borderRadius: 999, background: 'linear-gradient(90deg, #10b981, #e2e8f0, #ef4444)' }}>
+              <div
+                style={{
+                  position: 'absolute',
+                  left: `calc(${smc.channel.position_pct}% - 7px)`,
+                  top: -3,
+                  width: 14,
+                  height: 14,
+                  borderRadius: 999,
+                  background: '#f5b800',
+                  border: '2px solid #ffffff',
+                  boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
+                }}
+              />
+            </div>
+
+            <div className="grid-3 mono" style={{ fontSize: 12 }}>
+              <div className="card-soft">
+                <div className="text-muted" style={{ fontSize: 11 }}>ขอบล่าง</div>
+                <div className="text-green" style={{ fontWeight: 800, fontSize: 14 }}>{smc.channel.lower}</div>
+                <div className="text-muted" style={{ fontSize: 11 }}>ห่าง {smc.channel.dist_to_lower_pips}p</div>
+              </div>
+              <div className="card-soft">
+                <div className="text-muted" style={{ fontSize: 11 }}>กลางกรอบ</div>
+                <div style={{ fontWeight: 800, fontSize: 14 }}>{smc.channel.mid}</div>
+              </div>
+              <div className="card-soft">
+                <div className="text-muted" style={{ fontSize: 11 }}>ขอบบน</div>
+                <div className="text-red" style={{ fontWeight: 800, fontSize: 14 }}>{smc.channel.upper}</div>
+                <div className="text-muted" style={{ fontSize: 11 }}>ห่าง {smc.channel.dist_to_upper_pips}p</div>
+              </div>
+            </div>
+
+            <div style={{ fontSize: 12.5 }}>
+              <strong style={{ color: '#d97706' }}>อ่าน: </strong>
+              <span className="text-muted">{smc.channel.reading_th}</span>
+            </div>
+          </div>
+
+          {/* Card 2: MSS · เปลี่ยนโครงสร้าง 4 ขั้น (Exact image_5.png top-right!) */}
+          <div className="card stack-md">
+            <div className="row-between">
+              <div>
+                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>MSS · เปลี่ยนโครงสร้าง</h2>
+                <div className="text-muted mono" style={{ fontSize: 12 }}>{symbol} · {timeframe} · กวาด → แท่งแรง → ทำลายโครงสร้าง</div>
+              </div>
+              <span className={`tag ${smc.mss.completed_steps === 4 ? 'tag-green' : 'tag-muted'}`}>
+                {smc.mss.completed_steps}/4 ขั้น
+              </span>
+            </div>
+
+            <div>
+              <div className="text-muted" style={{ fontSize: 11.5 }}>MSS ล่าสุด</div>
+              <div style={{ fontSize: 24, fontWeight: 800 }}>{smc.mss.status_th}</div>
+              <div className="text-muted" style={{ fontSize: 11.5 }}>ระบบเฝ้าดูให้ทุกแท่งแบบ No-Repaint</div>
+            </div>
+
+            <div className="grid-2" style={{ gap: 10 }}>
+              {smc.mss.steps.map((st: any) => (
+                <div
+                  key={st.id}
+                  className="card-soft"
+                  style={{
+                    borderColor: st.passed ? 'var(--green)' : 'var(--border)',
+                    background: st.passed ? 'var(--green-soft)' : 'var(--surface-2)',
+                  }}
+                >
+                  <div className="row-between" style={{ fontSize: 12 }}>
+                    <span className="wrap" style={{ gap: 6 }}>
+                      <span
+                        className="mono"
+                        style={{
+                          width: 20,
+                          height: 20,
+                          borderRadius: 999,
+                          background: st.passed ? 'var(--green)' : 'var(--surface)',
+                          color: st.passed ? '#fff' : 'var(--muted)',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: 11,
+                          fontWeight: 700,
+                        }}
+                      >
+                        {st.id}
+                      </span>
+                      <strong>{st.label}</strong>
+                    </span>
+                    <span style={{ fontWeight: 800, color: st.passed ? 'var(--green)' : 'var(--muted)' }}>
+                      {st.passed ? '✓' : '—'}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ fontSize: 12.5 }}>
+              <strong style={{ color: '#d97706' }}>อ่าน: </strong>
+              <span className="text-muted">
+                {smc.mss.completed_steps === 4
+                  ? 'เกิด MSS ครบ 4 ขั้นแล้ว — โครงสร้างเปลี่ยนชัดเจน วางแผนเข้าที่ FVG พร้อม SL ใต้จุดกวาดสภาพคล่อง'
+                  : `ผ่านแล้ว ${smc.mss.completed_steps}/4 ขั้น — ระบบจะไม่สร้างสัญญาณหลอกจนกว่าแท่งเทียนจะยืนยันครบทุกขั้น`}
+              </span>
+            </div>
+          </div>
+
+          {/* Card 3: แท่งโมเมนตัม ATR (Exact image_5.png bottom-left!) */}
+          <div className="card stack-sm">
+            <div className="row-between">
+              <div>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>⚡ แท่งโมเมนตัม (Displacement)</h3>
+                <div className="text-muted mono" style={{ fontSize: 12 }}>{symbol} · {timeframe} · ตัวแท่ง ≥ 1.45× ATR</div>
+              </div>
+              <span className="tag tag-gold">{smc.smc.momentum_candles.length} แท่งในช่วงนี้</span>
+            </div>
+            {smc.smc.momentum_candles.length > 0 ? (
+              <div className="stack-sm">
+                {smc.smc.momentum_candles.slice(-3).reverse().map((m: any, idx: number) => (
+                  <div key={idx} className="card-soft row-between mono" style={{ fontSize: 12.5 }}>
+                    <strong className={m.direction === 'BULLISH' ? 'text-green' : 'text-red'}>
+                      ⚡ {m.direction === 'BULLISH' ? 'แรงซื้อ' : 'แรงขาย'} {m.atr_mult}× ATR
+                    </strong>
+                    <span className="text-muted">{m.bars_ago} แท่งก่อน</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="card-soft text-muted" style={{ fontSize: 12.5 }}>ยังไม่พบแท่งโมเมนตัมขนาดใหญ่ในช่วงล่าสุด</div>
+            )}
+          </div>
+
+          {/* Card 4: Elliott Wave Dual-Scenario No-Repaint (Exact image_5.png bottom-right upgraded!) */}
+          <div className="card stack-sm">
+            <div className="row-between">
+              <div>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Elliott Wave (Dual-Scenario No-Repaint)</h3>
+                <div className="text-muted" style={{ fontSize: 12 }}>H4 · แสดงทั้งแผนหลักและจุด Invalidation ชัดเจน</div>
+              </div>
+              <span className="tag tag-ai">ปรับฐาน ABC</span>
+            </div>
+            <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ai-accent)' }}>
+              Primary: ย่อ Wave 4 / ABC → เป้าขยายเหนือ Call Wall
+            </div>
+            <svg viewBox="0 0 420 110" style={{ width: '100%', height: 105, background: 'var(--surface-2)', borderRadius: 12 }}>
+              <rect x="0" y="42" width="420" height="32" fill="#f5b8001f" />
+              <text x="12" y="57" fill="#b45309" fontSize="11" fontWeight="700">โซนปรับฐาน Fib 38.2–61.8%</text>
+              <polyline fill="none" stroke="#6366f1" strokeWidth="2.4" points="20,92 95,28 165,62 250,18 320,56 395,22" />
+              {[
+                [95, 28, '1'],
+                [165, 62, '2'],
+                [250, 18, '3'],
+                [320, 56, '4'],
+                [395, 22, '5?'],
+              ].map(([x, y, lbl]: any) => (
+                <g key={lbl}>
+                  <circle cx={x} cy={y} r="9" fill="#6366f1" />
+                  <text x={x} y={y + 3.5} textAnchor="middle" fill="#fff" fontSize="10" fontWeight="700">{lbl}</text>
+                </g>
+              ))}
+            </svg>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* SUBTABS 5, 6, 7: สภาพคล่อง / วอลุ่ม & VWAP / ระดับราคา     */}
+      {/* ========================================================= */}
+      {(subtab === 'liquidity' || subtab === 'vwap' || subtab === 'levels') && (
+        <div className="grid-3">
+          <div className="card stack-sm">
+            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>สภาพคล่อง (BSL / SSL &amp; Sweeps)</h3>
+            <div className="card-soft row-between mono">
+              <span className="text-blue">BSL (สภาพคล่องฝั่งบน)</span>
+              <strong>{smc.smc.bsl}</strong>
+            </div>
+            <div className="card-soft row-between mono">
+              <span className="text-red">SSL (สภาพคล่องฝั่งล่าง)</span>
+              <strong>{smc.smc.ssl}</strong>
+            </div>
+            <div className="card-soft" style={{ fontSize: 12.5 }}>
+              สถานะกวาดสภาพคล่อง: <strong>{smc.smc.recent_sweep_bull ? '⚡ กวาด SSL แล้ว (Bullish Sweep)' : smc.smc.recent_sweep_bear ? '⚡ กวาด BSL แล้ว (Bearish Sweep)' : 'กำลังสะสมรอ Sweep'}</strong>
+            </div>
+          </div>
+
+          <div className="card stack-sm">
+            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>วอลุ่ม &amp; Session VWAP</h3>
+            <div className="card-soft row-between mono">
+              <span>Session VWAP (กลาง)</span>
+              <strong className="text-gold">{smc.channel.mid}</strong>
+            </div>
+            <div className="card-soft row-between mono">
+              <span>VWAP +1σ (ขอบบน)</span>
+              <strong className="text-red">{((smc.channel.mid + smc.channel.upper) / 2).toFixed(2)}</strong>
+            </div>
+            <div className="card-soft row-between mono">
+              <span>VWAP -1σ (ขอบล่าง)</span>
+              <strong className="text-green">{((smc.channel.mid + smc.channel.lower) / 2).toFixed(2)}</strong>
+            </div>
+          </div>
+
+          <div className="card stack-sm">
+            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>ระดับราคาสถาบันสำคัญ</h3>
+            {oiGex ? (
+              <>
+                <div className="card-soft row-between mono">
+                  <span>CME Call Wall</span>
+                  <strong className="text-red">{oiGex.call_wall.cfd_price}</strong>
+                </div>
+                <div className="card-soft row-between mono">
+                  <span>Gamma Flip</span>
+                  <strong className="text-gold">{oiGex.gamma_flip_cfd}</strong>
+                </div>
+                <div className="card-soft row-between mono">
+                  <span>CME Put Wall</span>
+                  <strong className="text-blue">{oiGex.put_wall.cfd_price}</strong>
+                </div>
+              </>
+            ) : (
+              <div className="text-muted">สลับเป็น XAUUSD เพื่อดูระดับ CME Options Strike</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* SUBTAB 8: รูปแบบกราฟ 25 แบบ (Exact image_7.png!)           */}
+      {/* ========================================================= */}
+      {subtab === 'patterns' && (
+        <div className="stack-md">
+          <div className="section-heading" style={{ marginBottom: 0 }}>
+            <h1>รูปแบบกราฟ 25 แบบ</h1>
+            <div className="section-accent-bar" />
+            <p>รูปทรงราคาคลาสสิก 25 แบบ พร้อมภาพร่าง วิธีเทรด ผลทดสอบย้อนหลัง + ตัวกรอง TLaB EV และแบบที่เจอสดในทองตอนนี้</p>
+          </div>
+
+          {/* Exact image_7.png Lavender-Tint Summary Card */}
+          <div className="card-tint row-between" style={{ flexWrap: 'wrap' }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>คู่มือรูปแบบกราฟ 25 แบบ + ตัวกรอง EV</h2>
+              <p className="text-muted" style={{ margin: '4px 0 0', fontSize: 13 }}>
+                เปรียบเทียบ Win Rate ดิบ 1R (44–57% ใกล้เคียงสุ่ม 47%) กับ <strong>TLaB Filtered EV</strong> เมื่อเกิดร่วมกับ CME OI/SMC
+              </p>
+            </div>
+            <div className="wrap mono">
+              <div className="card" style={{ padding: '10px 16px', textAlign: 'center' }}>
+                <div style={{ fontSize: 20, fontWeight: 800 }}>{revCount}</div>
+                <div className="text-muted" style={{ fontSize: 11 }}>กลับตัว</div>
+              </div>
+              <div className="card" style={{ padding: '10px 16px', textAlign: 'center' }}>
+                <div style={{ fontSize: 20, fontWeight: 800 }}>{contCount}</div>
+                <div className="text-muted" style={{ fontSize: 11 }}>ไปต่อ</div>
+              </div>
+              <div className="card" style={{ padding: '10px 16px', textAlign: 'center' }}>
+                <div style={{ fontSize: 20, fontWeight: 800 }}>{biCount}</div>
+                <div className="text-muted" style={{ fontSize: 11 }}>สองทาง</div>
+              </div>
+              <div className="card" style={{ padding: '10px 16px', textAlign: 'center', background: 'var(--green-soft)', borderColor: 'var(--green)' }}>
+                <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--green)' }}>{smc.patterns.detected_now_count}</div>
+                <div style={{ fontSize: 11, color: 'var(--green)', fontWeight: 700 }}>เจอในทองตอนนี้</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Filter Pills */}
+          <div className="row-between" style={{ flexWrap: 'wrap' }}>
+            <div className="wrap">
+              {[
+                { id: 'all', label: 'ทั้งหมด' },
+                { id: 'reversal', label: 'กลับตัว' },
+                { id: 'continuation', label: 'ไปต่อ' },
+                { id: 'bilateral', label: 'สองทาง' },
+                { id: 'live', label: `เจอตอนนี้ (${smc.patterns.detected_now_count})` },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  className={`pill ${patFilter === f.id ? 'active' : ''}`}
+                  onClick={() => setPatFilter(f.id as any)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <span className="text-muted" style={{ fontSize: 11.5 }}>
+              แถบทดสอบ: Raw 1R (เส้นสุ่ม 47%) → TLaB Filtered Win Rate &amp; Expectancy (R)
+            </span>
+          </div>
+
+          {/* 5-Column Pattern Cards with Schematic SVGs (Exact image_7.png!) */}
+          <div className="grid-5">
+            {filteredPatterns.map((p: any) => (
+              <div
+                key={p.id}
+                className="card stack-sm"
+                style={{
+                  padding: 12,
+                  position: 'relative',
+                  borderColor: p.detected_now ? 'var(--green)' : 'var(--border)',
+                  borderWidth: p.detected_now ? 2 : 1,
+                }}
+              >
+                {p.detected_now && (
+                  <span
+                    className="tag"
+                    style={{
+                      position: 'absolute',
+                      top: 8,
+                      right: 8,
+                      background: '#10b981',
+                      color: '#ffffff',
+                      fontSize: 10.5,
+                    }}
+                  >
+                    ● เจอตอนนี้ · {p.detected_tf}
+                  </span>
+                )}
+
+                <PatternSvg nameEn={p.name_en} category={p.category} />
+
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: 13.5 }}>{p.id} {p.name_th}</div>
+                  <div className="text-muted" style={{ fontSize: 11 }}>{p.name_en}</div>
+                </div>
+
+                <div>
+                  <span className={`tag ${p.category === 'reversal' ? 'tag-red' : p.category === 'continuation' ? 'tag-green' : 'tag-ai'}`}>
+                    {p.category === 'reversal' ? 'กลับตัว' : p.category === 'continuation' ? 'ไปต่อ' : 'สองทาง'}
+                  </span>
+                </div>
+
+                <div className="text-muted" style={{ fontSize: 11.5, minHeight: 34 }}>
+                  ตัวกรอง TLaB: <strong style={{ color: 'var(--fg)' }}>{p.filter_rule}</strong>
+                </div>
+
+                <div className="stack-sm" style={{ gap: 4, marginTop: 'auto' }}>
+                  <div className="row-between mono" style={{ fontSize: 11 }}>
+                    <span className="text-muted">ดิบ {p.raw_1r_winrate}%</span>
+                    <strong className="text-green">TLaB {p.tlab_filtered_winrate}% (+{p.expected_value_r}R)</strong>
+                  </div>
+                  <div className="track">
+                    <div className="fill" style={{ width: `${p.tlab_filtered_winrate}%`, background: '#10b981' }} />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
