@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "tlab-os": {
+      "command": "/home/antigravity/tlab-os/.venv/bin/python",
+      "args": ["/home/antigravity/tlab-os/mcp_server/tlab_mcp_server.py"],
+      "env": {
+        "TLAB_API_BASE": "http://127.0.0.1:8000"
+      }
+    }
+  }
+}

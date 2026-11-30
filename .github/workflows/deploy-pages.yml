@@ -1,0 +1,66 @@
+name: CI & Deploy TLaB OS to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  test-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Verify deterministic calc & MCP server imports
+        run: |
+          PYTHONPATH=. python -c "
+          from backend.engines.calc_engine import calculate_position_size, calculate_kelly_ev
+          r = calculate_position_size(10000, 1.0, 150, 'XAUUSD')
+          assert r['recommended_lots'] == 0.07
+          assert len(r['signature']) == 16
+          import mcp_server.tlab_mcp_server as srv
+          print('Backend & MCP verified:', srv.mcp.name)
+          "
+
+  build-pages:
+    needs: test-backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - working-directory: frontend
+        run: npm ci
+      - working-directory: frontend
+        env:
+          VITE_BASE_PATH: /tlab-os/
+        run: npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  deploy-pages:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    needs: build-pages
+    runs-on: ubuntu-latest
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

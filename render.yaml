@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: tlab-os
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: TLAB_API_SECRET
+        generateValue: true
+      - key: TLAB_MT5_TOKEN
+        value: tlab_mt5_bridge_secret_2026
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false

@@ -1,0 +1,9 @@
+{
+  "name": "Trade Like a Boss — TLaB OS",
+  "short_name": "TLaB OS",
+  "description": "Institutional Gold CME OI/GEX, SMC, Deterministic Quant & MT5 Risk Firewall OS",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0e14",
+  "theme_color": "#d4a017"
+}
