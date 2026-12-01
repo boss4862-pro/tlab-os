@@ -1,14 +1,14 @@
 {
-  "updated_at": "2026-12-01 23:46 น.",
+  "updated_at": "2026-12-02 06:46 น.",
   "has_morning_brief": true,
   "xaudaily": {
     "attribution": "Source: Gold Data Reading · XAU Daily",
     "attribution_url": "https://xaudaily.com/",
-    "generated_at": "2026-12-02 01:43 JST",
+    "generated_at": "2026-12-02 08:43 JST",
     "highlights": [
       {
         "label": "SGE Au99.99 (ทองเซี่ยงไฮ้)",
-        "value": "774.6 CNY/g",
+        "value": "774.42 CNY/g",
         "as_of": "2026-12-02"
       },
       {
@@ -33,13 +33,13 @@
       },
       {
         "label": "SPDR Gold Trust (GLD)",
-        "value": "1,027.90 ตัน",
+        "value": "1,032.40 ตัน",
         "as_of": ""
       },
       {
         "label": "FOMC Pricing (2026-12-10)",
-        "value": "ขึ้น 98.0% / คง 1.8% / ลด 0.3%",
-        "as_of": "2026-12-01 22:42"
+        "value": "ขึ้น 98.6% / คง 1.1% / ลด 0.3%",
+        "as_of": "2026-12-02 06:32"
       }
     ]
   },
