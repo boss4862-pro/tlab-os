@@ -1036,6 +1036,53 @@ export const OiWallPage: React.FC<Props> = ({
                   </div>
                 </div>
 
+                {/* Visual Horizontal Order Flow Buy/Sell Volume Profile Histogram */}
+                {(() => {
+                  const topBins = [...volProfile.bins].reverse().filter((_, idx) => idx % 2 === 0 || volProfile.bins[volProfile.bins.length - 1 - idx]?.price === volProfile.poc).slice(0, 14);
+                  const maxV = Math.max(1, ...topBins.map((b) => b.totalVol));
+                  return (
+                    <div className="card-soft stack-sm" style={{ gap: 3, padding: '8px 10px' }}>
+                      <div className="row-between mono text-muted" style={{ fontSize: 10 }}>
+                        <span>ราคา Spot</span>
+                        <span>Buy (เขียว) vs Sell (แดง) Volume Profile</span>
+                      </div>
+                      {topBins.map((b) => {
+                        const isPoc = b.price === volProfile.poc;
+                        const inVa = b.price >= volProfile.val && b.price <= volProfile.vah;
+                        const buyW = (b.buyVol / maxV) * 100;
+                        const sellW = (b.sellVol / maxV) * 100;
+                        return (
+                          <div
+                            key={b.price}
+                            className="mono"
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: '64px 1fr 48px',
+                              alignItems: 'center',
+                              gap: 6,
+                              fontSize: 10.5,
+                              padding: '1px 4px',
+                              borderRadius: 5,
+                              background: isPoc ? 'rgba(249, 115, 22, 0.14)' : inVa ? 'rgba(251, 146, 60, 0.05)' : 'transparent',
+                            }}
+                          >
+                            <strong style={{ color: isPoc ? '#f97316' : 'var(--fg)' }}>
+                              {b.price.toFixed(1)}{isPoc ? ' ★' : ''}
+                            </strong>
+                            <div style={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', background: 'var(--border)' }}>
+                              <div style={{ width: `${buyW}%`, background: '#10b981' }} />
+                              <div style={{ width: `${sellW}%`, background: '#ef4444' }} />
+                            </div>
+                            <span className="text-muted" style={{ textAlign: 'right', fontSize: 9.5 }}>
+                              {Math.round(b.totalVol)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+
                 <div className="stack-sm" style={{ gap: 5 }}>
                   <strong style={{ fontSize: 12 }}>โซนดูดซับสภาพคล่องล่าสุด (Institutional Absorption Zones)</strong>
                   {volProfile.absorptionZones.length === 0 ? (

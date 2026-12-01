@@ -6,7 +6,12 @@ const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', '�
 const EMOTIONS = ['สงบตามแผน', 'มั่นใจมีระบบ', 'FOMO / รีบเข้า', 'กลัวตกรถ / ลังเล', 'หัวร้อน / เอาคืน'];
 const MISTAKES = ['ไม่มี (ตามแผน)', 'Over-lot / เสี่ยงเกิน', 'ไล่ราคา / เข้าก่อนปิดแท่ง', 'เลื่อน SL / ไม่ยอมคัต', 'เทรดชนข่าวแรง'];
 
-export const JournalPage: React.FC = () => {
+interface Props {
+  livePrice?: number;
+  onFirewallUpdated?: () => void;
+}
+
+export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) => {
   const [journal, setJournal] = useState<any>(null);
   const [fw, setFw] = useState<any>(null);
   const [days, setDays] = useState(90);
@@ -15,6 +20,8 @@ export const JournalPage: React.FC = () => {
   const [showAdd, setShowAdd] = useState(false);
   const [notice, setNotice] = useState('');
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [customBal, setCustomBal] = useState('');
+  const [customRisk, setCustomRisk] = useState('');
 
   // Dynamic real current month/year for calendar
   const now = new Date();
@@ -25,8 +32,8 @@ export const JournalPage: React.FC = () => {
     symbol: 'XAUUSD',
     side: 'BUY',
     lots: 0.25,
-    entry_price: 3640,
-    exit_price: 3655,
+    entry_price: livePrice ? +livePrice.toFixed(2) : 3640,
+    exit_price: livePrice ? +(livePrice + 15).toFixed(2) : 3655,
     pnl: 375,
     risk_usd: 200,
     session: 'NY',
@@ -45,18 +52,29 @@ export const JournalPage: React.FC = () => {
     ]);
     setJournal(j);
     setFw(f);
+    if (f?.config) {
+      setCustomBal(String(f.config.account_balance || 10000));
+      setCustomRisk(String(f.config.max_risk_per_trade_pct || 1.0));
+    }
   };
 
   useEffect(() => {
     refresh(sym, days);
   }, [sym, days]);
 
+  const autoCalcPnl = () => {
+    const mult = form.symbol === 'XAUUSD' ? 100 : form.symbol === 'EURUSD' ? 100000 : form.symbol === 'USDJPY' ? 660 : 1;
+    const diff = form.side === 'BUY' ? form.exit_price - form.entry_price : form.entry_price - form.exit_price;
+    const estPnl = +(diff * form.lots * mult).toFixed(2);
+    setForm((prev) => ({ ...prev, pnl: estPnl }));
+  };
+
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     const packedNotes = `[Pre:${form.emotion_pre}|Post:${form.emotion_post}|Mistake:${form.mistake_tag}] ${form.notes}`.trim();
     await apiPost('/api/journal/trade', { ...form, notes: packedNotes });
     setShowAdd(false);
-    setNotice('บันทึกออเดอร์พร้อมอารมณ์และแท็กความผิดพลาดเรียบร้อยแล้ว');
+    setNotice('บันทึกออเดอร์พร้อม Risk, อารมณ์ และแท็กความผิดพลาดเรียบร้อยแล้ว');
     await refresh();
   };
 
@@ -84,9 +102,9 @@ export const JournalPage: React.FC = () => {
 
   const handleExportCsv = () => {
     if (!journal?.trades?.length) return;
-    const headers = ['Ticket', 'Symbol', 'Side', 'Lots', 'Entry', 'Exit', 'PnL', 'R', 'Session', 'Setup', 'FollowedPlan', 'Notes', 'ClosedAt'];
+    const headers = ['Ticket', 'Symbol', 'Side', 'Lots', 'Entry', 'Exit', 'PnL', 'RiskUSD', 'R', 'Session', 'Setup', 'FollowedPlan', 'Notes', 'ClosedAt'];
     const rows = journal.trades.map((t: any) =>
-      [t.ticket, t.symbol, t.side, t.lots, t.entry_price, t.exit_price, t.pnl, t.r_multiple, t.session, t.setup_tag, t.followed_plan, `"${String(t.notes || '').replace(/"/g, "'")}"`, t.closed_at].join(',')
+      [t.ticket, t.symbol, t.side, t.lots, t.entry_price, t.exit_price, t.pnl, t.risk_usd, t.r_multiple, t.session, t.setup_tag, t.followed_plan, `"${String(t.notes || '').replace(/"/g, "'")}"`, t.closed_at].join(',')
     );
     const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -100,7 +118,25 @@ export const JournalPage: React.FC = () => {
   const applyPreset = async (preset: string) => {
     const updated = await apiPost('/api/firewall/config', { preset });
     setFw(updated);
-    setNotice(`ตั้งค่า Prop-Firm / EA "${preset}" เรียบร้อย`);
+    if (updated?.config) {
+      setCustomBal(String(updated.config.account_balance));
+      setCustomRisk(String(updated.config.max_risk_per_trade_pct));
+    }
+    setNotice(`ตั้งค่า Prop-Firm / EA "${preset}" เรียบร้อย — อัปเดต Lot Sizing ทั้งระบบแล้ว`);
+    onFirewallUpdated?.();
+  };
+
+  const saveCustomFirewall = async () => {
+    const bal = Math.max(100, parseFloat(customBal) || 10000);
+    const rPct = Math.max(0.1, Math.min(10, parseFloat(customRisk) || 1.0));
+    const updated = await apiPost('/api/firewall/config', {
+      preset: fw?.config?.preset || 'tlab_v308_live',
+      account_balance: bal,
+      max_risk_per_trade_pct: rPct,
+    });
+    setFw(updated);
+    setNotice(`บันทึกทุนพอร์ต $${bal.toLocaleString()} · เสี่ยง ${rPct}%/ไม้ เรียบร้อย — อัปเดต Boss Plan & Playbooks ทั้งระบบแล้ว ✓`);
+    onFirewallUpdated?.();
   };
 
   if (!journal || !fw) {
@@ -161,13 +197,24 @@ export const JournalPage: React.FC = () => {
     setSelectedDay(null);
   };
 
-  const eqVals = equity_curve.map((p: any) => (eqUnit === 'R' ? p.equity_pnl / 200 : eqUnit === '%' ? p.equity_pnl / 100 : p.equity_pnl));
+  // Accurate equity curve using actual account balance (%) and actual cumulative R
+  const acctBalance = Math.max(100, Number(fw.config?.account_balance || 10000));
+  const tradesChrono = [...trades].reverse();
+  let cumR = 0;
+  const cumRSeries = tradesChrono.map((t: any) => {
+    cumR += Number(t.r_multiple || 0);
+    return +cumR.toFixed(2);
+  });
+  const eqVals =
+    eqUnit === 'R'
+      ? cumRSeries
+      : equity_curve.map((p: any) => (eqUnit === '%' ? +((p.equity_pnl / acctBalance) * 100).toFixed(2) : p.equity_pnl));
   const minEq = Math.min(0, ...eqVals);
-  const maxEq = Math.max(10, ...eqVals);
+  const maxEq = Math.max(eqUnit === 'R' ? 2 : eqUnit === '%' ? 2 : 10, ...eqVals);
   const eqLine = eqVals
     .map((v: number, i: number) => {
       const x = 14 + (i / Math.max(1, eqVals.length - 1)) * 550;
-      const y = 135 - ((v - minEq) / Math.max(1, maxEq - minEq)) * 115;
+      const y = 135 - ((v - minEq) / Math.max(0.1, maxEq - minEq)) * 115;
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     })
     .join(' ');
@@ -243,9 +290,10 @@ export const JournalPage: React.FC = () => {
             <input className="input mono" type="number" step="0.01" placeholder="Lots" value={form.lots} onChange={(e) => setForm({ ...form, lots: +e.target.value })} />
             <input className="input mono" type="number" step="0.01" placeholder="ราคาเข้า" value={form.entry_price} onChange={(e) => setForm({ ...form, entry_price: +e.target.value })} />
             <input className="input mono" type="number" step="0.01" placeholder="ราคาออก" value={form.exit_price} onChange={(e) => setForm({ ...form, exit_price: +e.target.value })} />
-            <input className="input" placeholder="Setup Tag (เช่น PB_TREND)" value={form.setup_tag} onChange={(e) => setForm({ ...form, setup_tag: e.target.value })} />
+            <input className="input mono" type="number" step="1" placeholder="ความเสี่ยงตั้งต้น Risk ($)" value={form.risk_usd} onChange={(e) => setForm({ ...form, risk_usd: Math.max(1, +e.target.value) })} />
           </div>
           <div className="grid-4">
+            <input className="input" placeholder="Setup Tag (เช่น PB_TREND)" value={form.setup_tag} onChange={(e) => setForm({ ...form, setup_tag: e.target.value })} />
             <select className="select" value={form.emotion_pre} onChange={(e) => setForm({ ...form, emotion_pre: e.target.value })}>
               {EMOTIONS.map((em) => <option key={em} value={em}>อารมณ์ก่อนเข้า: {em}</option>)}
             </select>
@@ -259,7 +307,12 @@ export const JournalPage: React.FC = () => {
             >
               {MISTAKES.map((m) => <option key={m} value={m}>ความผิดพลาด: {m}</option>)}
             </select>
-            <input className="input" placeholder="บทเรียน / หมายเหตุ" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+          </div>
+          <div className="wrap" style={{ gap: 8 }}>
+            <input className="input" style={{ flex: 1, minWidth: 200 }} placeholder="บทเรียน / หมายเหตุ" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+            <button type="button" className="pill" onClick={autoCalcPnl} title="คำนวณ P&L จาก Entry → Exit และ Lots อัตโนมัติ">
+              คำนวณ P&amp;L อัตโนมัติ
+            </button>
           </div>
           <div className="row-between">
             <label style={{ fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -373,9 +426,16 @@ export const JournalPage: React.FC = () => {
           </div>
           <div className="row-between mono" style={{ fontSize: 12 }}>
             <span>Risk/Trade: <strong>{fw.config.max_risk_per_trade_pct}%</strong></span>
-            <span>Daily DD: <strong>{fw.config.daily_dd_limit_pct}%</strong></span>
+            <span>Daily DD ใช้ไป: <strong>{fw.computed?.daily_dd_used_pct ?? 0}% / {fw.config.daily_dd_limit_pct}%</strong></span>
             <span>Max DD: <strong>{fw.config.max_dd_limit_pct}%</strong></span>
-            <span>Anti-Tilt: <strong>{fw.config.max_consecutive_losses} แพ้ติด</strong></span>
+            <span>Anti-Tilt: <strong>{fw.telemetry?.consecutive_losses ?? 0}/{fw.config.max_consecutive_losses} แพ้ติด</strong></span>
+          </div>
+          <div className="wrap mono" style={{ gap: 6, paddingTop: 4, borderTop: '1px solid var(--border)', fontSize: 11.5 }}>
+            <span className="text-muted">ปรับทุนจริง ($):</span>
+            <input className="input mono" style={{ width: 98, padding: '4px 8px', fontSize: 12 }} type="number" value={customBal} onChange={(e) => setCustomBal(e.target.value)} />
+            <span className="text-muted">เสี่ยง (%):</span>
+            <input className="input mono" style={{ width: 64, padding: '4px 8px', fontSize: 12 }} type="number" step="0.1" value={customRisk} onChange={(e) => setCustomRisk(e.target.value)} />
+            <button type="button" className="btn btn-gold btn-sm" onClick={saveCustomFirewall}>บันทึก &amp; อัปเดต Lot ทั้งเว็บ</button>
           </div>
         </div>
       </div>
@@ -522,6 +582,36 @@ export const JournalPage: React.FC = () => {
           </table>
         )}
       </div>
+
+      {/* MT5 Pending Plans & Firewall Audit Queue */}
+      {fw.recent_plans?.length > 0 && (
+        <div className="card stack-sm" style={{ overflowX: 'auto' }}>
+          <div className="row-between">
+            <strong style={{ fontSize: 15 }}>คิวคำสั่งเข้า MT5 EA &amp; ประวัติการตรวจ Firewall ({fw.recent_plans.length} รายการ)</strong>
+            <span className="tag tag-ai mono">Human-in-the-Loop Audit</span>
+          </div>
+          <div className="stack-sm mono" style={{ gap: 6, fontSize: 12 }}>
+            {fw.recent_plans.slice(0, 8).map((pl: any) => (
+              <div
+                key={pl.id}
+                className="card-soft row-between"
+                style={{
+                  borderLeft: `4px solid ${pl.firewall_status === 'APPROVED' ? 'var(--green)' : 'var(--red)'}`,
+                  flexWrap: 'wrap',
+                  gap: 8,
+                }}
+              >
+                <div>
+                  <strong>#{pl.id} {pl.order_type} {pl.symbol}</strong> · {pl.lots} Lots @ {pl.entry_price} (SL {pl.sl_price} / TP1 {pl.tp1_price})
+                </div>
+                <span className={`tag ${pl.firewall_status === 'APPROVED' ? 'tag-green' : 'tag-red'}`}>
+                  {pl.status} · {pl.firewall_reason || pl.firewall_status}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

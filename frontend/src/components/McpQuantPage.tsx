@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Download } from 'lucide-react';
-import { apiGet, apiPost } from '../api';
+import { Download, Trash2 } from 'lucide-react';
+import { apiDelete, apiGet, apiPost } from '../api';
+import { getActiveFirewallConfig } from '../cloudFallback';
 
 interface Props {
   symbol: string;
@@ -16,6 +17,7 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe }) => {
   ]);
 
   const [integ, setInteg] = useState<any>(null);
+  const [agents, setAgents] = useState<any[]>([]);
   const [tgToken, setTgToken] = useState('');
   const [tgChat, setTgChat] = useState('');
   const [backendUrl, setBackendUrl] = useState(() => {
@@ -24,9 +26,9 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe }) => {
   const [msg, setMsg] = useState('');
   const [copied, setCopied] = useState(false);
 
-  // Quant Lab state
-  const [balance, setBalance] = useState(10000);
-  const [riskPct, setRiskPct] = useState(1.0);
+  // Quant Lab state initialized from Boss's active Firewall config
+  const [balance, setBalance] = useState(() => Number(getActiveFirewallConfig().account_balance || 10000));
+  const [riskPct, setRiskPct] = useState(() => Number(getActiveFirewallConfig().max_risk_per_trade_pct || 1.0));
   const [slPips, setSlPips] = useState(150);
   const [winRate, setWinRate] = useState(58);
   const [rr, setRr] = useState(2.0);
@@ -40,11 +42,11 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe }) => {
   const [btRes, setBtRes] = useState<any>(null);
   const [btLoading, setBtLoading] = useState(false);
 
-  const runCalc = async () => {
+  const runCalc = async (bal = balance, rP = riskPct, sl = slPips, wr = winRate, rRatio = rr) => {
     const [p, k, m] = await Promise.all([
-      apiPost('/api/calc/position', { account_balance: balance, risk_pct: riskPct, sl_pips: slPips, symbol }),
-      apiPost('/api/calc/kelly', { win_rate_pct: winRate, reward_risk: rr, risk_pct: riskPct }),
-      apiPost('/api/calc/montecarlo', { account_balance: balance, risk_pct: riskPct, win_rate_pct: winRate, reward_risk: rr }),
+      apiPost('/api/calc/position', { account_balance: bal, risk_pct: rP, sl_pips: sl, symbol }),
+      apiPost('/api/calc/kelly', { win_rate_pct: wr, reward_risk: rRatio, risk_pct: rP }),
+      apiPost('/api/calc/montecarlo', { account_balance: bal, risk_pct: rP, win_rate_pct: wr, reward_risk: rRatio }),
     ]);
     setPosRes(p);
     setKellyRes(k);
@@ -68,11 +70,47 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe }) => {
     }
   };
 
+  const loadAgents = () => {
+    apiGet('/api/agents').then((r) => setAgents(r?.agents || [])).catch(() => {});
+  };
+
+  const deployCurrentCircuit = async () => {
+    if (!btRes) return;
+    const res = await apiPost('/api/agents/deploy', {
+      name: btRes.circuit.name || presetId,
+      symbol,
+      timeframe,
+      nodes: (btRes.circuit.nodes || []).map((n: any) => n.label),
+      win_rate: btRes.metrics.win_rate_pct,
+      profit_factor: btRes.metrics.profit_factor,
+      telegram_enabled: true,
+    });
+    setMsg(`บันทึก & เปิดเฝ้ากลยุทธ์ "${btRes.circuit.name}" สำเร็จ!${res?.telegram?.ok ? ' (แจ้งเตือนเข้า Telegram แล้ว)' : ''}`);
+    loadAgents();
+  };
+
+  const removeAgent = async (id: number) => {
+    await apiDelete(`/api/agents/${id}`);
+    setMsg('ลบกลยุทธ์ที่เฝ้าดูเรียบร้อย');
+    loadAgents();
+  };
+
+  const syncBacktestToMonteCarlo = () => {
+    if (!btRes?.metrics) return;
+    const nextWr = Math.max(20, Math.min(90, Math.round(btRes.metrics.win_rate_pct || 55)));
+    const nextRr = Number(btRes.metrics.avg_rr || 2.0);
+    setWinRate(nextWr);
+    setRr(nextRr);
+    runCalc(balance, riskPct, slPips, nextWr, nextRr);
+    setMsg(`ซิงก์ผล Backtest (WR ${nextWr}% · RR ${nextRr}R) เข้าสู่ Quant Lab & Monte Carlo เรียบร้อย ✓`);
+  };
+
   useEffect(() => {
     apiGet('/api/integrations').then((r) => {
       setInteg(r);
       setTgChat(r.telegram?.chat_id || '');
     });
+    loadAgents();
     runCalc();
     runBacktest('london_sweep_fvg', '');
   }, [symbol, timeframe]);
@@ -198,7 +236,7 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe }) => {
               <input className="input mono" type="number" step="0.1" value={rr} onChange={(e) => setRr(+e.target.value)} />
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-              <button className="btn btn-gold" style={{ width: '100%' }} onClick={runCalc}>คำนวณสด</button>
+              <button className="btn btn-gold" style={{ width: '100%' }} onClick={() => runCalc()}>คำนวณสด</button>
             </div>
           </div>
 
@@ -231,7 +269,7 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe }) => {
         <div className="card stack-md">
           <div>
             <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Strategy Circuit Backtester ({symbol} · {timeframe} จริง)</h2>
-            <div className="text-muted" style={{ fontSize: 12 }}>รันจำลองทีละแท่งบนข้อมูลแท่งเทียนจริง 200 แท่งล่าสุด (รวม Spread) เทียบ Buy &amp; Hold</div>
+            <div className="text-muted" style={{ fontSize: 12 }}>รันจำลองทีละแท่งบนข้อมูลแท่งเทียนจริง 200 แท่ง (รองรับกฎ EMA 9/21, RSI 30/70, SL 1.5ATR, TP 2.5R, BUY ONLY)</div>
           </div>
 
           <div className="wrap">
@@ -250,22 +288,22 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe }) => {
             ))}
             <button
               className="pill"
-              onClick={() => { setCustomPrompt('PB_TREND EMA pullback 2.2R'); runBacktest('london_sweep_fvg', 'PB_TREND EMA pullback 2.2R'); }}
+              onClick={() => { setCustomPrompt('PB_TREND EMA 9/21 SL 1.3ATR 2.2R'); runBacktest('london_sweep_fvg', 'PB_TREND EMA 9/21 SL 1.3ATR 2.2R'); }}
             >
-              PB_TREND: H1 Pullback (2.2R)
+              PB_TREND: EMA 9/21 (2.2R)
             </button>
             <button
               className="pill"
-              onClick={() => { setCustomPrompt('PB_RECLAIM sweep fade 2.5R'); runBacktest('oi_wall_fade', 'PB_RECLAIM sweep fade 2.5R'); }}
+              onClick={() => { setCustomPrompt('PB_RECLAIM fade RSI 30/70 2.5R'); runBacktest('oi_wall_fade', 'PB_RECLAIM fade RSI 30/70 2.5R'); }}
             >
-              PB_RECLAIM: Gamma Flip Reclaim (2.5R)
+              PB_RECLAIM: RSI 30/70 (2.5R)
             </button>
           </div>
 
           <div style={{ display: 'flex', gap: 8 }}>
             <input
               className="input"
-              placeholder="พิมพ์กฎเอง เช่น: เทรด breakout ทะลุกรอบ เป้า 2.5R หรือ กลับตัว RSI เป้า 2R"
+              placeholder="พิมพ์กฎเอง เช่น: breakout SL 1.4ATR เป้า 2.5R BUY ONLY หรือ fade RSI 30/70 2R"
               value={customPrompt}
               onChange={(e) => setCustomPrompt(e.target.value)}
             />
@@ -294,17 +332,25 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe }) => {
                   <strong>{btRes.metrics.profit_factor}</strong>
                 </div>
                 <div className="card-soft">
-                  <div className="text-muted" style={{ fontSize: 11 }}>Max DD</div>
-                  <strong className="text-red">-{btRes.metrics.max_drawdown_pct}%</strong>
+                  <div className="text-muted" style={{ fontSize: 11 }}>Max DD / แพ้ติด</div>
+                  <strong className="text-red">-{btRes.metrics.max_drawdown_pct}% ({btRes.metrics.max_consecutive_losses ?? 0}L)</strong>
                 </div>
                 <div className="card-soft">
-                  <div className="text-muted" style={{ fontSize: 11 }}>Return / B&amp;H</div>
+                  <div className="text-muted" style={{ fontSize: 11 }}>Return / EV</div>
                   <strong className={btRes.metrics.net_return_pct >= 0 ? 'text-green' : 'text-red'}>
-                    {btRes.metrics.net_return_pct >= 0 ? '+' : ''}{btRes.metrics.net_return_pct}% / {btRes.metrics.buy_hold_return_pct}%
+                    {btRes.metrics.net_return_pct >= 0 ? '+' : ''}{btRes.metrics.net_return_pct}% ({btRes.metrics.expectancy_r ?? 0}R)
                   </strong>
                 </div>
               </div>
               {renderBtSvg()}
+              <div className="wrap" style={{ gap: 8 }}>
+                <button className="pill active" onClick={syncBacktestToMonteCarlo}>
+                  ซิงก์ WR/RR ไปคำนวณ Monte Carlo
+                </button>
+                <button className="btn btn-gold btn-sm" onClick={deployCurrentCircuit}>
+                  บันทึก &amp; เฝ้ากลยุทธ์นี้ (Deploy Agent)
+                </button>
+              </div>
               {btRes.recent_trades?.length > 0 && (
                 <div style={{ maxHeight: 110, overflowY: 'auto', fontSize: 11.5 }} className="mono card-soft stack-sm">
                   {btRes.recent_trades.slice(0, 6).map((t: any, idx: number) => (
@@ -319,6 +365,31 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe }) => {
           )}
         </div>
       </div>
+
+      {/* Active Deployed Strategy Circuits Monitor */}
+      {agents.length > 0 && (
+        <div className="card stack-sm">
+          <div className="row-between">
+            <strong style={{ fontSize: 15 }}>กลยุทธ์ที่เปิดเฝ้าดูอยู่ (Deployed Strategy Circuits · {agents.length})</strong>
+            <span className="tag tag-green mono">Armed &amp; Monitored</span>
+          </div>
+          <div className="grid-2">
+            {agents.map((ag: any) => (
+              <div key={ag.id} className="card-soft row-between mono" style={{ fontSize: 12, gap: 8 }}>
+                <div>
+                  <strong>{ag.name}</strong> <span className="tag tag-muted">{ag.symbol} {ag.timeframe}</span>
+                  <div className="text-muted" style={{ fontSize: 11, marginTop: 2 }}>
+                    WR {ag.win_rate}% · PF {ag.profit_factor} · {ag.last_signal || 'Monitoring'}
+                  </div>
+                </div>
+                <button className="btn btn-sm" onClick={() => removeAgent(ag.id)} title="ลบกลยุทธ์">
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Bottom Row: Working Connectors (Telegram Direct, MT5 EA Download, MCP Switches) */}
       <div className="grid-2">

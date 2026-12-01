@@ -6,6 +6,16 @@ from typing import Any
 from backend.database import get_conn
 
 PROP_PRESETS: dict[str, dict[str, Any]] = {
+    "tlab_v308_live": {
+        "name": "TLAB v3.08 Live (TMGM)",
+        "account_balance": 10000.0,
+        "max_risk_per_trade_pct": 1.0,
+        "daily_dd_limit_pct": 3.0,
+        "max_dd_limit_pct": 8.0,
+        "max_consecutive_losses": 3,
+        "news_blackout_minutes": 10,
+        "max_gold_spread_points": 80,
+    },
     "ftmo_100k": {
         "name": "FTMO $100,000 Challenge",
         "account_balance": 100000.0,

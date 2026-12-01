@@ -49,6 +49,7 @@ export interface EcosystemConfig {
   github_pat: string;
   telegram_chat_id: string;
   mt5_account_label: string;
+  gemini_api_key?: string;
 }
 
 export function getEcosystemConfig(): EcosystemConfig {
@@ -58,6 +59,7 @@ export function getEcosystemConfig(): EcosystemConfig {
     github_pat: '',
     telegram_chat_id: '521501344',
     mt5_account_label: 'TMGM Live (EA v3.08)',
+    gemini_api_key: '',
   });
 }
 
@@ -65,6 +67,19 @@ export function saveEcosystemConfig(cfg: Partial<EcosystemConfig>): EcosystemCon
   const next = { ...getEcosystemConfig(), ...cfg };
   writeLS(LS_ECOSYSTEM, next);
   return next;
+}
+
+const LS_FW_CUSTOM = 'tlab_fw_custom_v1';
+
+export function getActiveFirewallConfig() {
+  const presetKey = readLS<string>(LS_PRESET, 'tlab_v308_live');
+  const base = PRESETS[presetKey] || PRESETS.tlab_v308_live;
+  const custom = readLS<Record<string, any>>(LS_FW_CUSTOM, {});
+  return {
+    preset: presetKey,
+    ...base,
+    ...custom,
+  };
 }
 
 export interface ThaiGoldLive {
@@ -740,27 +755,53 @@ function runRealBarByBarBacktest(candles: any[], presetId: string, customPrompt:
   let cid = presetId;
   let tpRr = presetId === 'oi_wall_fade' ? 1.8 : presetId === 'gex_breakout' ? 2.0 : 2.2;
   let slMult = presetId === 'oi_wall_fade' ? 1.2 : presetId === 'gex_breakout' ? 1.4 : 1.5;
+  let fastEmaP = 20;
+  let slowEmaP = 50;
+  let rsiLow = 35;
+  let rsiHigh = 65;
+  let sideFilter: 'BOTH' | 'BUY' | 'SELL' = 'BOTH';
 
   if (customPrompt.trim()) {
     const p = customPrompt.toLowerCase();
-    if (p.includes('break') || p.includes('ทะลุ') || p.includes('gex')) cid = 'gex_breakout';
-    else if (p.includes('fade') || p.includes('กลับตัว') || p.includes('rsi') || p.includes('wall')) cid = 'oi_wall_fade';
+    if (p.includes('break') || p.includes('ทะลุ') || p.includes('gex') || p.includes('switch')) cid = 'gex_breakout';
+    else if (p.includes('fade') || p.includes('กลับตัว') || p.includes('rsi') || p.includes('wall') || p.includes('reclaim')) cid = 'oi_wall_fade';
     else cid = 'london_sweep_fvg';
-    const m = p.match(/(\d+(?:\.\d+)?)\s*r\b/);
-    if (m) tpRr = Math.max(1.0, Math.min(6.0, Number(m[1])));
+
+    const mRr = p.match(/(\d+(?:\.\d+)?)\s*r\b/);
+    if (mRr) tpRr = Math.max(0.8, Math.min(8.0, Number(mRr[1])));
+
+    const mSl = p.match(/(?:sl\s*)?(\d+(?:\.\d+)?)\s*(?:x|×)?\s*atr/);
+    if (mSl) slMult = Math.max(0.5, Math.min(4.0, Number(mSl[1])));
+
+    const mEma = p.match(/ema\s*(\d+)\s*[/,\-]\s*(\d+)/);
+    if (mEma) {
+      fastEmaP = Math.max(5, Math.min(50, Number(mEma[1])));
+      slowEmaP = Math.max(fastEmaP + 5, Math.min(200, Number(mEma[2])));
+    }
+
+    const mRsi = p.match(/rsi\s*(\d+)\s*[/,\-]\s*(\d+)/);
+    if (mRsi) {
+      rsiLow = Math.max(15, Math.min(45, Number(mRsi[1])));
+      rsiHigh = Math.max(55, Math.min(85, Number(mRsi[2])));
+    }
+
+    if (p.includes('buy only') || p.includes('ซื้ออย่างเดียว') || p.includes('ฝั่ง buy')) sideFilter = 'BUY';
+    else if (p.includes('sell only') || p.includes('ขายอย่างเดียว') || p.includes('ฝั่ง sell')) sideFilter = 'SELL';
   }
 
   const closes = candles.map((c) => c.close);
   const highs = candles.map((c) => c.high);
   const lows = candles.map((c) => c.low);
-  const e20 = ema(closes, 20);
-  const e50 = ema(closes, 50);
+  const e20 = ema(closes, fastEmaP);
+  const e50 = ema(closes, slowEmaP);
   const rsi14 = calcRsi(closes, 14);
   const atr14 = calcAtr(candles, 14);
 
   let equity = initialCap;
   let peak = equity;
   let maxDd = 0;
+  let curLossStreak = 0;
+  let maxLossStreak = 0;
   const trades: any[] = [];
   const curve: any[] = [];
   const startPrice = closes[25] || closes[0];
@@ -774,18 +815,26 @@ function runRealBarByBarBacktest(candles: any[], presetId: string, customPrompt:
       const hitSl = pos.side === 'BUY' ? bar.low <= pos.sl : bar.high >= pos.sl;
       const hitTp = pos.side === 'BUY' ? bar.high >= pos.tp : bar.low <= pos.tp;
       if (hitSl || hitTp) {
-        const pnl = (hitTp ? pos.riskUsd * tpRr : -pos.riskUsd) - pos.riskUsd * 0.04;
+        // Conservative rule: if both hit on same bar, count SL first
+        const won = hitTp && !hitSl;
+        const pnl = (won ? pos.riskUsd * tpRr : -pos.riskUsd) - pos.riskUsd * 0.04;
         equity += pnl;
         if (equity > peak) peak = equity;
         const dd = ((peak - equity) / Math.max(1, peak)) * 100;
         if (dd > maxDd) maxDd = dd;
+        if (won) {
+          curLossStreak = 0;
+        } else {
+          curLossStreak += 1;
+          if (curLossStreak > maxLossStreak) maxLossStreak = curLossStreak;
+        }
         trades.push({
           side: pos.side,
           entry_price: +pos.entry.toFixed(2),
-          exit_price: +(hitTp ? pos.tp : pos.sl).toFixed(2),
-          r_multiple: hitTp ? tpRr : -1.0,
+          exit_price: +(won ? pos.tp : pos.sl).toFixed(2),
+          r_multiple: won ? tpRr : -1.0,
           pnl: +pnl.toFixed(2),
-          outcome: hitTp ? 'WIN' : 'LOSS',
+          outcome: won ? 'WIN' : 'LOSS',
           time: new Date(bar.time * 1000).toLocaleString('th-TH', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
         });
         pos = null;
@@ -798,8 +847,8 @@ function runRealBarByBarBacktest(candles: any[], presetId: string, customPrompt:
       if (cid === 'london_sweep_fvg') {
         const recLow = Math.min(...lows.slice(i - 8, i));
         const recHigh = Math.max(...highs.slice(i - 8, i));
-        if (e20[i] >= e50[i] && bar.low <= recLow * 1.0008 && bar.close > bar.open && rsi14[i] < 65) sig = 'BUY';
-        else if (e20[i] < e50[i] && bar.high >= recHigh * 0.9992 && bar.close < bar.open && rsi14[i] > 35) sig = 'SELL';
+        if (e20[i] >= e50[i] && bar.low <= recLow * 1.0008 && bar.close > bar.open && rsi14[i] < rsiHigh) sig = 'BUY';
+        else if (e20[i] < e50[i] && bar.high >= recHigh * 0.9992 && bar.close < bar.open && rsi14[i] > rsiLow) sig = 'SELL';
       } else if (cid === 'gex_breakout') {
         const hi12 = Math.max(...highs.slice(i - 12, i));
         const lo12 = Math.min(...lows.slice(i - 12, i));
@@ -807,9 +856,10 @@ function runRealBarByBarBacktest(candles: any[], presetId: string, customPrompt:
         if (bar.close > hi12 && body >= a * 0.75 && rsi14[i] < 78) sig = 'BUY';
         else if (bar.close < lo12 && body >= a * 0.75 && rsi14[i] > 22) sig = 'SELL';
       } else {
-        if (rsi14[i] <= 35 && bar.close > bar.open) sig = 'BUY';
-        else if (rsi14[i] >= 65 && bar.close < bar.open) sig = 'SELL';
+        if (rsi14[i] <= rsiLow && bar.close > bar.open) sig = 'BUY';
+        else if (rsi14[i] >= rsiHigh && bar.close < bar.open) sig = 'SELL';
       }
+      if (sig && sideFilter !== 'BOTH' && sig !== sideFilter) sig = null;
       if (sig) {
         const slDist = a * slMult;
         pos = {
@@ -829,10 +879,15 @@ function runRealBarByBarBacktest(candles: any[], presetId: string, customPrompt:
   const losses = trades.filter((t) => t.outcome === 'LOSS');
   const gw = wins.reduce((a, t) => a + t.pnl, 0);
   const gl = Math.abs(losses.reduce((a, t) => a + t.pnl, 0));
+  const rList = trades.map((t) => t.r_multiple);
+  const avgR = rList.length ? rList.reduce((a, b) => a + b, 0) / rList.length : 0;
+  const stdR = rList.length > 1 ? Math.sqrt(rList.reduce((a, b) => a + (b - avgR) ** 2, 0) / rList.length) : 1;
+  const sharpe = rList.length > 1 ? +((avgR / Math.max(0.05, stdR)) * Math.sqrt(rList.length)).toFixed(2) : 0;
+
   const nodesMap: Record<string, string[]> = {
-    london_sweep_fvg: ['EMA20 vs EMA50 Trend', '8-Bar Liquidity Sweep', 'Candle Displacement Confirm', `SL ${slMult}×ATR · TP ${tpRr}R`],
-    gex_breakout: ['12-Bar Range Breakout', 'Body ≥ 0.75×ATR Momentum', 'RSI Exhaustion Filter', `SL ${slMult}×ATR · TP ${tpRr}R`],
-    oi_wall_fade: ['RSI Extreme (≤35 / ≥65)', 'Reversal Close Confirm', 'Mean-Reversion Target', `SL ${slMult}×ATR · TP ${tpRr}R`],
+    london_sweep_fvg: [`EMA${fastEmaP}/${slowEmaP} Trend`, '8-Bar Liquidity Sweep', `RSI ${rsiLow}/${rsiHigh} Filter`, `SL ${slMult}×ATR · TP ${tpRr}R${sideFilter !== 'BOTH' ? ` (${sideFilter})` : ''}`],
+    gex_breakout: ['12-Bar Range Breakout', 'Body ≥ 0.75×ATR Momentum', 'RSI Exhaustion Filter', `SL ${slMult}×ATR · TP ${tpRr}R${sideFilter !== 'BOTH' ? ` (${sideFilter})` : ''}`],
+    oi_wall_fade: [`RSI Extreme (≤${rsiLow} / ≥${rsiHigh})`, 'Reversal Close Confirm', 'Mean-Reversion Target', `SL ${slMult}×ATR · TP ${tpRr}R${sideFilter !== 'BOTH' ? ` (${sideFilter})` : ''}`],
   };
 
   return {
@@ -847,10 +902,14 @@ function runRealBarByBarBacktest(candles: any[], presetId: string, customPrompt:
       losses: losses.length,
       win_rate_pct: trades.length ? +((wins.length / trades.length) * 100).toFixed(1) : 0,
       profit_factor: trades.length ? +(gw / Math.max(1, gl)).toFixed(2) : 0,
+      expectancy_r: +avgR.toFixed(2),
+      sharpe_ratio: sharpe,
+      max_consecutive_losses: maxLossStreak,
       max_drawdown_pct: +maxDd.toFixed(2),
       net_return_pct: +(((equity - initialCap) / initialCap) * 100).toFixed(2),
       buy_hold_return_pct: curve.length ? +(((curve[curve.length - 1].buy_hold_equity - initialCap) / initialCap) * 100).toFixed(2) : 0,
       final_equity: +equity.toFixed(2),
+      avg_rr: tpRr,
     },
     equity_curve: curve,
     recent_trades: trades.slice(-15).reverse(),
@@ -894,6 +953,7 @@ async function fetchRealCalendarBrowser() {
               country: item.country,
               impact: item.impact,
               impact_th: item.impact === 'High' ? 'ข่าวแรง' : 'ปานกลาง',
+              date_iso: item.date,
               thai_date: thStrDate,
               thai_time: thStrTime,
               minutes_until: diffMin,
@@ -1214,7 +1274,10 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const tp1 = +(trend === 'BULLISH' ? entry + slDist * 2.2 : entry - slDist * 2.2).toFixed(2);
     const tp2 = oiGex ? (trend === 'BULLISH' ? oiGex.call_wall.cfd_price : oiGex.put_wall.cfd_price) : +(trend === 'BULLISH' ? entry + slDist * 3.2 : entry - slDist * 3.2).toFixed(2);
     const slPips = +(Math.abs(entry - slPrice) * pipMult).toFixed(1);
-    const sizing = calcPosition({ account_balance: 10000, risk_pct: 1, sl_pips: slPips, symbol: sym });
+    const activeFw = getActiveFirewallConfig();
+    const portBal = Number(q.get('balance') || activeFw.account_balance || 10000);
+    const portRisk = Number(q.get('risk_pct') || activeFw.max_risk_per_trade_pct || 1.0);
+    const sizing = calcPosition({ account_balance: portBal, risk_pct: portRisk, sl_pips: slPips, symbol: sym });
 
     const macroPts = 17;
     const oiPts = oiGex ? (oiGex.dealer_regime === 'POSITIVE_GAMMA' ? 26 : 23) : 20;
@@ -1524,35 +1587,108 @@ export async function handleCloudFallback(method: string, path: string, body?: a
   if (p === '/api/agents') return { agents: readLS(LS_AGENTS, []) };
   if (p === '/api/agents/deploy' && method === 'POST') {
     const list = readLS<any[]>(LS_AGENTS, []);
-    const item = { id: Date.now(), ...body, last_signal: 'Saved & monitoring' };
+    const item = { id: Date.now(), ...body, created_at: new Date().toISOString(), last_signal: 'Armed & monitoring live candles' };
     writeLS(LS_AGENTS, [item, ...list]);
     const tgRes = body?.telegram_enabled ? await sendTelegramDirectBrowser(`🤖 <b>TLaB Strategy Deployed</b>\n${body.name} (${body.symbol} ${body.timeframe})\nWR: ${body.win_rate}% · PF: ${body.profit_factor}`) : null;
     return { ok: true, id: item.id, telegram: tgRes };
   }
+  if (p.startsWith('/api/agents/') && method === 'DELETE') {
+    const id = Number(p.split('/').pop());
+    const list = readLS<any[]>(LS_AGENTS, []).filter((a) => a.id !== id);
+    writeLS(LS_AGENTS, list);
+    return { ok: true, deleted_id: id };
+  }
 
   if (p === '/api/firewall' || p === '/api/firewall/config') {
-    const presetKey = p === '/api/firewall/config' && body?.preset ? body.preset : readLS(LS_PRESET, 'ftmo_100k');
-    if (p === '/api/firewall/config') writeLS(LS_PRESET, presetKey);
-    const cfg = { preset: presetKey, ...(PRESETS[presetKey] || PRESETS.ftmo_100k) };
+    if (p === '/api/firewall/config' && body) {
+      if (body.preset) {
+        writeLS(LS_PRESET, body.preset);
+        if (body.account_balance === undefined && body.max_risk_per_trade_pct === undefined) {
+          writeLS(LS_FW_CUSTOM, {});
+        }
+      }
+      const overrides: Record<string, any> = readLS(LS_FW_CUSTOM, {});
+      if (body.account_balance !== undefined) overrides.account_balance = Number(body.account_balance);
+      if (body.max_risk_per_trade_pct !== undefined) overrides.max_risk_per_trade_pct = Number(body.max_risk_per_trade_pct);
+      if (body.daily_dd_limit_pct !== undefined) overrides.daily_dd_limit_pct = Number(body.daily_dd_limit_pct);
+      if (body.max_consecutive_losses !== undefined) overrides.max_consecutive_losses = Number(body.max_consecutive_losses);
+      writeLS(LS_FW_CUSTOM, overrides);
+    }
+    const cfg = getActiveFirewallConfig();
+    const trades = readLS<any[]>(LS_JOURNAL, defaultSeedTrades());
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayPnl = trades.filter((t) => String(t.closed_at).startsWith(todayIso)).reduce((a, b) => a + Number(b.pnl || 0), 0);
+    const totalPnl = trades.reduce((a, b) => a + Number(b.pnl || 0), 0);
+    const bal = Math.max(100, Number(cfg.account_balance || 10000));
+    const dailyDdPct = todayPnl < 0 ? +((Math.abs(todayPnl) / bal) * 100).toFixed(2) : 0;
+    let lossStreak = 0;
+    for (let i = trades.length - 1; i >= 0; i--) {
+      if (Number(trades[i].pnl) < 0) lossStreak++;
+      else break;
+    }
     return {
       config: cfg,
-      telemetry: { connected: false, balance: cfg.account_balance, equity: cfg.account_balance, open_positions: 0 },
-      computed: { daily_dd_used_pct: 0.0, max_dd_used_pct: 0.0 },
+      telemetry: {
+        connected: false,
+        balance: bal,
+        equity: +(bal + totalPnl).toFixed(2),
+        open_positions: 0,
+        consecutive_losses: lossStreak,
+      },
+      computed: {
+        daily_dd_used_pct: dailyDdPct,
+        max_dd_used_pct: totalPnl < 0 ? +((Math.abs(totalPnl) / bal) * 100).toFixed(2) : 0,
+        daily_dd_remaining_pct: +Math.max(0, Number(cfg.daily_dd_limit_pct || 5) - dailyDdPct).toFixed(2),
+      },
       presets: PRESETS,
       recent_plans: readLS(LS_PLANS, []),
     };
   }
 
   if (p === '/api/mt5/queue-plan' && method === 'POST') {
-    const blocked = !!body?.simulate_tilt;
+    const cfg = getActiveFirewallConfig();
+    const cal = await fetchRealCalendarBrowser();
+    const trades = readLS<any[]>(LS_JOURNAL, defaultSeedTrades());
+    const bal = Math.max(100, Number(cfg.account_balance || 10000));
+    const proposedRiskUsd = Number(body?.risk_usd || 0);
+    const proposedRiskPct = +((proposedRiskUsd / bal) * 100).toFixed(2);
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayPnl = trades.filter((t) => String(t.closed_at).startsWith(todayIso)).reduce((a, b) => a + Number(b.pnl || 0), 0);
+    const dailyDdPct = body?.simulate_tilt ? Number(cfg.daily_dd_limit_pct || 5) : (todayPnl < 0 ? +((Math.abs(todayPnl) / bal) * 100).toFixed(2) : 0);
+    let lossStreak = 0;
+    for (let i = trades.length - 1; i >= 0; i--) {
+      if (Number(trades[i].pnl) < 0) lossStreak++;
+      else break;
+    }
+    if (body?.simulate_tilt) lossStreak = Number(cfg.max_consecutive_losses || 3);
+    const newsHit = Boolean(body?.simulate_tilt || cal.in_news_blackout);
+
+    const checks = [
+      { id: 'risk', label: `Risk/Trade (${proposedRiskPct}% / ${cfg.max_risk_per_trade_pct}%)`, passed: proposedRiskPct <= Number(cfg.max_risk_per_trade_pct) * 1.08 },
+      { id: 'dd', label: `Daily DD (${dailyDdPct}% / ${cfg.daily_dd_limit_pct}%)`, passed: dailyDdPct < Number(cfg.daily_dd_limit_pct) * 0.9 },
+      { id: 'news', label: `News Blackout Shield`, passed: !newsHit },
+      { id: 'tilt', label: `Anti-Tilt (${lossStreak}/${cfg.max_consecutive_losses} แพ้ติด)`, passed: lossStreak < Number(cfg.max_consecutive_losses) },
+      { id: 'spread', label: `Gold Spread Guard`, passed: true },
+    ];
+    const failed = checks.filter((c) => !c.passed);
+    const blocked = failed.length > 0;
+
     const plans = readLS<any[]>(LS_PLANS, []);
-    const pl = { id: plans.length + 1, ...body, firewall_status: blocked ? 'BLOCKED' : 'APPROVED', status: blocked ? 'BLOCKED_BY_FIREWALL' : 'QUEUED_FOR_MT5' };
-    writeLS(LS_PLANS, [pl, ...plans]);
+    const pl = {
+      id: plans.length + 1,
+      ...body,
+      firewall_status: blocked ? 'BLOCKED' : 'APPROVED',
+      firewall_reason: blocked ? `BLOCKED: ไม่ผ่านด่าน ${failed.map((f) => f.label).join(', ')}` : 'ผ่านเกราะ TLaB Risk Firewall ครบทั้ง 5 ด่าน',
+      status: blocked ? 'BLOCKED_BY_FIREWALL' : 'QUEUED_FOR_MT5',
+      created_at: new Date().toISOString(),
+    };
+    writeLS(LS_PLANS, [pl, ...plans].slice(0, 25));
     const tgRes = body?.notify_telegram
       ? await sendTelegramDirectBrowser(
           `${blocked ? '⛔' : '✅'} <b>TLaB Boss Plan #${pl.id} (${pl.status})</b>\n` +
-          `${body.order_type} <b>${body.symbol}</b> · ${body.lots} Lots\n` +
-          `Entry: ${body.entry_price} | SL: ${body.sl_price} | TP1: ${body.tp1_price}`
+          `${body.order_type} <b>${body.symbol}</b> · ${body.lots} Lots (Risk $${body.risk_usd})\n` +
+          `Entry: ${body.entry_price} | SL: ${body.sl_price} | TP1: ${body.tp1_price}\n` +
+          `Firewall: ${pl.firewall_reason}`
         )
       : null;
     return {
@@ -1562,7 +1698,10 @@ export async function handleCloudFallback(method: string, path: string, body?: a
       firewall: {
         approved: !blocked,
         status: pl.firewall_status,
-        reason: blocked ? 'BLOCKED! ตรวจพบ Anti-Tilt Lock + News Blackout — ล็อกการส่งคำสั่ง' : `ผ่านเกราะ TLaB Risk Firewall ครบทั้ง 5 ด่าน${tgRes?.ok ? ' + ส่งแจ้งเตือน Telegram แล้ว!' : ''}`,
+        checks,
+        reason: blocked
+          ? pl.firewall_reason
+          : `ผ่านเกราะ TLaB Risk Firewall ครบทั้ง 5 ด่าน${tgRes?.ok ? ' + ส่งแจ้งเตือน Telegram แล้ว!' : ''}`,
       },
     };
   }

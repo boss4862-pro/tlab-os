@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { apiGet } from '../api';
+import { getEcosystemConfig } from '../cloudFallback';
 import {
   MAJOR_CENTRAL_BANKS,
+  askBossAiSmart,
   build5StepAiInsights,
   fetchGlobalMarketBoard,
   type GlobalBoardItem,
@@ -9,18 +11,21 @@ import {
 
 interface Props {
   symbol: string;
+  termData?: any;
+  livePrice?: number;
+  liveQuote?: any;
 }
 
 const STARTER_QUESTIONS = [
-  'สรุปข่าวสำคัญของวันนี้ให้หน่อย',
-  'ข่าวไหนกำลังมีผลต่อราคาทองคำ',
-  'สัปดาห์นี้มีตัวเลขเศรษฐกิจอะไรที่ต้องระวัง',
+  'สรุปแผนทองคำและกำแพง OI ตอนนี้ให้หน่อย',
+  'Order Flow POC และ Value Area อยู่ตรงไหน',
+  'ราคาทองไทย 96.5% เทียบกับ Call Wall / Put Wall',
   'ดอลลาร์สหรัฐวันนี้เป็นอย่างไร และกระทบคู่เงินหลักอย่างไร',
   'ดอกเบี้ยธนาคารกลางหลัก 8 แห่งกระทบ XAUUSD ยังไง',
   'อธิบายกลไก CPI กับ NFP ทำไมทองชอบกวาด SL สองฝั่ง',
 ];
 
-export const MarketComparePage: React.FC<Props> = ({ symbol }) => {
+export const MarketComparePage: React.FC<Props> = ({ symbol, termData, livePrice, liveQuote }) => {
   const [subtab, setSubtab] = useState<'insights' | 'compare' | 'banks' | 'calendar' | 'postnews'>('insights');
   const [data, setData] = useState<any>(null);
   const [globalBoard, setGlobalBoard] = useState<GlobalBoardItem[]>([]);
@@ -28,10 +33,12 @@ export const MarketComparePage: React.FC<Props> = ({ symbol }) => {
   const [impactFilter, setImpactFilter] = useState<'ALL' | 'High'>('ALL');
   const [currencyFilter, setCurrencyFilter] = useState('ALL');
 
-  // KuyTrade-Style Ask Boss AI 3-Depth Bar (อัตโนมัติ / เร็ว / ละเอียด)
+  // KuyTrade-Style Ask Boss AI 3-Depth Bar (อัตโนมัติ / เร็ว / ละเอียด + Optional Gemini 2.5 Flash)
   const [aiDepth, setAiDepth] = useState<'auto' | 'fast' | 'deep'>('auto');
   const [aiQuery, setAiQuery] = useState('');
   const [aiAnswer, setAiAnswer] = useState('');
+  const [aiEngine, setAiEngine] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
 
   useEffect(() => {
     apiGet(`/api/macro?symbol=${symbol}`).then(setData);
@@ -39,8 +46,8 @@ export const MarketComparePage: React.FC<Props> = ({ symbol }) => {
   }, [symbol]);
 
   const fiveStepCards = useMemo(
-    () => build5StepAiInsights(data?.calendar?.events || [], globalBoard),
-    [data?.calendar?.events, globalBoard]
+    () => build5StepAiInsights(data?.calendar?.events || [], globalBoard, termData?.market?.candles),
+    [data?.calendar?.events, globalBoard, termData?.market?.candles]
   );
 
   if (!data) {
@@ -54,32 +61,26 @@ export const MarketComparePage: React.FC<Props> = ({ symbol }) => {
       (currencyFilter === 'ALL' || e.country === currencyFilter)
   );
 
-  const askBossAi = (qStr: string) => {
+  const askBossAi = async (qStr: string) => {
     const q = qStr.trim();
     if (!q) return;
     setAiQuery(q);
-    const low = q.toLowerCase();
-    const xau = globalBoard.find((b) => b.symbol === 'XAUUSD');
-    const dxy = gm?.dxy || globalBoard.find((b) => b.symbol === 'DXY');
-    const nextH = calendar.next_high_impact;
-    const prefix = aiDepth === 'fast' ? '[โหมดเร็ว] ' : aiDepth === 'deep' ? '[โหมดละเอียด · อ้างอิงข้อมูลสด] ' : '[อัตโนมัติ] ';
-
-    if (low.includes('cpi') || low.includes('nfp')) {
-      setAiAnswer(
-        `${prefix}CPI (เงินเฟ้อ) และ NFP (จ้างงานนอกภาคเกษตรสหรัฐฯ) เป็นตัวเลขที่ Fed ใช้กำหนดทิศดอกเบี้ยโดยตรง สถิติย้อนหลังทองคำมักเกิด Whipsaw 67–75% ใน 15 นาทีแรก (วิ่งเฉลี่ย ±245–290 pips) เพื่อกวาด SL สองฝั่งก่อนเลือกทิศทางจริง แนะนำเปิด News Blackout ±5–10 นาทีและรอแท่ง M15/H1 ปิดยืนยันครับ`
-      );
-    } else if (low.includes('ธนาคารกลาง') || low.includes('ดอกเบี้ย')) {
-      setAiAnswer(
-        `${prefix}ภาพรวม 8 ธนาคารกลางหลัก: Fed คงดอกเบี้ยที่ 3.75% (Data-Dependent), BoJ อยู่ฝั่ง Hawkish 0.75% (ต้องระวังเยนแข็งช่วงเช้าไทย), ส่วน PBoC (จีน) ยังทยอยสะสมทองคำสำรองเป็นฐาน Physical Floor ให้ XAUUSD · ปัจจุบัน DXY อยู่ที่ ${dxy?.price ?? '—'} และ US10Y ${gm?.us10y?.price ?? '—'}%`
-      );
-    } else if (low.includes('ดอลลาร์') || low.includes('dxy')) {
-      setAiAnswer(
-        `${prefix}ดัชนีดอลลาร์ DXY สดอยู่ที่ ${gm?.dxy?.price ?? '—'} (${gm?.dxy?.change_pct ?? 0}%) · แรงกดดันต่อทองคำ: ${cross.dxy_pressure_on_gold} · คู่ที่แข็งสุด 24 ชม. คือ ${cross.strongest.symbol} (${cross.strongest.r_24h}%) และอ่อนสุดคือ ${cross.weakest.symbol} (${cross.weakest.r_24h}%)`
-      );
-    } else {
-      setAiAnswer(
-        `${prefix}สรุปสถานการณ์สด: XAUUSD Spot ${xau?.price ?? gm?.spot_xau ?? '—'} (COMEX Basis +${gm?.real_basis ?? '—'}) · ${gm?.macro_verdict_th || cross.dxy_pressure_on_gold} · CFTC COT ทองคำ: ${cot.items[0]?.smart_money_bias} (Net ${cot.items[0]?.net_contracts?.toLocaleString()}) · ข่าวแรงถัดไป: ${nextH ? `${nextH.country} ${nextH.title} (${nextH.thai_date} ${nextH.thai_time})` : 'ไม่มีข่าวแรงใกล้เคียง'} · ข้อมูลเพื่อการศึกษา ไม่ใช่คำแนะนำการลงทุน`
-      );
+    setAiLoading(true);
+    try {
+      const eco = getEcosystemConfig();
+      const res = await askBossAiSmart(q, aiDepth, {
+        termData,
+        macroData: data,
+        globalBoard,
+        livePrice,
+        liveQuote,
+        symbol,
+        geminiApiKey: eco.gemini_api_key,
+      });
+      setAiAnswer(res.text);
+      setAiEngine(res.engine);
+    } finally {
+      setAiLoading(false);
     }
   };
 
@@ -141,7 +142,7 @@ export const MarketComparePage: React.FC<Props> = ({ symbol }) => {
               <div>
                 <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>TLaB AI Insights — ถามตลาด &amp; วิเคราะห์ข่าว 5 ขั้นตอน</h2>
                 <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
-                  ระบุแหล่งที่มาทุกชิ้น · แยกข้อเท็จจริงกับสถานการณ์ 2 ฝั่ง (A/B) · ไม่มีเปอร์เซ็นต์ความมั่นใจที่แต่งขึ้น
+                  ระบุแหล่งที่มาทุกชิ้น · แยกข้อเท็จจริงกับสถานการณ์ 2 ฝั่ง (A/B) · รองรับทั้ง TLaB Engine ฟรี และ Gemini 2.5 Flash (ตั้งค่าคีย์ได้ในหน้า TLaB Studio)
                 </p>
               </div>
               <div className="wrap" style={{ gap: 5 }}>
@@ -166,11 +167,13 @@ export const MarketComparePage: React.FC<Props> = ({ symbol }) => {
             >
               <input
                 className="input"
-                placeholder="ถามเรื่องข่าวเศรษฐกิจ, ทองคำ, DXY, ธนาคารกลาง หรือ CPI/NFP..."
+                placeholder="ถามเรื่องแผนทอง, กำแพง OI, Order Flow POC, ทองไทย, DXY, ธนาคารกลาง หรือ CPI/NFP..."
                 value={aiQuery}
                 onChange={(e) => setAiQuery(e.target.value)}
               />
-              <button type="submit" className="btn btn-gold">ถาม Boss AI</button>
+              <button type="submit" className="btn btn-gold" disabled={aiLoading}>
+                {aiLoading ? 'กำลังวิเคราะห์...' : 'ถาม Boss AI'}
+              </button>
             </form>
 
             <div className="wrap" style={{ gap: 6 }}>
@@ -182,8 +185,12 @@ export const MarketComparePage: React.FC<Props> = ({ symbol }) => {
             </div>
 
             {aiAnswer && (
-              <div className="card-soft" style={{ borderLeft: '4px solid var(--gold)', fontSize: 13, fontWeight: 500 }}>
-                {aiAnswer}
+              <div className="card-soft stack-sm" style={{ borderLeft: '4px solid var(--gold)', fontSize: 13, fontWeight: 500, gap: 4 }}>
+                <div className="row-between">
+                  <span className="tag tag-gold mono" style={{ fontSize: 10.5 }}>{aiEngine || 'TLaB Live Engine'}</span>
+                  <span className="text-muted mono" style={{ fontSize: 10.5 }}>Zero-Hallucination Telemetry</span>
+                </div>
+                <div style={{ whiteSpace: 'pre-wrap' }}>{aiAnswer}</div>
               </div>
             )}
           </div>

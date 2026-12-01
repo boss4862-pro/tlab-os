@@ -95,7 +95,17 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
 
     const syncSpotAnchor = async () => {
       if (closed) return;
-      const spot = await fetchRealSpotXauDetailed(1000);
+      const [spot, jpyRes] = await Promise.all([
+        fetchRealSpotXauDetailed(1000),
+        fetch('https://api.kraken.com/0/public/Ticker?pair=USDJPY').then((r) => r.json()).catch(() => null),
+      ]);
+      if (jpyRes?.result && !closed) {
+        const k = Object.keys(jpyRes.result)[0];
+        const px = k ? Number(jpyRes.result[k]?.c?.[0]) : 0;
+        if (px > 50) {
+          latest.USDJPY = { price: +px.toFixed(3), ts: Date.now() };
+        }
+      }
       if (spot && !closed) {
         spotAnchorPrice = spot.price;
         if (lastPaxgMid > 500) {

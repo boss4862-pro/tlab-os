@@ -407,6 +407,15 @@ async def api_deploy_agent(req: DeployAgentReq) -> dict[str, Any]:
     return {"ok": True, "id": agent_id, "telegram": tg_res}
 
 
+@app.delete("/api/agents/{agent_id}")
+async def api_delete_agent(agent_id: int) -> dict[str, Any]:
+    conn = get_conn()
+    conn.execute("DELETE FROM deployed_agents WHERE id = ?", (agent_id,))
+    conn.commit()
+    conn.close()
+    return {"ok": True, "deleted_id": agent_id}
+
+
 # =========================================================
 # MT5 RISK FIREWALL, PROP-FIRM GUARDIAN & JOURNAL FORENSICS
 # =========================================================

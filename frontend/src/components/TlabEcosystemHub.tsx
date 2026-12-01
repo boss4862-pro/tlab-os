@@ -1,13 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Play, Send, ShieldCheck } from 'lucide-react';
 import { apiPost } from '../api';
 import { getEcosystemConfig, saveEcosystemConfig } from '../cloudFallback';
+import { convertSpotToThaiGold } from '../kuytradeAnalytics';
 import {
   buildTlabV308Strategies,
   dispatchTlabCloudWorkflow,
   generateTlabCompliancePost,
   pushPlanToAppsScript,
 } from '../tlabStrategies';
+
+const FORBIDDEN_LIVE_SCAN = ['การันตี', 'กำไรแน่นอน', 'รวยเร็ว', 'ไม่มีขาดทุน', 'ดูแลพอร์ต', 'TMGM', 'เปิดพอร์ต', 'โบนัส', 'รีเบท', '@tradelikeaboss'];
 
 interface Props {
   termData: any;
@@ -31,9 +34,17 @@ export const TlabEcosystemHub: React.FC<Props> = ({ termData, livePrice, liveQuo
   const [tgToken, setTgToken] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
 
-  // Compliance Post Studio
+  // Editable Compliance Post Studio with Live Scanner
   const [postMode, setPostMode] = useState<'morning_post' | 'boss_brief_script' | 'post_news_wrap'>('morning_post');
+  const [editedCaption, setEditedCaption] = useState('');
+  const [isCustomEdited, setIsCustomEdited] = useState(false);
   const [copiedKey, setCopiedKey] = useState('');
+
+  // Live Thai Gold 96.5% Target Converter
+  const spotNow = Number(livePrice || termData?.market?.price || 3640);
+  const usdthbLive = Number(liveQuote?.usdthb || termData?.global_macro?.usdthb || 33.85);
+  const [targetSpot, setTargetSpot] = useState(() => spotNow.toFixed(0));
+  const [targetThb, setTargetThb] = useState(() => usdthbLive.toFixed(2));
 
   // Cloud Actions Dispatch
   const [cloudStatus, setCloudStatus] = useState('');
@@ -46,6 +57,31 @@ export const TlabEcosystemHub: React.FC<Props> = ({ termData, livePrice, liveQuo
   const draft = useMemo(
     () => generateTlabCompliancePost(postMode, termData, livePrice, liveQuote),
     [postMode, termData, livePrice, liveQuote]
+  );
+
+  useEffect(() => {
+    if (!isCustomEdited) {
+      setEditedCaption(draft.mainCaption);
+    }
+  }, [draft.mainCaption, isCustomEdited]);
+
+  const activeCaption = isCustomEdited ? editedCaption : draft.mainCaption;
+  const liveViolations = FORBIDDEN_LIVE_SCAN.filter((w) => activeCaption.toLowerCase().includes(w.toLowerCase()));
+  const isLiveCompliant = liveViolations.length === 0;
+
+  const thaiGold = liveQuote?.thai_gold ?? termData?.global_macro?.thai_gold;
+  const oi = termData?.oi_gex;
+  const futuresGc = liveQuote?.futures_gc ?? termData?.global_macro?.futures_gc;
+  const liveBasis = futuresGc ? +(Number(futuresGc) - spotNow).toFixed(2) : Number(oi?.basis_offset || 22);
+  const callSpot = oi ? +(oi.call_wall.futures_strike - liveBasis).toFixed(0) : Math.round(spotNow + 30);
+  const putSpot = oi ? +(oi.put_wall.futures_strike - liveBasis).toFixed(0) : Math.round(spotNow - 30);
+
+  const thaiCalc = convertSpotToThaiGold(
+    parseFloat(targetSpot) || spotNow,
+    spotNow,
+    parseFloat(targetThb) || usdthbLive,
+    usdthbLive,
+    thaiGold?.bar_sell
   );
 
   const copyText = async (key: string, text: string) => {
@@ -76,9 +112,13 @@ export const TlabEcosystemHub: React.FC<Props> = ({ termData, livePrice, liveQuo
   };
 
   const handleSendDraftTelegram = async () => {
+    if (!isLiveCompliant) {
+      setSavedMsg(`⛔ หยุดส่ง! พบคำต้องห้าม Compliance ในแคปชันหลัก: ${liveViolations.join(', ')}`);
+      return;
+    }
     setSavedMsg('กำลังส่งร่างโพสต์เข้า Telegram...');
     const res = await apiPost('/api/integrations/telegram-test', {
-      message: `📝 <b>TLaB Compliance Draft (${postMode})</b>\n\n${draft.mainCaption}\n\n<b>[คอมเมนต์แรก คอลัมน์ O/M]:</b>\n${draft.firstCommentCta}`,
+      message: `📝 <b>TLaB Compliance Draft (${postMode})</b>\n\n${activeCaption}\n\n<b>[คอมเมนต์แรก คอลัมน์ O/M]:</b>\n${draft.firstCommentCta}`,
     });
     setSavedMsg(res?.message || 'ส่งเข้า Telegram แล้ว');
     setTimeout(() => setSavedMsg(''), 4000);
@@ -109,15 +149,13 @@ export const TlabEcosystemHub: React.FC<Props> = ({ termData, livePrice, liveQuo
     }
   };
 
-  const thaiGold = liveQuote?.thai_gold ?? termData?.global_macro?.thai_gold;
-
   return (
     <div className="stack-md">
       <div className="section-heading" style={{ marginBottom: 0 }}>
         <h1>Trade Like a Boss — Unified Command &amp; Content Studio</h1>
         <div className="section-accent-bar" />
         <p>
-          ศูนย์รวมเชื่อมทุกระบบของบอส: MT5 EA Bridge v3.08 (Apps Script) · Telegram @tlab_boss_alert_bot · GitHub Cloud Automation (00–08) · Google Sheets/Drive · Compliance Post Studio
+          ศูนย์รวมเชื่อมทุกระบบของบอส: MT5 EA Bridge v3.08 (Apps Script) · Telegram @tlab_boss_alert_bot · GitHub Cloud Automation (00–08) · เครื่องคำนวณทองแท่งไทย 96.5% · Compliance Post Studio
         </p>
       </div>
 
@@ -180,47 +218,105 @@ export const TlabEcosystemHub: React.FC<Props> = ({ termData, livePrice, liveQuo
         </div>
       </div>
 
+      {/* Live Thai Gold 96.5% World-to-Baht Target Calculator (Dual-Audience Signature Tool!) */}
+      <div className="card-tint stack-sm">
+        <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <div>
+            <strong style={{ fontSize: 15 }}>เครื่องคำนวณเป้าราคาทองคำแท่งไทย 96.5% (World-to-Baht Live Converter)</strong>
+            <div className="text-muted" style={{ fontSize: 11.5 }}>
+              คำนวณตรงจาก Spot สด ({spotNow.toFixed(2)}) + ค่าเงินบาท ({usdthbLive}) + พรีเมียมสมาคมค้าทองคำจริง ({thaiCalc.premium >= 0 ? `+${thaiCalc.premium}` : thaiCalc.premium} บ.)
+            </div>
+          </div>
+          <div className="wrap mono" style={{ gap: 5 }}>
+            <button className="pill" style={{ fontSize: 11 }} onClick={() => setTargetSpot(String(putSpot))}>
+              จำลองแตะ Put Wall ({putSpot})
+            </button>
+            <button className="pill active" style={{ fontSize: 11 }} onClick={() => setTargetSpot(spotNow.toFixed(0))}>
+              Spot ปัจจุบัน ({spotNow.toFixed(0)})
+            </button>
+            <button className="pill" style={{ fontSize: 11 }} onClick={() => setTargetSpot(String(callSpot))}>
+              จำลองแตะ Call Wall ({callSpot})
+            </button>
+          </div>
+        </div>
+        <div className="grid-4 mono" style={{ alignItems: 'center' }}>
+          <div>
+            <div className="text-muted" style={{ fontSize: 10.5 }}>เป้า XAU/USD Spot ($)</div>
+            <input className="input mono" type="number" step="5" value={targetSpot} onChange={(e) => setTargetSpot(e.target.value)} />
+          </div>
+          <div>
+            <div className="text-muted" style={{ fontSize: 10.5 }}>สมมติค่าเงิน USD/THB</div>
+            <input className="input mono" type="number" step="0.05" value={targetThb} onChange={(e) => setTargetThb(e.target.value)} />
+          </div>
+          <div className="card-soft">
+            <div className="text-muted" style={{ fontSize: 10.5 }}>คาดการณ์ขายออก (บาทละ)</div>
+            <strong style={{ fontSize: 17, color: 'var(--gold)' }}>{thaiCalc.projectedSell.toLocaleString()} บ.</strong>
+            <div className={thaiCalc.deltaBaht >= 0 ? 'text-green' : 'text-red'} style={{ fontSize: 10.5 }}>
+              {thaiCalc.deltaBaht >= 0 ? `+${thaiCalc.deltaBaht}` : thaiCalc.deltaBaht} บ. จากราคาสมาคมฯ ตอนนี้
+            </div>
+          </div>
+          <div className="card-soft">
+            <div className="text-muted" style={{ fontSize: 10.5 }}>คาดการณ์รับซื้อ / สูตร $10</div>
+            <strong style={{ fontSize: 15 }}>{thaiCalc.projectedBuy.toLocaleString()} บ.</strong>
+            <div className="text-muted" style={{ fontSize: 10.5 }}>ทุก $10 ≈ ~{thaiCalc.bahtPer10Usd} บ.</div>
+          </div>
+        </div>
+      </div>
+
       {/* Main 2-Column Workspace: Compliance Content Studio + Unified Connectors */}
       <div className="grid-2">
-        {/* Col 1: GEMINI.md Compliance-Safe Content Studio */}
+        {/* Col 1: GEMINI.md Editable Compliance-Safe Content Studio */}
         <div className="card stack-md">
           <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
             <div>
-              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Compliance-Safe Content Studio (กฎ GEMINI.md)</h2>
+              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Compliance-Safe Content Studio (แก้ไขได้ + สแกนสด)</h2>
               <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
-                ดึงราคา Spot สด + Basis จริง + ทองไทยสมาคมฯ + กำแพง OI มาสร้างโพสต์/บทพากย์ทันที
+                ดึงราคา Spot สด + Basis จริง + ทองไทยสมาคมฯ + กำแพง OI · แก้ไขข้อความได้พร้อมตรวจคำต้องห้าม GEMINI.md ทันที
               </p>
             </div>
-            <span className={`tag ${draft.compliant ? 'tag-green' : 'tag-red'} mono`}>
-              <ShieldCheck size={13} /> {draft.compliant ? 'Compliance 100% (0 คำต้องห้าม)' : `พบคำต้องห้าม: ${draft.violations.join(', ')}`}
+            <span className={`tag ${isLiveCompliant ? 'tag-green' : 'tag-red'} mono`}>
+              <ShieldCheck size={13} /> {isLiveCompliant ? 'Compliance 100% (0 คำต้องห้าม)' : `พบคำต้องห้าม: ${liveViolations.join(', ')}`}
             </span>
           </div>
 
           <div className="wrap" style={{ gap: 6 }}>
-            <button className={`pill ${postMode === 'morning_post' ? 'active' : ''}`} onClick={() => setPostMode('morning_post')}>
+            <button className={`pill ${postMode === 'morning_post' ? 'active' : ''}`} onClick={() => { setPostMode('morning_post'); setIsCustomEdited(false); }}>
               โพสต์วิเคราะห์เช้า (07:50 น.)
             </button>
-            <button className={`pill ${postMode === 'boss_brief_script' ? 'active' : ''}`} onClick={() => setPostMode('boss_brief_script')}>
+            <button className={`pill ${postMode === 'boss_brief_script' ? 'active' : ''}`} onClick={() => { setPostMode('boss_brief_script'); setIsCustomEdited(false); }}>
               บทพากย์ BOSS BRIEF ([fast] 09:10 น.)
             </button>
-            <button className={`pill ${postMode === 'post_news_wrap' ? 'active' : ''}`} onClick={() => setPostMode('post_news_wrap')}>
+            <button className={`pill ${postMode === 'post_news_wrap' ? 'active' : ''}`} onClick={() => { setPostMode('post_news_wrap'); setIsCustomEdited(false); }}>
               สรุปหลังข่าวสหรัฐฯ (21:15 น.)
             </button>
+            {isCustomEdited && (
+              <button className="pill" onClick={() => setIsCustomEdited(false)}>
+                รีเฟรชจากราคาสด
+              </button>
+            )}
           </div>
 
           <div>
             <div className="row-between" style={{ marginBottom: 4, fontSize: 12 }}>
-              <strong>แคปชันหลัก / บทพากย์ (คอลัมน์ C · ปลอด TMGM / เปิดพอร์ต / การันตี)</strong>
-              <button className="pill active" style={{ fontSize: 11 }} onClick={() => copyText('main', draft.mainCaption)}>
+              <strong>แคปชันหลัก / บทพากย์ (คอลัมน์ C · แก้ไขได้อิสระ)</strong>
+              <button className="pill active" style={{ fontSize: 11 }} onClick={() => copyText('main', activeCaption)}>
                 {copiedKey === 'main' ? 'คัดลอกแล้ว ✓' : 'คัดลอกแคปชัน'}
               </button>
             </div>
             <textarea
               className="input"
-              readOnly
               rows={13}
-              value={draft.mainCaption}
-              style={{ fontFamily: 'inherit', fontSize: 12.5, lineHeight: 1.55 }}
+              value={activeCaption}
+              onChange={(e) => {
+                setEditedCaption(e.target.value);
+                setIsCustomEdited(true);
+              }}
+              style={{
+                fontFamily: 'inherit',
+                fontSize: 12.5,
+                lineHeight: 1.55,
+                borderColor: isLiveCompliant ? undefined : 'var(--red)',
+              }}
             />
           </div>
 
@@ -244,7 +340,7 @@ export const TlabEcosystemHub: React.FC<Props> = ({ termData, livePrice, liveQuo
           </div>
         </div>
 
-        {/* Col 2: Unified Bridge Config (Apps Script v3.08 + Telegram + GitHub Cloud Dispatch) */}
+        {/* Col 2: Unified Bridge Config (Apps Script v3.08 + Telegram + GitHub Cloud + Optional Gemini Key) */}
         <div className="card stack-md">
           <div>
             <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>ตัวเชื่อมทุกระบบของบอส (Zero-Secret Local Vault)</h2>
@@ -304,6 +400,16 @@ export const TlabEcosystemHub: React.FC<Props> = ({ termData, livePrice, liveQuo
                   onChange={(e) => setCfg({ ...cfg, github_pat: e.target.value })}
                 />
               </div>
+            </div>
+            <div>
+              <label className="text-muted" style={{ fontSize: 11.5 }}>Gemini API Key (ตัวเลือกเสริม · ปลดล็อก Gemini 2.5 Flash ใน Ask Boss AI &amp; Copilot)</label>
+              <input
+                className="input mono"
+                type="password"
+                placeholder="AIzaSy... (ไม่ใส่ก็ใช้ TLaB Live Engine ได้ฟรีครบ 12 โหมด)"
+                value={cfg.gemini_api_key || ''}
+                onChange={(e) => setCfg({ ...cfg, gemini_api_key: e.target.value })}
+              />
             </div>
 
             <div className="wrap" style={{ gap: 8 }}>

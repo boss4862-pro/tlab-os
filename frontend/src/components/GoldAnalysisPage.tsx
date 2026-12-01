@@ -9,6 +9,8 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import { apiPost } from '../api';
+import { getActiveFirewallConfig } from '../cloudFallback';
+import { computeVolumeProfile } from '../kuytradeAnalytics';
 import { buildTlabV308Strategies, pushPlanToAppsScript } from '../tlabStrategies';
 
 interface Props {
@@ -289,7 +291,7 @@ export const GoldAnalysisPage: React.FC<Props> = ({
     const prev = mainLastBarRef.current;
     if (Math.abs(livePrice - prev.close) / Math.max(1, prev.close) > 0.015) return;
 
-    const tfSec = timeframe === 'M5' ? 300 : timeframe === 'H1' ? 3600 : timeframe === 'H4' ? 14400 : 900;
+    const tfSec = timeframe === 'M1' ? 60 : timeframe === 'M5' ? 300 : timeframe === 'H1' ? 3600 : timeframe === 'H4' ? 14400 : 900;
     const bucket = (Math.floor(Date.now() / 1000 / tfSec) * tfSec) as UTCTimestamp;
 
     let nextBar: any;
@@ -560,7 +562,15 @@ export const GoldAnalysisPage: React.FC<Props> = ({
 
           {/* 5 TLaB v3.08 Playbooks + Institutional CME Options/GEX Strategies Grid */}
           <div className="grid-2">
-            {v308Suite.playbooks.map((pb) => (
+            {v308Suite.playbooks.map((pb) => {
+              const fwCfg = getActiveFirewallConfig();
+              const acctBal = Number(fwCfg.account_balance || 10000);
+              const baseRiskPct = Number(fwCfg.max_risk_per_trade_pct || 1.0);
+              const riskUsd = acctBal * ((baseRiskPct * pb.risk_mult) / 100);
+              const midEntry = (pb.zone_low + pb.zone_high) / 2;
+              const slDistUsd = Math.max(1.5, Math.abs(midEntry - pb.sl));
+              const exactLots = Math.max(0.01, +(riskUsd / (slDistUsd * 100)).toFixed(2));
+              return (
               <div
                 key={pb.id}
                 className="card stack-sm"
@@ -579,8 +589,8 @@ export const GoldAnalysisPage: React.FC<Props> = ({
                       {pb.side.toUpperCase()} · {pb.confirm_mode}
                     </span>
                   </div>
-                  <span className="mono text-muted" style={{ fontSize: 11 }}>
-                    Risk {pb.risk_mult}× · BE +{pb.be_points}pt
+                  <span className="mono text-gold" style={{ fontSize: 11.5, fontWeight: 700 }}>
+                    {exactLots} Lots (Risk ${riskUsd.toFixed(0)} · {pb.risk_mult}×)
                   </span>
                 </div>
 
@@ -623,7 +633,8 @@ export const GoldAnalysisPage: React.FC<Props> = ({
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -725,7 +736,7 @@ export const GoldAnalysisPage: React.FC<Props> = ({
               </div>
 
               <div className="row-between card-soft mono" style={{ fontSize: 13 }}>
-                <span>Exact Lot ($10,000 · Risk 1%)</span>
+                <span>Exact Lot (${Number(getActiveFirewallConfig().account_balance || 10000).toLocaleString()} · Risk {getActiveFirewallConfig().max_risk_per_trade_pct || 1}%)</span>
                 <strong style={{ fontSize: 16 }}>{plan.sizing.recommended_lots} Lots (${plan.sizing.actual_risk_usd})</strong>
               </div>
 
@@ -905,7 +916,7 @@ export const GoldAnalysisPage: React.FC<Props> = ({
                   </button>
                 ))}
                 <span className="text-muted">|</span>
-                {['M5', 'M15', 'H1', 'H4'].map((tf) => (
+                {['M1', 'M5', 'M15', 'H1', 'H4'].map((tf) => (
                   <button
                     key={tf}
                     className={`pill ${timeframe === tf ? 'active' : ''}`}
@@ -1217,64 +1228,220 @@ export const GoldAnalysisPage: React.FC<Props> = ({
       )}
 
       {/* ========================================================= */}
-      {/* SUBTABS 5, 6, 7: สภาพคล่อง / วอลุ่ม & VWAP / ระดับราคา     */}
+      {/* SUBTAB 5: สภาพคล่อง (Liquidity Sweeps · Asia Range · Absorption) */}
       {/* ========================================================= */}
-      {(subtab === 'liquidity' || subtab === 'vwap' || subtab === 'levels') && (
-        <div className="grid-3">
-          <div className="card stack-sm">
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>สภาพคล่อง (BSL / SSL &amp; Sweeps)</h3>
-            <div className="card-soft row-between mono">
-              <span className="text-blue">BSL (สภาพคล่องฝั่งบน)</span>
-              <strong>{smc.smc.bsl}</strong>
+      {subtab === 'liquidity' && (() => {
+        const vp = computeVolumeProfile(market.candles || []);
+        return (
+          <div className="grid-2">
+            <div className="card stack-sm">
+              <div className="row-between">
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>แผนที่สภาพคล่อง (BSL / SSL &amp; Asia Sweep)</h3>
+                <span className="tag tag-ai mono">Spot {Number(spotNow).toFixed(2)}</span>
+              </div>
+              <div className="card-soft row-between mono">
+                <span className="text-blue">BSL (จุดกวาด Stop ฝั่งบน)</span>
+                <strong>{smc.smc.bsl} ({(smc.smc.bsl - spotNow) >= 0 ? '+' : ''}{(smc.smc.bsl - spotNow).toFixed(2)})</strong>
+              </div>
+              <div className="card-soft row-between mono">
+                <span className="text-red">SSL (จุดกวาด Stop ฝั่งล่าง)</span>
+                <strong>{smc.smc.ssl} ({(smc.smc.ssl - spotNow).toFixed(2)})</strong>
+              </div>
+              {asiaRange && (
+                <div className="card-soft row-between mono">
+                  <span style={{ color: '#8b5cf6', fontWeight: 700 }}>Asia Range (06:00–13:00)</span>
+                  <strong>{asiaRange.low} – {asiaRange.high} (${asiaRange.range_usd})</strong>
+                </div>
+              )}
+              <div className="card-soft" style={{ fontSize: 12.5, borderLeft: '3px solid var(--gold)' }}>
+                สถานะ Sweep ล่าสุด:{' '}
+                <strong>
+                  {smc.smc.recent_sweep_bull
+                    ? '⚡ กวาด SSL ฝั่งล่างแล้ว (Bullish Liquidity Sweep — จับตากลับตัวขึ้น)'
+                    : smc.smc.recent_sweep_bear
+                      ? '⚡ กวาด BSL ฝั่งบนแล้ว (Bearish Liquidity Sweep — จับตากลับตัวลง)'
+                      : 'กำลังสะสมสภาพคล่องในกรอบ — รอเจ้ามือกวาด SL นอกขอบก่อนเข้าจริง'}
+                </strong>
+              </div>
             </div>
-            <div className="card-soft row-between mono">
-              <span className="text-red">SSL (สภาพคล่องฝั่งล่าง)</span>
-              <strong>{smc.smc.ssl}</strong>
-            </div>
-            <div className="card-soft" style={{ fontSize: 12.5 }}>
-              สถานะกวาดสภาพคล่อง: <strong>{smc.smc.recent_sweep_bull ? '⚡ กวาด SSL แล้ว (Bullish Sweep)' : smc.smc.recent_sweep_bear ? '⚡ กวาด BSL แล้ว (Bearish Sweep)' : 'กำลังสะสมรอ Sweep'}</strong>
-            </div>
-          </div>
 
-          <div className="card stack-sm">
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>วอลุ่ม &amp; Session VWAP</h3>
-            <div className="card-soft row-between mono">
-              <span>Session VWAP (กลาง)</span>
-              <strong className="text-gold">{smc.channel.mid}</strong>
-            </div>
-            <div className="card-soft row-between mono">
-              <span>VWAP +1σ (ขอบบน)</span>
-              <strong className="text-red">{((smc.channel.mid + smc.channel.upper) / 2).toFixed(2)}</strong>
-            </div>
-            <div className="card-soft row-between mono">
-              <span>VWAP -1σ (ขอบล่าง)</span>
-              <strong className="text-green">{((smc.channel.mid + smc.channel.lower) / 2).toFixed(2)}</strong>
+            <div className="card stack-sm">
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>โซน FVG สด &amp; Institutional Absorption</h3>
+              {(smc.smc.fvgs || []).map((f: any, i: number) => (
+                <div key={`fvg-${i}`} className="card-soft row-between mono" style={{ fontSize: 12 }}>
+                  <span className={f.side === 'BULLISH' ? 'text-green' : 'text-red'} style={{ fontWeight: 700 }}>
+                    {f.side === 'BULLISH' ? '▲ Bullish FVG (แนวรับ)' : '▼ Bearish FVG (แนวต้าน)'}
+                  </span>
+                  <strong>{f.bottom} – {f.top}</strong>
+                </div>
+              ))}
+              {vp && vp.absorptionZones.length > 0 ? (
+                vp.absorptionZones.map((az, idx) => (
+                  <div key={`az-${idx}`} className="card-soft row-between mono" style={{ fontSize: 12, borderLeft: `3px solid ${az.side === 'BUY_ABSORB' ? 'var(--green)' : 'var(--red)'}` }}>
+                    <span className={az.side === 'BUY_ABSORB' ? 'text-green' : 'text-red'}>
+                      {az.side === 'BUY_ABSORB' ? 'Buy Absorption (ไส้ล่างดูดซับ)' : 'Sell Absorption (ไส้บนดูดซับ)'}
+                    </span>
+                    <strong>Spot {az.price.toFixed(2)}</strong>
+                  </div>
+                ))
+              ) : (
+                <div className="card-soft text-muted" style={{ fontSize: 12 }}>ยังไม่พบแท่ง Absorption ผิดปกติใน 48 แท่งล่าสุด</div>
+              )}
             </div>
           </div>
+        );
+      })()}
 
-          <div className="card stack-sm">
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>ระดับราคาสถาบันสำคัญ</h3>
-            {oiGex ? (
-              <>
-                <div className="card-soft row-between mono">
-                  <span>CME Call Wall</span>
-                  <strong className="text-red">{oiGex.call_wall.cfd_price}</strong>
-                </div>
-                <div className="card-soft row-between mono">
-                  <span>Gamma Flip</span>
-                  <strong className="text-gold">{oiGex.gamma_flip_cfd}</strong>
-                </div>
-                <div className="card-soft row-between mono">
-                  <span>CME Put Wall</span>
-                  <strong className="text-blue">{oiGex.put_wall.cfd_price}</strong>
-                </div>
-              </>
-            ) : (
-              <div className="text-muted">สลับเป็น XAUUSD เพื่อดูระดับ CME Options Strike</div>
-            )}
+      {/* ========================================================= */}
+      {/* SUBTAB 6: วอลุ่ม & VWAP (Real Session VWAP + Order Flow Profile) */}
+      {/* ========================================================= */}
+      {subtab === 'vwap' && (() => {
+        const vp = computeVolumeProfile(market.candles || []);
+        const vwapMid = Number(smc.vwap ?? smc.channel.mid);
+        const sigma = Math.max(2, Math.abs(smc.channel.upper - smc.channel.mid) / 2);
+        return (
+          <div className="grid-2">
+            <div className="card stack-sm">
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Session VWAP &amp; Deviation Bands</h3>
+              <div className="card-soft row-between mono">
+                <span className="text-red">VWAP +2σ (Overextended บน)</span>
+                <strong className="text-red">{(vwapMid + sigma * 2).toFixed(2)}</strong>
+              </div>
+              <div className="card-soft row-between mono">
+                <span className="text-red">VWAP +1σ (ขอบบน)</span>
+                <strong>{(vwapMid + sigma).toFixed(2)}</strong>
+              </div>
+              <div className="card-soft row-between mono" style={{ borderLeft: '3px solid var(--gold)' }}>
+                <span className="text-gold" style={{ fontWeight: 700 }}>Session VWAP (ต้นทุนเฉลี่ยสถาบัน)</span>
+                <strong className="text-gold">{vwapMid.toFixed(2)}</strong>
+              </div>
+              <div className="card-soft row-between mono">
+                <span className="text-green">VWAP -1σ (ขอบล่าง)</span>
+                <strong>{(vwapMid - sigma).toFixed(2)}</strong>
+              </div>
+              <div className="card-soft row-between mono">
+                <span className="text-green">VWAP -2σ (Overextended ล่าง)</span>
+                <strong className="text-green">{(vwapMid - sigma * 2).toFixed(2)}</strong>
+              </div>
+              <div className="card-soft" style={{ fontSize: 12 }}>
+                สถานะราคาสด ({Number(spotNow).toFixed(2)}):{' '}
+                <strong className={spotNow >= vwapMid ? 'text-green' : 'text-red'}>
+                  {spotNow >= vwapMid ? 'ยืนเหนือ VWAP — ฝั่งซื้อคุมต้นทุนเฉลี่ย' : 'อยู่ใต้ VWAP — ฝั่งขายคุมต้นทุนเฉลี่ย'}
+                </strong>
+              </div>
+            </div>
+
+            <div className="card stack-sm">
+              <div className="row-between">
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Order Flow Volume Profile (120 แท่งสด)</h3>
+                {vp && <span className="tag tag-gold mono">POC {vp.poc}</span>}
+              </div>
+              {vp && (
+                <>
+                  <div className="grid-3 mono" style={{ fontSize: 12 }}>
+                    <div className="card-soft"><div className="text-muted" style={{ fontSize: 10 }}>VAH</div><strong style={{ color: '#fb923c' }}>{vp.vah}</strong></div>
+                    <div className="card-soft" style={{ borderColor: '#f97316' }}><div className="text-muted" style={{ fontSize: 10 }}>POC</div><strong style={{ color: '#f97316' }}>{vp.poc}</strong></div>
+                    <div className="card-soft"><div className="text-muted" style={{ fontSize: 10 }}>VAL</div><strong style={{ color: '#fb923c' }}>{vp.val}</strong></div>
+                  </div>
+                  <div className="stack-sm" style={{ gap: 3 }}>
+                    {[...vp.bins].reverse().filter((_, i) => i % 2 === 0).slice(0, 12).map((b) => {
+                      const maxV = Math.max(1, ...vp.bins.map((x) => x.totalVol));
+                      const isPoc = b.price === vp.poc;
+                      return (
+                        <div key={b.price} className="mono" style={{ display: 'grid', gridTemplateColumns: '64px 1fr 44px', gap: 6, alignItems: 'center', fontSize: 11 }}>
+                          <strong style={{ color: isPoc ? '#f97316' : 'var(--fg)' }}>{b.price.toFixed(1)}{isPoc ? '★' : ''}</strong>
+                          <div style={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', background: 'var(--border)' }}>
+                            <div style={{ width: `${(b.buyVol / maxV) * 100}%`, background: '#10b981' }} />
+                            <div style={{ width: `${(b.sellVol / maxV) * 100}%`, background: '#ef4444' }} />
+                          </div>
+                          <span className="text-muted" style={{ textAlign: 'right', fontSize: 10 }}>{Math.round(b.totalVol)}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
+
+      {/* ========================================================= */}
+      {/* SUBTAB 7: ระดับราคา (Complete Institutional Price Ladder Sorted High -> Low) */}
+      {/* ========================================================= */}
+      {subtab === 'levels' && (() => {
+        const vp = computeVolumeProfile(market.candles || []);
+        const rawLevels: { label: string; price: number; type: 'res' | 'sup' | 'pivot' | 'spot'; note: string }[] = [
+          { label: 'SPOT NOW (ราคาสดปัจจุบัน)', price: Number(spotNow), type: 'spot', note: market.source },
+          { label: 'Session VWAP', price: Number(smc.vwap ?? smc.channel.mid), type: 'pivot', note: 'ต้นทุนเฉลี่ยสถาบัน' },
+          { label: 'Session High', price: Number(smc.session_high ?? smc.smc.bsl), type: 'res', note: 'จุดสูงสุดเซสชัน' },
+          { label: 'Session Low', price: Number(smc.session_low ?? smc.smc.ssl), type: 'sup', note: 'จุดต่ำสุดเซสชัน' },
+          { label: 'BSL (Buy-Side Liquidity)', price: Number(smc.smc.bsl), type: 'res', note: 'จุดกวาด Stop ฝั่งบน' },
+          { label: 'SSL (Sell-Side Liquidity)', price: Number(smc.smc.ssl), type: 'sup', note: 'จุดกวาด Stop ฝั่งล่าง' },
+        ];
+        if (asiaRange?.high) rawLevels.push({ label: 'Asia High', price: asiaRange.high, type: 'res', note: 'ขอบบนรอบเอเชีย' });
+        if (asiaRange?.low) rawLevels.push({ label: 'Asia Low', price: asiaRange.low, type: 'sup', note: 'ขอบล่างรอบเอเชีย' });
+        if (vp) {
+          rawLevels.push({ label: 'Order Flow VAH (70%)', price: vp.vah, type: 'res', note: 'กรอบบน Value Area' });
+          rawLevels.push({ label: 'Order Flow POC', price: vp.poc, type: 'pivot', note: 'วอลุ่มหนาที่สุด' });
+          rawLevels.push({ label: 'Order Flow VAL (70%)', price: vp.val, type: 'sup', note: 'กรอบล่าง Value Area' });
+        }
+        if (oiGex) {
+          const cw = +(oiGex.call_wall.futures_strike - liveBasis).toFixed(2);
+          const pw = +(oiGex.put_wall.futures_strike - liveBasis).toFixed(2);
+          const mp = +(oiGex.max_pain.futures_strike - liveBasis).toFixed(2);
+          rawLevels.push({ label: '+1SD Upper Move', price: oiGex.upper_1sd, type: 'res', note: 'กรอบ 68% ด้านบน' });
+          rawLevels.push({ label: `CME Call Wall (GC ${oiGex.call_wall.futures_strike})`, price: cw, type: 'res', note: `หัก Basis −${Number(liveBasis).toFixed(2)}` });
+          rawLevels.push({ label: 'CME Gamma Flip', price: oiGex.gamma_flip_cfd, type: 'pivot', note: oiGex.dealer_regime });
+          rawLevels.push({ label: `CME Max Pain (GC ${oiGex.max_pain.futures_strike})`, price: mp, type: 'pivot', note: 'จุดแม่เหล็กหมดอายุ' });
+          rawLevels.push({ label: `CME Put Wall (GC ${oiGex.put_wall.futures_strike})`, price: pw, type: 'sup', note: `หัก Basis −${Number(liveBasis).toFixed(2)}` });
+          rawLevels.push({ label: '-1SD Lower Move', price: oiGex.lower_1sd, type: 'sup', note: 'กรอบ 68% ด้านล่าง' });
+        }
+        const sorted = rawLevels.filter((x) => Number.isFinite(x.price) && x.price > 0).sort((a, b) => b.price - a.price);
+
+        return (
+          <div className="card stack-sm">
+            <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>บันไดระดับราคาสถาบันครบชุด (เรียงจากสูง → ต่ำ · หัก Basis สดแล้ว)</h3>
+                <div className="text-muted" style={{ fontSize: 12 }}>รวม CME OI/GEX + Order Flow POC/VA + VWAP + Asia Range + BSL/SSL เทียบระยะห่างเป็น $ และ pips จาก Spot ปัจจุบัน</div>
+              </div>
+              <span className="tag tag-gold mono">LIVE LADDER ({sorted.length} ระดับ)</span>
+            </div>
+            <div className="stack-sm mono" style={{ gap: 5 }}>
+              {sorted.map((lvl, idx) => {
+                const diff = +(lvl.price - spotNow).toFixed(2);
+                const pips = Math.round(diff * (symbol === 'XAUUSD' ? 10 : symbol === 'EURUSD' ? 10000 : 1));
+                const isSpot = lvl.type === 'spot';
+                return (
+                  <div
+                    key={`${lvl.label}-${idx}`}
+                    className="card-soft row-between"
+                    style={{
+                      padding: '8px 12px',
+                      fontSize: 12.5,
+                      borderLeft: `4px solid ${isSpot ? 'var(--gold)' : lvl.type === 'res' ? 'var(--red)' : lvl.type === 'sup' ? 'var(--blue)' : '#f97316'}`,
+                      background: isSpot ? 'var(--gold-soft)' : undefined,
+                      fontWeight: isSpot ? 800 : 500,
+                    }}
+                  >
+                    <div>
+                      <strong>{lvl.label}</strong>
+                      <span className="text-muted" style={{ fontSize: 11, marginLeft: 8 }}>{lvl.note}</span>
+                    </div>
+                    <div className="wrap" style={{ gap: 12 }}>
+                      <strong style={{ fontSize: 14 }}>{lvl.price.toFixed(symbol === 'EURUSD' ? 5 : 2)}</strong>
+                      <span className={isSpot ? 'text-gold' : diff >= 0 ? 'text-red' : 'text-blue'} style={{ minWidth: 110, textAlign: 'right', fontSize: 11.5 }}>
+                        {isSpot ? '● ปัจจุบัน' : `${diff >= 0 ? '+' : ''}${diff.toFixed(2)} (${pips >= 0 ? '+' : ''}${pips}p)`}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ========================================================= */}
       {/* SUBTAB 8: รูปแบบกราฟ 25 แบบ (Exact image_7.png!)           */}

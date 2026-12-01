@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Moon, RefreshCw, Sun, TrendingUp } from 'lucide-react';
 import { apiGet, connectLiveQuotes } from './api';
-import { getBrokerOffset } from './cloudFallback';
+import { getActiveFirewallConfig, getBrokerOffset } from './cloudFallback';
 import { OiWallPage } from './components/OiWallPage';
 import { GoldAnalysisPage } from './components/GoldAnalysisPage';
 import { MarketComparePage } from './components/MarketComparePage';
@@ -34,17 +34,23 @@ export function App() {
     return stop;
   }, []);
 
-  const loadTerminal = (sym = symbol, tf = timeframe, exp = expiryMode) => {
-    setLoading(true);
+  const loadTerminal = (sym = symbol, tf = timeframe, exp = expiryMode, silent = false) => {
+    if (!silent) setLoading(true);
     const offset = getBrokerOffset();
-    apiGet(`/api/terminal?symbol=${sym}&timeframe=${tf}&expiry_mode=${exp}&broker_offset=${offset}`)
+    const fw = getActiveFirewallConfig();
+    const bal = Number(fw.account_balance || 10000);
+    const rPct = Number(fw.max_risk_per_trade_pct || 1.0);
+    apiGet(`/api/terminal?symbol=${sym}&timeframe=${tf}&expiry_mode=${exp}&broker_offset=${offset}&balance=${bal}&risk_pct=${rPct}`)
       .then(setTermData)
       .catch(() => {})
-      .finally(() => setLoading(false));
+      .finally(() => { if (!silent) setLoading(false); });
   };
 
   useEffect(() => {
-    loadTerminal(symbol, timeframe, expiryMode);
+    loadTerminal(symbol, timeframe, expiryMode, false);
+    // Keep OI Walls, ADR, Killzone & SMC fresh automatically every 60s without UI flicker
+    const autoTimer = setInterval(() => loadTerminal(symbol, timeframe, expiryMode, true), 60000);
+    return () => clearInterval(autoTimer);
   }, [symbol, timeframe, expiryMode]);
 
   const xau = quotes.XAUUSD;
@@ -272,13 +278,25 @@ export function App() {
           />
         )}
 
-        {page === 'market' && <MarketComparePage symbol={symbol} />}
-        {page === 'journal' && <JournalPage />}
+        {page === 'market' && (
+          <MarketComparePage
+            symbol={symbol}
+            termData={termData}
+            livePrice={quotes[symbol]?.price}
+            liveQuote={quotes[symbol]}
+          />
+        )}
+        {page === 'journal' && (
+          <JournalPage
+            livePrice={quotes.XAUUSD?.price}
+            onFirewallUpdated={() => loadTerminal(symbol, timeframe, expiryMode, true)}
+          />
+        )}
         {page === 'mcp' && <McpQuantPage symbol={symbol} timeframe={timeframe} />}
         {page === 'studio' && <TlabEcosystemHub termData={termData} livePrice={quotes.XAUUSD?.price} liveQuote={quotes.XAUUSD} />}
       </main>
 
-      <BossCopilotDrawer termData={termData} symbol={symbol} livePrice={quotes[symbol]?.price} />
+      <BossCopilotDrawer termData={termData} symbol={symbol} livePrice={quotes[symbol]?.price} liveQuote={quotes[symbol]} />
     </div>
   );
 }
