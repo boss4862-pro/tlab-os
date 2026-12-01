@@ -175,9 +175,15 @@ async def fetch_global_macro_spot() -> dict[str, Any]:
         "spot_adx_h1": None,
         "dxy": {"price": 104.35, "change_pct": 0.0},
         "us10y": {"price": 4.50, "change_pct": 0.0},
+        "real_yield_10y": 2.20,
         "vix": {"price": 18.0, "change_pct": 0.0},
         "silver": {"price": 38.0, "change_pct": 0.0},
+        "oil_wti": None,
+        "copper": None,
+        "spx": None,
         "gold_silver_ratio": None,
+        "gold_oil_ratio": None,
+        "copper_gold_ratio": None,
         "macro_bias": "NEUTRAL",
         "macro_verdict_th": "Macro Mixed (ปัจจัยมหภาคทรงตัว — โฟกัสกำแพง OI & โครงสร้าง)",
     }
@@ -186,7 +192,14 @@ async def fetch_global_macro_spot() -> dict[str, Any]:
             r = await client.post(
                 "https://scanner.tradingview.com/global/scan",
                 json={
-                    "symbols": {"tickers": ["OANDA:XAUUSD", "FOREXCOM:XAUUSD", "TVC:GOLD", "COMEX:GC1!", "FX_IDC:USDTHB", "TVC:DXY", "TVC:US10Y", "TVC:VIX", "TVC:SILVER"], "query": {"types": []}},
+                    "symbols": {
+                        "tickers": [
+                            "OANDA:XAUUSD", "FOREXCOM:XAUUSD", "TVC:GOLD", "COMEX:GC1!",
+                            "FX_IDC:USDTHB", "TVC:DXY", "TVC:US10Y", "TVC:VIX",
+                            "TVC:SILVER", "NYMEX:CL1!", "COMEX:HG1!", "SP:SPX",
+                        ],
+                        "query": {"types": []},
+                    },
                     "columns": ["close", "change", "high", "low", "open", "ATR|60", "ADX|60"],
                 },
             )
@@ -212,11 +225,24 @@ async def fetch_global_macro_spot() -> dict[str, Any]:
                         out["thai_gold"]["baht_per_10usd"] = round(10 * out["usdthb"] * 0.473)
                 if out["spot_xau"] and out["futures_gc"]:
                     out["real_basis"] = round(out["futures_gc"] - out["spot_xau"], 2)
-                for key, sym in [("dxy", "TVC:DXY"), ("us10y", "TVC:US10Y"), ("vix", "TVC:VIX"), ("silver", "TVC:SILVER")]:
+                for key, sym in [
+                    ("dxy", "TVC:DXY"),
+                    ("us10y", "TVC:US10Y"),
+                    ("vix", "TVC:VIX"),
+                    ("silver", "TVC:SILVER"),
+                    ("oil_wti", "NYMEX:CL1!"),
+                    ("copper", "COMEX:HG1!"),
+                    ("spx", "SP:SPX"),
+                ]:
                     if sym in rows and rows[sym][0] is not None:
                         out[key] = {"price": round(float(rows[sym][0]), 3), "change_pct": round(float(rows[sym][1] or 0), 2)}
+                out["real_yield_10y"] = round(float(out["us10y"]["price"]) - 2.30, 2)
                 if out["spot_xau"] and out["silver"]["price"]:
                     out["gold_silver_ratio"] = round(out["spot_xau"] / out["silver"]["price"], 2)
+                if out["spot_xau"] and out["oil_wti"] and out["oil_wti"]["price"]:
+                    out["gold_oil_ratio"] = round(out["spot_xau"] / out["oil_wti"]["price"], 2)
+                if out["spot_xau"] and out["copper"] and out["copper"]["price"]:
+                    out["copper_gold_ratio"] = round((out["copper"]["price"] * 1000.0) / out["spot_xau"], 3)
 
                 score = 0
                 if out["dxy"]["change_pct"] < -0.05:

@@ -19,6 +19,8 @@ import {
   type SpotPriceAlert,
 } from '../kuytradeAnalytics';
 
+import { TvSuperchartWidget } from './TradingViewWidgets';
+
 interface Props {
   market: any;
   oiGex: any;
@@ -49,7 +51,6 @@ export const OiWallPage: React.FC<Props> = ({
   onRefreshTerminal,
 }) => {
   const chartRef = useRef<HTMLDivElement | null>(null);
-  const tvContainerRef = useRef<HTMLDivElement | null>(null);
   const seriesRef = useRef<any>(null);
   const lastCandleRef = useRef<any>(null);
   const [chartEngine, setChartEngine] = useState<'tlab_spot' | 'tradingview_oanda'>('tlab_spot');
@@ -127,51 +128,6 @@ export const OiWallPage: React.FC<Props> = ({
       savePriceAlerts(updated);
     }
   }, [livePrice]);
-
-  // Optional 1-Click Native TradingView OANDA:XAUUSD Live Spot Widget
-  useEffect(() => {
-    if (chartEngine !== 'tradingview_oanda') return;
-    const container = tvContainerRef.current;
-    if (!container) return;
-    container.innerHTML = '';
-    const widgetId = `tlab_tv_oanda_${Date.now()}`;
-    const div = document.createElement('div');
-    div.id = widgetId;
-    div.style.width = '100%';
-    div.style.height = '430px';
-    container.appendChild(div);
-
-    const tvInterval = timeframe === 'M1' ? '1' : timeframe === 'M5' ? '5' : timeframe === 'H1' ? '60' : timeframe === 'H4' ? '240' : '15';
-    const mountWidget = () => {
-      const TV = (window as any).TradingView;
-      if (TV && TV.widget) {
-        new TV.widget({
-          autosize: true,
-          symbol: 'OANDA:XAUUSD',
-          interval: tvInterval,
-          timezone: 'Asia/Bangkok',
-          theme: theme === 'dark' ? 'dark' : 'light',
-          style: '1',
-          locale: 'th_TH',
-          toolbar_bg: theme === 'dark' ? '#111724' : '#ffffff',
-          enable_publishing: false,
-          hide_side_toolbar: false,
-          allow_symbol_change: true,
-          container_id: widgetId,
-        });
-      }
-    };
-
-    if ((window as any).TradingView) {
-      mountWidget();
-    } else {
-      const s = document.createElement('script');
-      s.src = 'https://s3.tradingview.com/tv.js';
-      s.async = true;
-      s.onload = mountWidget;
-      document.head.appendChild(s);
-    }
-  }, [chartEngine, timeframe, theme]);
 
   useEffect(() => {
     if (chartEngine !== 'tlab_spot') return;
@@ -747,7 +703,12 @@ export const OiWallPage: React.FC<Props> = ({
             {chartEngine === 'tlab_spot' ? (
               <div ref={chartRef} style={{ width: '100%', height: 430 }} />
             ) : (
-              <div ref={tvContainerRef} style={{ width: '100%', height: 430 }} />
+              <TvSuperchartWidget
+                symbol="OANDA:XAUUSD"
+                interval={timeframe === 'M1' ? '1' : timeframe === 'M5' ? '5' : timeframe === 'H1' ? '60' : timeframe === 'H4' ? '240' : '15'}
+                theme={theme}
+                height={430}
+              />
             )}
 
             {/* Right-Attached Interactive CME OI / GEX Horizontal Histogram Ladder */}

@@ -1,8 +1,23 @@
 import { useEffect, useState } from 'react';
-import { Moon, RefreshCw, Sun, TrendingUp } from 'lucide-react';
+import {
+  Activity,
+  BarChart3,
+  BookOpen,
+  Compass,
+  Globe2,
+  LayoutDashboard,
+  Moon,
+  RefreshCw,
+  Sliders,
+  Sparkles,
+  Sun,
+  TrendingUp,
+} from 'lucide-react';
 import { apiGet, connectLiveQuotes } from './api';
 import { getActiveFirewallConfig, getBrokerOffset } from './cloudFallback';
+import { GoldCommandDashboard } from './components/GoldCommandDashboard';
 import { OiWallPage } from './components/OiWallPage';
+import { PatternsSignalsPage } from './components/PatternsSignalsPage';
 import { GoldAnalysisPage } from './components/GoldAnalysisPage';
 import { MarketComparePage } from './components/MarketComparePage';
 import { JournalPage } from './components/JournalPage';
@@ -10,12 +25,22 @@ import { McpQuantPage } from './components/McpQuantPage';
 import { TlabEcosystemHub } from './components/TlabEcosystemHub';
 import { BossCopilotDrawer } from './components/BossCopilotDrawer';
 
-type PageKey = 'analysis' | 'oi' | 'market' | 'journal' | 'mcp' | 'studio';
+type PageKey = 'hq' | 'oi' | 'signals' | 'analysis' | 'market' | 'mcp' | 'journal' | 'studio';
+
+const NAV_ITEMS: { id: PageKey; label: string; icon: React.ReactNode }[] = [
+  { id: 'hq', label: 'แดชบอร์ดทอง', icon: <LayoutDashboard size={14} /> },
+  { id: 'oi', label: 'กราฟ & OI', icon: <BarChart3 size={14} /> },
+  { id: 'signals', label: 'สัญญาณ & แพตเทิร์น', icon: <Sparkles size={14} /> },
+  { id: 'analysis', label: 'กลยุทธ์ v3.08', icon: <Compass size={14} /> },
+  { id: 'market', label: 'ตลาด & ข่าว', icon: <Globe2 size={14} /> },
+  { id: 'mcp', label: 'Quant Lab', icon: <Activity size={14} /> },
+  { id: 'journal', label: 'พอร์ต & Firewall', icon: <BookOpen size={14} /> },
+  { id: 'studio', label: 'TLaB Studio', icon: <Sliders size={14} /> },
+];
 
 export function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const [page, setPage] = useState<PageKey>('oi');
-  const [analysisSubtab, setAnalysisSubtab] = useState('v308');
+  const [page, setPage] = useState<PageKey>('hq');
   const [symbol, setSymbol] = useState('XAUUSD');
   const [timeframe, setTimeframe] = useState('M15');
   const [expiryMode, setExpiryMode] = useState('all');
@@ -76,71 +101,53 @@ export function App() {
 
   return (
     <div>
-      {/* Clean Zero-Bloat Professional Top Navbar */}
+      {/* Clean Executive Institutional Top Navbar */}
       <header className="navbar">
         <div className="navbar-inner">
-          <button className="brand-btn" onClick={() => setPage('oi')}>
+          <button className="brand-btn" onClick={() => setPage('hq')}>
             <div className="brand-icon">
               <TrendingUp size={20} strokeWidth={2.5} />
             </div>
             <div className="brand-word">
               <div className="brand-title">
-                <span>TRADE LIKE A BOSS</span> · TLaB OS
+                <span>TLAB</span> OS
               </div>
-              <svg viewBox="0 0 110 8" style={{ width: 96, height: 7 }}>
-                <path d="M1 6 L28 4 L48 5 L76 2 L108 1" fill="none" stroke="#f5b800" strokeWidth="2.2" strokeLinecap="round" />
-              </svg>
+              <span className="text-muted mono" style={{ fontSize: 9.5, letterSpacing: '0.04em' }}>GOLD DESK v4</span>
             </div>
           </button>
 
           <nav className="nav-links" aria-label="TLaB OS Workspace">
-            <button className={`nav-item ${page === 'oi' ? 'active' : ''}`} onClick={() => setPage('oi')}>
-              OI &amp; GEX
-            </button>
-            <button
-              className={`nav-item ${page === 'analysis' && analysisSubtab !== 'patterns' ? 'active' : ''}`}
-              onClick={() => { setPage('analysis'); setAnalysisSubtab('v308'); }}
-            >
-              กลยุทธ์ v3.08 &amp; กราฟ
-            </button>
-            <button
-              className={`nav-item ${page === 'analysis' && analysisSubtab === 'patterns' ? 'active' : ''}`}
-              onClick={() => { setPage('analysis'); setAnalysisSubtab('patterns'); }}
-            >
-              25 แพตเทิร์น
-            </button>
-            <button className={`nav-item ${page === 'market' ? 'active' : ''}`} onClick={() => setPage('market')}>
-              ตลาด &amp; ข่าวแรง
-            </button>
-            <button className={`nav-item ${page === 'journal' ? 'active' : ''}`} onClick={() => setPage('journal')}>
-              พอร์ต &amp; Firewall
-            </button>
-            <button className={`nav-item ${page === 'mcp' ? 'active' : ''}`} onClick={() => setPage('mcp')}>
-              Quant &amp; Backtest
-            </button>
-            <button className={`nav-item ${page === 'studio' ? 'active' : ''}`} onClick={() => setPage('studio')}>
-              TLaB Studio &amp; เชื่อมระบบ
-            </button>
+            {NAV_ITEMS.map((item) => (
+              <button
+                key={item.id}
+                className={`nav-item ${page === item.id ? 'active' : ''}`}
+                onClick={() => setPage(item.id)}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            ))}
           </nav>
 
           <div className="nav-right">
             <div
               className="pill mono"
               style={{
-                cursor: 'default',
+                cursor: 'pointer',
                 color: 'var(--fg)',
                 borderColor: xauDir === 'up' ? 'var(--green)' : xauDir === 'down' ? 'var(--red)' : 'var(--border)',
                 background: xauDir === 'up' ? 'var(--green-soft)' : xauDir === 'down' ? 'var(--red-soft)' : 'var(--surface)',
                 transition: 'all 0.15s ease',
               }}
+              onClick={() => setPage('oi')}
               title={xau?.bid && xau?.ask ? `Bid ${xau.bid} / Ask ${xau.ask} (${xau.source || 'OANDA:XAUUSD Spot'})` : 'Real-Time XAU/USD Spot'}
             >
               <span className="dot" style={{ background: xauDir === 'down' ? 'var(--red)' : 'var(--green)' }} />
-              <span>XAU SPOT</span>
+              <span>XAU</span>
               <strong style={{ color: xauDir === 'up' ? 'var(--green)' : xauDir === 'down' ? 'var(--red)' : 'var(--fg)' }}>
                 {xauPrice ? Number(xauPrice).toFixed(2) : '...'}
               </strong>
-              {tickClock && <span className="text-muted" style={{ fontSize: 10.5 }}>{tickClock}</span>}
+              {tickClock && <span className="text-muted" style={{ fontSize: 10 }}>{tickClock}</span>}
             </div>
             <button className="icon-circle" onClick={() => loadTerminal()} title="รีเฟรชข้อมูลตลาดสด">
               <RefreshCw size={15} className={loading ? 'spin' : ''} />
@@ -247,6 +254,17 @@ export function App() {
       </div>
 
       <main className="page-wrap">
+        {page === 'hq' && (
+          <GoldCommandDashboard
+            termData={termData}
+            livePrice={quotes.XAUUSD?.price}
+            liveQuote={quotes.XAUUSD}
+            theme={theme}
+            timeframe={timeframe}
+            onNavigate={(p) => setPage(p as PageKey)}
+          />
+        )}
+
         {page === 'oi' && (
           <OiWallPage
             market={termData?.market}
@@ -264,6 +282,16 @@ export function App() {
           />
         )}
 
+        {page === 'signals' && (
+          <PatternsSignalsPage
+            termData={termData}
+            livePrice={quotes[symbol]?.price}
+            symbol={symbol}
+            timeframe={timeframe}
+            onTimeframeChange={setTimeframe}
+          />
+        )}
+
         {page === 'analysis' && (
           <GoldAnalysisPage
             termData={termData}
@@ -272,7 +300,7 @@ export function App() {
             theme={theme}
             symbol={symbol}
             timeframe={timeframe}
-            initialSubtab={analysisSubtab}
+            initialSubtab="v308"
             onSymbolChange={setSymbol}
             onTimeframeChange={setTimeframe}
           />
@@ -284,15 +312,26 @@ export function App() {
             termData={termData}
             livePrice={quotes[symbol]?.price}
             liveQuote={quotes[symbol]}
+            theme={theme}
           />
         )}
+
+        {page === 'mcp' && (
+          <McpQuantPage
+            symbol={symbol}
+            timeframe={timeframe}
+            termData={termData}
+            livePrice={quotes[symbol]?.price}
+          />
+        )}
+
         {page === 'journal' && (
           <JournalPage
             livePrice={quotes.XAUUSD?.price}
             onFirewallUpdated={() => loadTerminal(symbol, timeframe, expiryMode, true)}
           />
         )}
-        {page === 'mcp' && <McpQuantPage symbol={symbol} timeframe={timeframe} />}
+
         {page === 'studio' && <TlabEcosystemHub termData={termData} livePrice={quotes.XAUUSD?.price} liveQuote={quotes.XAUUSD} />}
       </main>
 

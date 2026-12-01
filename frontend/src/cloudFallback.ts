@@ -107,9 +107,15 @@ export interface GlobalMacroSpot {
   spot_atr_h1?: number;
   dxy: { price: number; change_pct: number };
   us10y: { price: number; change_pct: number };
+  real_yield_10y: number;
   vix: { price: number; change_pct: number };
   silver: { price: number; change_pct: number };
+  oil_wti?: { price: number; change_pct: number };
+  copper?: { price: number; change_pct: number };
+  spx?: { price: number; change_pct: number };
   gold_silver_ratio: number;
+  gold_oil_ratio?: number;
+  copper_gold_ratio?: number;
   macro_verdict_th: string;
   macro_bias: 'BULLISH' | 'BEARISH' | 'NEUTRAL';
   ts: number;
@@ -164,14 +170,18 @@ export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalM
   const thaiGoldPromise = fetchThaiGoldLive();
 
   // Primary: CORS-Simple POST (Content-Type: text/plain avoids OPTIONS preflight block on TradingView!)
-  // Fetches EXACT live OANDA:XAUUSD Spot close + real M5/M15/H1/H4 OHLC + COMEX:GC1! + USDTHB + DXY + US10Y + VIX + SILVER!
+  // Fetches EXACT live OANDA:XAUUSD Spot + multi-TF OHLC + COMEX:GC1! + USDTHB + DXY + US10Y + VIX + SILVER + WTI OIL + COPPER + SPX!
   try {
     const r = await fetch('https://scanner.tradingview.com/global/scan', {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({
         symbols: {
-          tickers: ['OANDA:XAUUSD', 'FOREXCOM:XAUUSD', 'TVC:GOLD', 'COMEX:GC1!', 'FX_IDC:USDTHB', 'TVC:DXY', 'TVC:US10Y', 'TVC:VIX', 'TVC:SILVER'],
+          tickers: [
+            'OANDA:XAUUSD', 'FOREXCOM:XAUUSD', 'TVC:GOLD', 'COMEX:GC1!',
+            'FX_IDC:USDTHB', 'TVC:DXY', 'TVC:US10Y', 'TVC:VIX',
+            'TVC:SILVER', 'NYMEX:CL1!', 'COMEX:HG1!', 'SP:SPX',
+          ],
           query: { types: [] },
         },
         columns: [
@@ -215,9 +225,22 @@ export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalM
 
         const dxy = { price: +(Number(map['TVC:DXY']?.[0] || 104.3)).toFixed(3), change_pct: +(Number(map['TVC:DXY']?.[1] || 0)).toFixed(2) };
         const us10y = { price: +(Number(map['TVC:US10Y']?.[0] || 4.5)).toFixed(3), change_pct: +(Number(map['TVC:US10Y']?.[1] || 0)).toFixed(2) };
+        const real_yield_10y = +(us10y.price - 2.30).toFixed(2);
         const vix = { price: +(Number(map['TVC:VIX']?.[0] || 18.0)).toFixed(2), change_pct: +(Number(map['TVC:VIX']?.[1] || 0)).toFixed(2) };
         const silver = { price: +(Number(map['TVC:SILVER']?.[0] || 38.0)).toFixed(2), change_pct: +(Number(map['TVC:SILVER']?.[1] || 0)).toFixed(2) };
+        const oil_wti = map['NYMEX:CL1!']?.[0]
+          ? { price: +(Number(map['NYMEX:CL1!'][0])).toFixed(2), change_pct: +(Number(map['NYMEX:CL1!'][1] || 0)).toFixed(2) }
+          : undefined;
+        const copper = map['COMEX:HG1!']?.[0]
+          ? { price: +(Number(map['COMEX:HG1!'][0])).toFixed(3), change_pct: +(Number(map['COMEX:HG1!'][1] || 0)).toFixed(2) }
+          : undefined;
+        const spx = map['SP:SPX']?.[0]
+          ? { price: +(Number(map['SP:SPX'][0])).toFixed(2), change_pct: +(Number(map['SP:SPX'][1] || 0)).toFixed(2) }
+          : undefined;
+
         const gsr = silver.price > 0 ? +(spotPrice / silver.price).toFixed(2) : 83.5;
+        const gold_oil_ratio = oil_wti && oil_wti.price > 0 ? +(spotPrice / oil_wti.price).toFixed(2) : undefined;
+        const copper_gold_ratio = copper && spotPrice > 0 ? +((copper.price * 1000) / spotPrice).toFixed(3) : undefined;
 
         let score = 0;
         if (dxy.change_pct < -0.05) score += 1; else if (dxy.change_pct > 0.1) score -= 1;
@@ -251,9 +274,15 @@ export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalM
           spot_adx_h1: Number(spotRow[22]) > 0 ? +Number(spotRow[22]).toFixed(1) : undefined,
           dxy,
           us10y,
+          real_yield_10y,
           vix,
           silver,
+          oil_wti,
+          copper,
+          spx,
           gold_silver_ratio: gsr,
+          gold_oil_ratio,
+          copper_gold_ratio,
           macro_verdict_th,
           macro_bias,
           ts: Date.now(),
@@ -291,6 +320,7 @@ export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalM
           thai_gold: thaiGold,
           dxy: { price: 104.35, change_pct: 0 },
           us10y: { price: 4.5, change_pct: 0 },
+          real_yield_10y: 2.2,
           vix: { price: 18.0, change_pct: 0 },
           silver: { price: 38.0, change_pct: 0 },
           gold_silver_ratio: 83.5,
@@ -1334,9 +1364,15 @@ export async function handleCloudFallback(method: string, path: string, body?: a
             spot_adx_h1: spotDetail.spot_adx_h1,
             dxy: spotDetail.dxy,
             us10y: spotDetail.us10y,
+            real_yield_10y: spotDetail.real_yield_10y,
             vix: spotDetail.vix,
             silver: spotDetail.silver,
+            oil_wti: spotDetail.oil_wti,
+            copper: spotDetail.copper,
+            spx: spotDetail.spx,
             gold_silver_ratio: spotDetail.gold_silver_ratio,
+            gold_oil_ratio: spotDetail.gold_oil_ratio,
+            copper_gold_ratio: spotDetail.copper_gold_ratio,
             macro_bias: spotDetail.macro_bias,
             macro_verdict_th: spotDetail.macro_verdict_th,
           }

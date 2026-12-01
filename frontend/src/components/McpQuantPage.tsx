@@ -1,14 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Download, Trash2 } from 'lucide-react';
 import { apiDelete, apiGet, apiPost } from '../api';
 import { getActiveFirewallConfig } from '../cloudFallback';
+import { computeInstitutionalQuant } from '../goldQuantPatterns';
 
 interface Props {
   symbol: string;
   timeframe: string;
+  termData?: any;
+  livePrice?: number;
 }
 
-export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe }) => {
+export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe, termData, livePrice }) => {
   const [toggles, setToggles] = useState([
     { id: 'tlab-intel', name: 'tlab-intel (Live XAU + CME OI/GEX + COT)', desc: 'กราฟสด, SMC, CME OI/GEX, CFTC COT, ปฏิทินข่าว', on: true },
     { id: 'tlab-calc', name: 'tlab-calc (Deterministic Math)', desc: 'คำนวณ Lot Size, Kelly, Monte Carlo พร้อม HMAC Signature', on: true },
@@ -41,6 +44,13 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe }) => {
   const [customPrompt, setCustomPrompt] = useState('');
   const [btRes, setBtRes] = useState<any>(null);
   const [btLoading, setBtLoading] = useState(false);
+
+  // Live 5 Hedge-Fund Quantitative Models on Real Candles
+  const spotNow = Number(livePrice || termData?.market?.price || 3640);
+  const quantModels = useMemo(
+    () => computeInstitutionalQuant(termData?.market?.candles || [], spotNow, balance, riskPct, winRate, rr),
+    [termData?.market?.candles, spotNow, balance, riskPct, winRate, rr]
+  );
 
   const runCalc = async (bal = balance, rP = riskPct, sl = slPips, wr = winRate, rRatio = rr) => {
     const [p, k, m] = await Promise.all([
@@ -202,6 +212,49 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe }) => {
   return (
     <div className="stack-md">
       {msg && <div className="card-soft" style={{ borderColor: 'var(--gold)', fontWeight: 600 }}>{msg}</div>}
+
+      {/* ========================================================= */}
+      {/* NEW: 5 HEDGE-FUND QUANTITATIVE MODELS WITH EASY THAI GUIDES */}
+      {/* ========================================================= */}
+      {quantModels && (
+        <div className="card-tint stack-md">
+          <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <h1 style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>
+                ห้องแล็บ Quant ระดับกองทุนเฮดจ์ฟันด์ ({symbol} · {timeframe} สด)
+              </h1>
+              <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12.5 }}>
+                5 สูตร Quant จริงที่โต๊ะเทรดทองคำต่างประเทศใช้ (Hurst · Z-Score · Parkinson Vol · Risk of Ruin · Autocorrelation) พร้อมคำอธิบายภาษาไทยเข้าใจง่าย
+              </p>
+            </div>
+            <span className="tag tag-gold mono">LIVE QUANT ENGINE</span>
+          </div>
+
+          <div className="card-soft" style={{ borderLeft: '4px solid var(--gold)', fontWeight: 700, fontSize: 13 }}>
+            {quantModels.overall_regime_th}
+          </div>
+
+          <div className="grid-3">
+            {quantModels.cards.map((c) => (
+              <div key={c.id} className="card stack-sm" style={{ padding: 15 }}>
+                <div className="row-between" style={{ gap: 6 }}>
+                  <strong className="mono" style={{ fontSize: 13 }}>{c.name_en}</strong>
+                  <span className={`tag mono ${c.status_tone === 'green' ? 'tag-green' : c.status_tone === 'red' ? 'tag-red' : c.status_tone === 'blue' ? 'tag-blue' : 'tag-gold'}`} style={{ fontSize: 10 }}>
+                    {c.status_label}
+                  </span>
+                </div>
+                <div style={{ fontWeight: 800, fontSize: 22 }} className="mono">{c.value_display}</div>
+                <div className="text-muted" style={{ fontSize: 12, fontWeight: 700 }}>{c.name_th}</div>
+                <div className="card-soft stack-sm" style={{ gap: 5, fontSize: 11.5 }}>
+                  <div><strong className="text-gold">คืออะไร:</strong> {c.what_it_is_th}</div>
+                  <div><strong>ตอนนี้แปลว่า:</strong> {c.live_reading_th}</div>
+                  <div className="text-green"><strong>วิธีใช้เทรดจริง:</strong> {c.how_to_trade_th}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Top Row: Deterministic Quant Lab + Real Bar-by-Bar Strategy Circuit Backtester */}
       <div className="grid-2">

@@ -8,12 +8,14 @@ import {
   fetchGlobalMarketBoard,
   type GlobalBoardItem,
 } from '../kuytradeAnalytics';
+import { TvEconomicCalendarWidget, TvForexCrossRates } from './TradingViewWidgets';
 
 interface Props {
   symbol: string;
   termData?: any;
   livePrice?: number;
   liveQuote?: any;
+  theme?: 'light' | 'dark';
 }
 
 const STARTER_QUESTIONS = [
@@ -25,8 +27,8 @@ const STARTER_QUESTIONS = [
   'อธิบายกลไก CPI กับ NFP ทำไมทองชอบกวาด SL สองฝั่ง',
 ];
 
-export const MarketComparePage: React.FC<Props> = ({ symbol, termData, livePrice, liveQuote }) => {
-  const [subtab, setSubtab] = useState<'insights' | 'compare' | 'banks' | 'calendar' | 'postnews'>('insights');
+export const MarketComparePage: React.FC<Props> = ({ symbol, termData, livePrice, liveQuote, theme = 'light' }) => {
+  const [subtab, setSubtab] = useState<'insights' | 'compare' | 'banks' | 'calendar' | 'postnews' | 'tv_live'>('insights');
   const [data, setData] = useState<any>(null);
   const [globalBoard, setGlobalBoard] = useState<GlobalBoardItem[]>([]);
   const [boardCat, setBoardCat] = useState<'all' | 'metals_energy' | 'forex' | 'indices' | 'crypto'>('all');
@@ -117,6 +119,9 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, livePrice
         <button className={`subtab-btn ${subtab === 'insights' ? 'active' : ''}`} onClick={() => setSubtab('insights')}>
           AI Insights (5 ขั้นตอน)
         </button>
+        <button className={`subtab-btn ${subtab === 'tv_live' ? 'active' : ''}`} onClick={() => setSubtab('tv_live')}>
+          TradingView ปฏิทิน &amp; Cross Rates สด
+        </button>
         <button className={`subtab-btn ${subtab === 'compare' ? 'active' : ''}`} onClick={() => setSubtab('compare')}>
           เปรียบเทียบตลาด (Strength · COT)
         </button>
@@ -124,12 +129,36 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, livePrice
           8 ธนาคารกลาง &amp; ตลาดโลก
         </button>
         <button className={`subtab-btn ${subtab === 'calendar' ? 'active' : ''}`} onClick={() => setSubtab('calendar')}>
-          ปฏิทินเศรษฐกิจจริง ({calendar.total_events})
+          ปฏิทิน ForexFactory ({calendar.total_events})
         </button>
         <button className={`subtab-btn ${subtab === 'postnews' ? 'active' : ''}`} onClick={() => setSubtab('postnews')}>
           ทองหลังข่าว (Playbook)
         </button>
       </div>
+
+      {subtab === 'tv_live' && (
+        <div className="grid-2">
+          <div className="card stack-sm">
+            <div>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>ปฏิทินเศรษฐกิจสด TradingView (Real-Time Actual)</h2>
+              <div className="text-muted" style={{ fontSize: 12 }}>อัปเดตตัวเลข Actual / Forecast / Previous ทันทีที่ข่าวสหรัฐฯ-ยุโรป-ญี่ปุ่นออกจริง</div>
+            </div>
+            <div style={{ border: '1px solid var(--border)', borderRadius: 14, overflow: 'hidden' }}>
+              <TvEconomicCalendarWidget theme={theme} height={480} />
+            </div>
+          </div>
+
+          <div className="card stack-sm">
+            <div>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>ตารางอัตราแลกเปลี่ยน &amp; ทองคำ TradingView Cross Rates</h2>
+              <div className="text-muted" style={{ fontSize: 12 }}>เทียบความแข็ง/อ่อนของ XAU, USD, EUR, GBP, JPY, CHF, AUD, CAD แบบเรียลไทม์</div>
+            </div>
+            <div style={{ border: '1px solid var(--border)', borderRadius: 14, overflow: 'hidden' }}>
+              <TvForexCrossRates theme={theme} height={480} />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ========================================================= */}
       {/* KUYTRADE-STYLE AI INSIGHTS (5-STEP EVIDENCE + ASK BOSS AI) */}
