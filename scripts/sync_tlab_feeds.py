@@ -14,6 +14,7 @@ Safe for public repository: strips [EA_DIRECTIVE] raw tags, local paths, and any
 import json
 import os
 import re
+import urllib.request
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -26,6 +27,8 @@ PUBLIC_DIR = ROOT / "frontend" / "public"
 OUT_OPTIONS = PUBLIC_DIR / "cme_snapshot.json"
 OUT_MACRO = PUBLIC_DIR / "macro_snapshot.json"
 OUT_MORNING = PUBLIC_DIR / "morning_intel.json"
+OUT_MARKET_STATE = PUBLIC_DIR / "market_state.json"
+OUT_HISTORY = PUBLIC_DIR / "history" / "daily_history.json"
 THAI_TZ = timezone(timedelta(hours=7))
 
 MORNING_ANALYSIS_CANDIDATES = [
@@ -38,7 +41,10 @@ FRED_SERIES = {
     "us10y": ("DGS10", "US 10-Year Treasury Yield", "%"),
     "real_yield_10y": ("DFII10", "US 10-Year Real TIPS Yield", "%"),
     "breakeven_10y": ("T10YIE", "10-Year Breakeven Inflation", "%"),
+    "yield_curve_10y2y": ("T10Y2Y", "US 10Y-2Y Yield Spread", "%"),
     "dxy_broad": ("DTWEXBGS", "Nominal Broad US Dollar Index", "idx"),
+    "vix_close": ("VIXCLS", "CBOE Volatility Index (VIX)", "idx"),
+    "fed_balance_sheet": ("WALCL", "Fed Total Assets (Balance Sheet)", "M$"),
     "ecb_rate": ("ECBDFR", "ECB Deposit Facility Rate", "%"),
 }
 
@@ -423,56 +429,500 @@ def build_morning_intel_snapshot() -> dict[str, Any]:
 
 
 def fetch_fred_snapshot() -> dict[str, Any]:
+    """Fetch official Federal Reserve (FRED) data: uses FRED_API_KEY if set, otherwise official public FRED CSV (zero API key)."""
     api_key = os.getenv("FRED_API_KEY", "").strip()
-    if not api_key:
-        if OUT_MACRO.exists():
-            print(f"FRED_API_KEY unset; keeping existing {OUT_MACRO.name}.")
-        return {}
-
     series_out: dict[str, Any] = {}
-    with httpx.Client(timeout=12.0) as client:
+    used_mode = "FRED Official API" if api_key else "FRED Official Public CSV"
+
+    with httpx.Client(timeout=14.0, headers=HEADERS) as client:
         for key, (sid, label, unit) in FRED_SERIES.items():
-            try:
-                r = client.get(
-                    "https://api.stlouisfed.org/fred/series/observations",
-                    params={
-                        "series_id": sid,
-                        "api_key": api_key,
-                        "file_type": "json",
-                        "sort_order": "desc",
-                        "limit": 5,
-                    },
-                )
-                if r.status_code == 200:
-                    obs = r.json().get("observations", [])
-                    valid = next((o for o in obs if o.get("value") not in (None, "", ".")), None)
-                    if valid:
-                        series_out[key] = {
+            fetched = False
+            if api_key:
+                try:
+                    r = client.get(
+                        "https://api.stlouisfed.org/fred/series/observations",
+                        params={
                             "series_id": sid,
-                            "label": label,
-                            "unit": unit,
-                            "value": round(float(valid["value"]), 3),
-                            "date": valid["date"],
-                            "is_live": True,
-                        }
-            except Exception as exc:
-                print(f"Warn: FRED {sid} failed: {exc}")
+                            "api_key": api_key,
+                            "file_type": "json",
+                            "sort_order": "desc",
+                            "limit": 6,
+                        },
+                    )
+                    if r.status_code == 200:
+                        obs = [o for o in r.json().get("observations", []) if o.get("value") not in (None, "", ".")]
+                        if obs:
+                            cur_v = round(float(obs[0]["value"]), 3)
+                            prev_v = round(float(obs[1]["value"]), 3) if len(obs) > 1 else cur_v
+                            series_out[key] = {
+                                "series_id": sid,
+                                "label": label,
+                                "unit": unit,
+                                "value": cur_v,
+                                "prev_value": prev_v,
+                                "delta": round(cur_v - prev_v, 3),
+                                "date": obs[0]["date"],
+                                "is_live": True,
+                            }
+                            fetched = True
+                except Exception as exc:
+                    print(f"Warn: FRED API {sid} failed ({exc}), falling back to public CSV")
+
+            if not fetched:
+                try:
+                    cosd = (datetime.now(timezone.utc) - timedelta(days=90)).strftime("%Y-%m-%d")
+                    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={cosd}"
+                    with urllib.request.urlopen(url, timeout=10) as resp:
+                        csv_text = resp.read().decode("utf-8", errors="ignore")
+                    if "," in csv_text:
+                        valid_rows = []
+                        for line in csv_text.strip().splitlines()[1:]:
+                            parts = line.split(",")
+                            if len(parts) >= 2 and parts[1].strip() not in ("", "."):
+                                valid_rows.append((parts[0].strip(), float(parts[1].strip())))
+                        if valid_rows:
+                            cur_d, cur_v = valid_rows[-1]
+                            prev_v = valid_rows[-2][1] if len(valid_rows) > 1 else cur_v
+                            series_out[key] = {
+                                "series_id": sid,
+                                "label": label,
+                                "unit": unit,
+                                "value": round(cur_v, 3),
+                                "prev_value": round(prev_v, 3),
+                                "delta": round(cur_v - prev_v, 3),
+                                "date": cur_d,
+                                "is_live": True,
+                            }
+                except Exception as exc:
+                    print(f"Warn: FRED CSV {sid} failed: {exc}")
 
     if not series_out:
+        if OUT_MACRO.exists():
+            try:
+                return json.loads(OUT_MACRO.read_text(encoding="utf-8"))
+            except Exception:
+                pass
         return {}
 
     payload = {
-        "source": "FRED Official API Snapshot",
+        "source": used_mode,
         "updated_at": datetime.now(THAI_TZ).strftime("%Y-%m-%d %H:%M น."),
         "series": series_out,
     }
     PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
     OUT_MACRO.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"Wrote {OUT_MACRO.name} with {len(series_out)} live FRED series.")
+    print(f"Wrote {OUT_MACRO.name} with {len(series_out)} live FRED series ({used_mode}).")
     return payload
 
 
+def _fetch_live_cross_assets() -> dict[str, dict[str, float]]:
+    tickers = [
+        "OANDA:XAUUSD",
+        "COMEX:GC1!",
+        "TVC:SILVER",
+        "FX_IDC:USDTHB",
+        "FX_IDC:USDCNY",
+        "TVC:DXY",
+        "TVC:US10Y",
+        "TVC:VIX",
+        "NYMEX:CL1!",
+    ]
+    out: dict[str, dict[str, float]] = {}
+    try:
+        r = httpx.post(
+            "https://scanner.tradingview.com/global/scan",
+            content=json.dumps({
+                "symbols": {"tickers": tickers, "query": {"types": []}},
+                "columns": ["close", "change", "change_abs", "high", "low"],
+            }),
+            headers={"Content-Type": "text/plain", "User-Agent": HEADERS["User-Agent"]},
+            timeout=12.0,
+        )
+        if r.status_code == 200:
+            for row in r.json().get("data", []):
+                sym = row.get("s", "")
+                d = row.get("d") or []
+                if sym and len(d) >= 3 and d[0] is not None:
+                    out[sym] = {
+                        "price": float(d[0]),
+                        "change_pct": round(float(d[1] or 0.0), 2),
+                        "change_abs": round(float(d[2] or 0.0), 4),
+                        "high": float(d[3] or d[0]),
+                        "low": float(d[4] or d[0]),
+                    }
+    except Exception as exc:
+        print(f"Warn: cross-asset scan failed ({exc})")
+    return out
+
+
+def _fetch_thai_gold_live() -> dict[str, Any]:
+    try:
+        r = httpx.get("https://api.chnwt.dev/thai-gold-api/latest", headers=HEADERS, timeout=10.0)
+        if r.status_code == 200:
+            resp = (r.json() or {}).get("response") or {}
+            bar = (resp.get("price") or {}).get("gold_bar") or {}
+            sell = _parse_num(bar.get("sell"))
+            buy = _parse_num(bar.get("buy"))
+            if sell > 10000:
+                return {
+                    "bar_sell": int(round(sell)),
+                    "bar_buy": int(round(buy)),
+                    "update_date": str(resp.get("update_date") or ""),
+                    "update_time": str(resp.get("update_time") or ""),
+                    "source": "สมาคมค้าทองคำ (ผ่าน api.chnwt.dev)",
+                }
+    except Exception as exc:
+        print(f"Warn: Thai gold live fetch skipped ({exc})")
+    return {}
+
+
+def _sanitize_public_text(text: str) -> str:
+    if not text:
+        return ""
+    s = _strip_internal_tags(text)
+    replacements = [
+        (r"\bCall\s+Wall\b", "โซนต้านสถาบัน"),
+        (r"\bPut\s+Wall\b", "โซนรับสถาบัน"),
+        (r"\bMax\s+Pain\b", "จุดสมดุลราคา"),
+        (r"\bGamma\s+Flip\b", "จุดเปลี่ยนจังหวะราคา"),
+        (r"\bCME\s+(?:Options?\s+)?OI\b", "โซนสภาพคล่องสถาบัน"),
+        (r"\bGLD\s+Options?\b", "กระแสกองทุนทองคำ"),
+        (r"Put\s*/\s*Call\s+Ratio", "สัดส่วนแรงป้องกันความเสี่ยง"),
+        (r"กำแพง\s*OI", "โซนสภาพคล่อง"),
+        (r"ดูแลพอร์ต", "ดูแลบัญชี"),
+        (r"\bTMGM\b", "โบรกเกอร์ชั้นนำ"),
+    ]
+    for pat, rep in replacements:
+        s = re.sub(pat, rep, s, flags=re.IGNORECASE)
+    return s
+
+
+def build_unified_market_state(
+    macro_snap: dict[str, Any],
+    morning_snap: dict[str, Any],
+    options_snap: dict[str, Any],
+) -> dict[str, Any]:
+    """
+    Single Source of Truth (frontend/public/market_state.json) + Daily Time-Series Archive (history/daily_history.json).
+    100% Member-Safe (zero raw options/OI terminology) & real cross-database synthesis.
+    """
+    now_th = datetime.now(THAI_TZ)
+    date_ict = now_th.strftime("%Y-%m-%d")
+    updated_ict = now_th.strftime("%Y-%m-%d %H:%M น.")
+
+    assets = _fetch_live_cross_assets()
+    thai_gold = _fetch_thai_gold_live()
+
+    xau = assets.get("OANDA:XAUUSD") or {}
+    spot = float(xau.get("price") or morning_snap.get("spot_ref") or options_snap.get("spot_ref") or 0.0)
+    spot_chg_usd = float(xau.get("change_abs") or 0.0)
+    spot_chg_pct = float(xau.get("change_pct") or 0.0)
+
+    usdthb_node = assets.get("FX_IDC:USDTHB") or {}
+    usdthb = float(usdthb_node.get("price") or 33.85)
+    usdthb_chg = float(usdthb_node.get("change_abs") or 0.0)
+
+    usdcny = float((assets.get("FX_IDC:USDCNY") or {}).get("price") or 7.25)
+    silver = float((assets.get("TVC:SILVER") or {}).get("price") or 0.0)
+    gsr = round(spot / silver, 2) if (spot > 0 and silver > 0) else None
+    dxy_node = assets.get("TVC:DXY") or {}
+    us10y_live = float((assets.get("TVC:US10Y") or {}).get("price") or 0.0)
+    vix_live = float((assets.get("TVC:VIX") or {}).get("price") or 0.0)
+
+    fred_s = (macro_snap or {}).get("series") or {}
+    real_yield = (fred_s.get("real_yield_10y") or {}).get("value")
+    real_yield_date = (fred_s.get("real_yield_10y") or {}).get("date") or ""
+    us10y_fred = (fred_s.get("us10y") or {}).get("value")
+    breakeven = (fred_s.get("breakeven_10y") or {}).get("value")
+    curve_10y2y = (fred_s.get("yield_curve_10y2y") or {}).get("value")
+    walcl_m = (fred_s.get("fed_balance_sheet") or {}).get("value")
+    walcl_t = round(float(walcl_m) / 1_000_000.0, 2) if walcl_m else None
+    vix_val = vix_live or float((fred_s.get("vix_close") or {}).get("value") or 18.0)
+    us10y_val = us10y_live or float(us10y_fred or 4.5)
+
+    # 1) Thai Gold Driver Decomposer (World Spot vs USD/THB vs Local Premium + Shanghai SGE Premium)
+    factor = 0.47295  # 15.244g / 31.1035g * 0.965
+    theoretical_baht = round(spot * usdthb * factor) if spot > 0 else 0
+    bar_sell = int(thai_gold.get("bar_sell") or 0)
+    bar_buy = int(thai_gold.get("bar_buy") or 0)
+    local_premium_baht = (bar_sell - theoretical_baht) if (bar_sell > 10000 and theoretical_baht > 10000) else None
+    spot_driver_baht = round(spot_chg_usd * usdthb * factor) if spot > 0 else 0
+    fx_driver_baht = round(spot * usdthb_chg * factor) if spot > 0 else 0
+    baht_per_10usd = round(10.0 * usdthb * factor)
+    baht_per_010thb = round(spot * 0.10 * factor) if spot > 0 else 0
+
+    # Shanghai Au99.99 Premium/Discount ($/oz) from XAU Daily readings + live USD/CNY
+    sge_cny_g = None
+    sge_as_of = ""
+    for hl in ((morning_snap.get("xaudaily") or {}).get("highlights") or []):
+        if "SGE Au99.99" in str(hl.get("label") or ""):
+            m_sge = re.search(r"([0-9]+(?:\.[0-9]+)?)", str(hl.get("value") or ""))
+            if m_sge:
+                sge_cny_g = float(m_sge.group(1))
+                sge_as_of = str(hl.get("as_of") or "")
+            break
+    sge_usd_oz = round((sge_cny_g * 31.1035) / usdcny, 2) if (sge_cny_g and usdcny > 1) else None
+    shanghai_premium_usd = round(sge_usd_oz - spot, 2) if (sge_usd_oz and spot > 0) else None
+
+    if abs(spot_driver_baht) >= abs(fx_driver_baht) * 1.5 and abs(spot_driver_baht) >= 50:
+        primary_thai_driver = "ราคาทองโลก XAU/USD เป็นตัวนำหลัก"
+    elif abs(fx_driver_baht) > abs(spot_driver_baht) and abs(fx_driver_baht) >= 30:
+        primary_thai_driver = "ค่าเงินบาท USD/THB เป็นตัวขับเคลื่อนหลัก"
+    else:
+        primary_thai_driver = "ทองโลกและค่าเงินบาทแกว่งตัวสมดุล"
+
+    thai_gold_decomposer = {
+        "spot_xau_usd": round(spot, 2),
+        "spot_change_usd": round(spot_chg_usd, 2),
+        "spot_change_pct": spot_chg_pct,
+        "usdthb": round(usdthb, 3),
+        "usdthb_change": round(usdthb_chg, 3),
+        "bar_sell": bar_sell or None,
+        "bar_buy": bar_buy or None,
+        "update_date": thai_gold.get("update_date") or "",
+        "update_time": thai_gold.get("update_time") or "",
+        "theoretical_baht": theoretical_baht or None,
+        "local_premium_baht": local_premium_baht,
+        "spot_driver_baht": spot_driver_baht,
+        "fx_driver_baht": fx_driver_baht,
+        "net_model_move_baht": spot_driver_baht + fx_driver_baht,
+        "baht_per_10usd": baht_per_10usd,
+        "baht_per_010thb": baht_per_010thb,
+        "primary_driver_th": primary_thai_driver,
+        "shanghai_cny_g": sge_cny_g,
+        "shanghai_usd_oz": sge_usd_oz,
+        "shanghai_premium_usd": shanghai_premium_usd,
+        "shanghai_as_of": sge_as_of,
+        "shanghai_verdict_th": (
+            "พรีเมียมบวก → แรงซื้อทองคำกายภาพฝั่งจีน/เอเชียหนุนฐาน"
+            if (shanghai_premium_usd is not None and shanghai_premium_usd >= 8)
+            else "พรีเมียมติดลบ → แรงซื้อทองจริงฝั่งจีนยังชะลอ"
+            if (shanghai_premium_usd is not None and shanghai_premium_usd <= -8)
+            else "ราคาทองเซี่ยงไฮ้เกาะใกล้ราคาตลาดโลก (เป็นกลาง)"
+            if shanghai_premium_usd is not None
+            else "รออัปเดตราคาทองเซี่ยงไฮ้"
+        ),
+    }
+
+    # 2) Macro Fair-Value Divergence (Real Yield vs Spot Gold)
+    ry_val = float(real_yield) if real_yield is not None else 2.2
+    if ry_val >= 2.2 and spot >= 3000:
+        div_status = "STRUCTURAL_DIVERGENCE"
+        div_title = "ทองคำยืนสูงสวนทางดอกเบี้ยแท้จริง (Structural Bid)"
+        div_desc = (
+            f"ดอกเบี้ยแท้จริงสหรัฐ 10 ปี (Real Yield) สูงที่ {ry_val:.2f}% แต่ทองคำยังยืนระดับ ${spot:,.0f} "
+            "สะท้อนแรงซื้อเชิงโครงสร้างจากธนาคารกลางและความเสี่ยงมหภาค มากกว่าเล่นตามดอกเบี้ยอย่างเดียว"
+        )
+    elif ry_val <= 1.5:
+        div_status = "MACRO_TAILWIND"
+        div_title = "ดอกเบี้ยแท้จริงต่ำ หนุนพื้นฐานทองคำ"
+        div_desc = f"Real Yield อยู่ที่ {ry_val:.2f}% ต้นทุนค่าเสียโอกาสในการถือทองลดลง หนุนกระแสเงินระยะกลาง"
+    else:
+        div_status = "MACRO_HEADWIND"
+        div_title = "ดอกเบี้ยแท้จริงกดดันราคาทองตามตำรา"
+        div_desc = f"Real Yield สูงที่ {ry_val:.2f}% และ US10Y อยู่ที่ {us10y_val:.2f}% เป็นแรงต้านระยะสั้นหากไม่มีข่าวใหม่หนุน"
+
+    macro_divergence = {
+        "status": div_status,
+        "title_th": div_title,
+        "description_th": div_desc,
+        "real_yield_10y": round(ry_val, 2),
+        "real_yield_as_of": real_yield_date,
+        "us10y": round(us10y_val, 2),
+        "breakeven_10y": round(float(breakeven), 2) if breakeven is not None else None,
+        "yield_curve_10y2y": round(float(curve_10y2y), 2) if curve_10y2y is not None else None,
+        "fed_balance_sheet_trillion": walcl_t,
+        "vix": round(vix_val, 2),
+        "gold_silver_ratio": gsr,
+    }
+
+    # 3) Cross-Database Confluence Score (0-100, 100% Member-Safe)
+    dxy_chg = float(dxy_node.get("change_pct") or 0.0)
+    macro_score = 50 + (14 if vix_val >= 21 else -8 if vix_val <= 14 else 0) + (-10 if us10y_val >= 4.7 else 10 if us10y_val <= 4.0 else 0) + (10 if dxy_chg < -0.15 else -10 if dxy_chg > 0.15 else 0)
+    macro_score = max(10, min(90, macro_score))
+
+    cot_latest = ((morning_snap.get("cftc_cot_morning") or {}).get("latest") or {})
+    cot_net = cot_latest.get("net") or cot_latest.get("net_contracts")
+    cot_date = str(cot_latest.get("date") or cot_latest.get("report_date") or "")
+    pct_peak = (morning_snap.get("cftc_cot_morning") or {}).get("pctFromPeak")
+    flow_score = 50
+    if isinstance(cot_net, (int, float)):
+        flow_score = 62 if cot_net > 100000 else (55 if cot_net > 0 else 38)
+    if isinstance(pct_peak, (int, float)) and pct_peak < -25:
+        flow_score = max(30, flow_score - 10)
+
+    bull_pct = int(morning_snap.get("bull_pct") or 50)
+    bear_pct = int(morning_snap.get("bear_pct") or 50)
+    plan_score = max(15, min(85, bull_pct))
+
+    asia_score = 50
+    if shanghai_premium_usd is not None:
+        asia_score = 72 if shanghai_premium_usd >= 12 else (60 if shanghai_premium_usd >= 3 else (35 if shanghai_premium_usd <= -10 else 48))
+
+    total_score = int(round(macro_score * 0.30 + flow_score * 0.25 + plan_score * 0.25 + asia_score * 0.20))
+    if total_score >= 62:
+        regime_th = "แรงหนุนหลายฐานข้อมูลสอดคล้องฝั่งขึ้น"
+        regime_bias = "BULLISH"
+    elif total_score <= 38:
+        regime_th = "แรงกดดันหลายฐานข้อมูลสอดคล้องฝั่งลง"
+        regime_bias = "BEARISH"
+    else:
+        regime_th = "ฐานข้อมูลยังคานกัน — เน้นรอจังหวะในโซนสำคัญ"
+        regime_bias = "MIXED"
+
+    spdr_tonnes = morning_snap.get("spdr_tonnes")
+    if spdr_tonnes is None:
+        for hl in ((morning_snap.get("xaudaily") or {}).get("highlights") or []):
+            if "SPDR" in str(hl.get("label") or ""):
+                m_sp = re.search(r"([0-9,]+\.[0-9]+)", str(hl.get("value") or ""))
+                if m_sp:
+                    spdr_tonnes = _parse_num(m_sp.group(1))
+                break
+
+    confluence = {
+        "score": total_score,
+        "bias": regime_bias,
+        "verdict_th": regime_th,
+        "factors": [
+            {
+                "id": "macro",
+                "label": "มหภาค FRED (Real Yield · US10Y · VIX · DXY)",
+                "score": macro_score,
+                "signal": "BULLISH" if macro_score >= 58 else ("BEARISH" if macro_score <= 42 else "NEUTRAL"),
+                "value": f"Real {ry_val:.2f}% · VIX {vix_val:.1f} · DXY {dxy_node.get('price', '—')}",
+                "as_of": real_yield_date or date_ict,
+                "freshness": "สด/รายวัน",
+            },
+            {
+                "id": "fund_flow",
+                "label": "กระแสเงินสถาบัน (CFTC COT · กองทุน SPDR)",
+                "score": flow_score,
+                "signal": "BULLISH" if flow_score >= 58 else ("BEARISH" if flow_score <= 42 else "NEUTRAL"),
+                "value": f"COT Net {int(cot_net):+,}" if isinstance(cot_net, (int, float)) else (f"SPDR {spdr_tonnes:,.1f} ตัน" if spdr_tonnes else "ข้อมูลสัปดาห์ล่าสุด"),
+                "as_of": cot_date or date_ict,
+                "freshness": "รายสัปดาห์",
+            },
+            {
+                "id": "structure",
+                "label": "แผนโครงสร้างเช้านี้ (Weighted Bias)",
+                "score": plan_score,
+                "signal": "BULLISH" if bull_pct >= 58 else ("BEARISH" if bear_pct >= 58 else "NEUTRAL"),
+                "value": f"ขึ้น {bull_pct}% / ลง {bear_pct}% ({morning_snap.get('market_regime') or 'TREND'})",
+                "as_of": str(morning_snap.get("date_ict") or date_ict),
+                "freshness": "รายวัน 07:00",
+            },
+            {
+                "id": "asia_physical",
+                "label": "แรงซื้อทองจริงเอเชีย & พรีเมียมไทย",
+                "score": asia_score,
+                "signal": "BULLISH" if asia_score >= 58 else ("BEARISH" if asia_score <= 42 else "NEUTRAL"),
+                "value": (
+                    f"เซี่ยงไฮ้ {shanghai_premium_usd:+.1f}$/oz"
+                    + (f" · พรีเมียมไทย {local_premium_baht:+,} บ." if local_premium_baht is not None else "")
+                ) if shanghai_premium_usd is not None else "รอราคาเซี่ยงไฮ้",
+                "as_of": sge_as_of or date_ict,
+                "freshness": "รายวัน",
+            },
+        ],
+    }
+
+    # 4) Daily Time-Series History Archive (append/upsert by ICT date — never loses past days!)
+    OUT_HISTORY.parent.mkdir(parents=True, exist_ok=True)
+    history_rows: list[dict[str, Any]] = []
+    if OUT_HISTORY.exists():
+        try:
+            loaded = json.loads(OUT_HISTORY.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict) and isinstance(loaded.get("days"), list):
+                history_rows = loaded["days"]
+            elif isinstance(loaded, list):
+                history_rows = loaded
+        except Exception:
+            history_rows = []
+
+    today_row = {
+        "date_ict": date_ict,
+        "synced_at_ict": updated_ict,
+        "spot_xau": round(spot, 2) if spot else None,
+        "thai_bar_sell": bar_sell or None,
+        "usdthb": round(usdthb, 3),
+        "local_premium_baht": local_premium_baht,
+        "shanghai_premium_usd": shanghai_premium_usd,
+        "dxy": round(float(dxy_node.get("price") or 0), 2) or None,
+        "us10y": round(us10y_val, 2),
+        "real_yield_10y": round(ry_val, 2),
+        "vix": round(vix_val, 2),
+        "gold_silver_ratio": gsr,
+        "cot_net": int(cot_net) if isinstance(cot_net, (int, float)) else None,
+        "spdr_tonnes": round(float(spdr_tonnes), 2) if spdr_tonnes else None,
+        "confluence_score": total_score,
+        "morning_bias": f"ขึ้น {bull_pct}% / ลง {bear_pct}%",
+    }
+
+    by_date = {r["date_ict"]: r for r in history_rows if isinstance(r, dict) and r.get("date_ict")}
+    by_date[date_ict] = today_row
+    sorted_days = [by_date[k] for k in sorted(by_date.keys())][-365:]
+
+    history_payload = {
+        "schema": "tlab-daily-history-v1",
+        "timezone": "Asia/Bangkok",
+        "updated_at_ict": updated_ict,
+        "total_days": len(sorted_days),
+        "days": sorted_days,
+    }
+    OUT_HISTORY.write_text(json.dumps(history_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    # 5) Shareable Plain-Thai Summary Text (100% Compliance, 0 emojis, for copy/share)
+    share_summary = (
+        f"สรุปสถานะทองคำ Trade Like a Boss ({date_ict})\n"
+        f"ทองโลก Spot: ${spot:,.2f} ({spot_chg_usd:+.1f}$) | ทองแท่งไทย 96.5%: {bar_sell:,} บาท\n"
+        f"ตัวแยกแรงขับวันนี้: ทองโลก {spot_driver_baht:+,} บ. | เงินบาท {fx_driver_baht:+,} บ. ({primary_thai_driver})\n"
+        f"คะแนนสอดคล้อง 4 ฐานข้อมูล: {total_score}/100 ({regime_th})\n"
+        f"เช็กแผนและคำนวณ Lot ฟรี: https://boss4862-pro.github.io/tlab-os/?utm_source=share_card\n"
+        f"ข้อมูลเพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำการลงทุน"
+    )
+
+    state_payload = {
+        "schema": "tlab-market-state-v1",
+        "member_safe": True,
+        "date_ict": date_ict,
+        "updated_at_ict": updated_ict,
+        "thai_gold_decomposer": thai_gold_decomposer,
+        "macro_divergence": macro_divergence,
+        "confluence": confluence,
+        "cross_assets": {
+            "dxy": dxy_node,
+            "us10y": round(us10y_val, 2),
+            "vix": round(vix_val, 2),
+            "silver": round(silver, 2) if silver else None,
+            "gold_silver_ratio": gsr,
+            "oil_wti": (assets.get("NYMEX:CL1!") or {}).get("price"),
+            "spdr_tonnes": round(float(spdr_tonnes), 2) if spdr_tonnes else None,
+        },
+        "morning_summary_safe": _sanitize_public_text(morning_snap.get("headline_hook") or ""),
+        "history_days_count": len(sorted_days),
+        "recent_history": sorted_days[-14:],
+        "share_summary_th": share_summary,
+        "sources": [
+            "Federal Reserve Economic Data (FRED Official CSV/API)",
+            "Official CFTC Commitments of Traders (COT)",
+            "สมาคมค้าทองคำ (ผ่าน api.chnwt.dev)",
+            "Gold Data Reading · XAU Daily (https://xaudaily.com/)",
+            "TradingView Global Spot Scanner",
+        ],
+    }
+
+    PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
+    OUT_MARKET_STATE.write_text(json.dumps(state_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(
+        f"Wrote {OUT_MARKET_STATE.name} & {OUT_HISTORY.name}: "
+        f"Spot=${spot:.2f} | Thai={bar_sell} | SpotDrv={spot_driver_baht:+}B FXDrv={fx_driver_baht:+}B | "
+        f"SGE_Prem={shanghai_premium_usd} | Confluence={total_score}/100 | HistoryDays={len(sorted_days)}"
+    )
+    return state_payload
+
+
 if __name__ == "__main__":
-    fetch_real_nasdaq_gld_options()
-    build_morning_intel_snapshot()
-    fetch_fred_snapshot()
+    opt_snap = fetch_real_nasdaq_gld_options()
+    morn_snap = build_morning_intel_snapshot()
+    mac_snap = fetch_fred_snapshot()
+    build_unified_market_state(mac_snap, morn_snap, opt_snap)

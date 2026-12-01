@@ -1,8 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Check,
   Clock,
+  Copy,
   ExternalLink,
   Flame,
   Layers,
@@ -12,12 +14,32 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
+import { apiPost } from '../api';
 import { useAuth } from '../auth';
 import { sanitizeForMembers } from '../memberSafe';
 import { computeVolumeProfile } from '../tlabAnalytics';
 import { MorningBriefCard } from './MorningBriefCard';
 import { ThaiGoldConverter } from './ThaiGoldConverter';
 import { TermHint } from './TermHint';
+
+function readUtmParams() {
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    return {
+      utm_source: sp.get('utm_source') || 'direct',
+      utm_medium: sp.get('utm_medium') || '',
+      utm_campaign: sp.get('utm_campaign') || '',
+      utm_content: sp.get('utm_content') || '',
+    };
+  } catch {
+    return { utm_source: 'direct', utm_medium: '', utm_campaign: '', utm_content: '' };
+  }
+}
+
+function trackUtmEvent(event_type: 'page_view' | 'line_oa_click' | 'share_copy', page = 'today') {
+  const utm = readUtmParams();
+  apiPost('/api/utm/track', { event_type, page, ...utm }).catch(() => {});
+}
 
 interface Props {
   termData: any;
@@ -37,6 +59,12 @@ function formatCountdown(mins?: number | null): string {
 
 export const TodayDashboardPage: React.FC<Props> = ({ termData, livePrice, liveQuote, onNavigate }) => {
   const { isAdmin } = useAuth();
+  const [copiedShare, setCopiedShare] = useState(false);
+
+  useEffect(() => {
+    trackUtmEvent('page_view', 'today');
+  }, []);
+
   const candles = termData?.market?.candles || [];
   const spotNow = Number(livePrice || termData?.market?.price || 0);
   const gm = liveQuote?.dxy ? { ...termData?.global_macro, ...liveQuote } : termData?.global_macro;
@@ -46,6 +74,9 @@ export const TodayDashboardPage: React.FC<Props> = ({ termData, livePrice, liveQ
   const asiaRange = termData?.asia_range;
   const thaiGold = liveQuote?.thai_gold ?? gm?.thai_gold;
   const morning = termData?.morning_intel;
+  const marketState = termData?.market_state;
+  const decomp = marketState?.thai_gold_decomposer;
+  const confluence = marketState?.confluence;
   const nextNews = termData?.next_high_impact;
 
   const volProfile = useMemo(() => computeVolumeProfile(candles), [candles]);
@@ -209,12 +240,153 @@ export const TodayDashboardPage: React.FC<Props> = ({ termData, livePrice, liveQ
       </div>
 
       {/* ========================================================= */}
+      {/* ROW 2B: THAI GOLD DRIVER DECOMPOSER + SHANGHAI PREMIUM    */}
+      {/* ========================================================= */}
+      {decomp && (
+        <div className="card stack-sm" style={{ borderColor: 'rgba(229,164,0,0.3)' }}>
+          <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <strong style={{ fontSize: 15.5 }}>
+                ตัวแยกแรงขับเคลื่อนทองไทยวันนี้ · ทองโลก vs ค่าเงินบาท + พรีเมียมเอเชีย
+              </strong>
+              <div className="text-muted" style={{ fontSize: 12 }}>
+                {decomp.primary_driver_th} · อัปเดต {marketState?.updated_at_ict || 'ล่าสุด'}
+              </div>
+            </div>
+            <div className="wrap" style={{ gap: 6 }}>
+              <span className="tag tag-gold mono">
+                $10 ≈ {decomp.baht_per_10usd} บ. · 0.10 THB ≈ {decomp.baht_per_010thb} บ.
+              </span>
+              {marketState?.share_summary_th && (
+                <button
+                  className="btn btn-outline btn-sm"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(marketState.share_summary_th).catch(() => {});
+                    trackUtmEvent('share_copy', 'today');
+                    setCopiedShare(true);
+                    setTimeout(() => setCopiedShare(false), 2000);
+                  }}
+                >
+                  {copiedShare ? <><Check size={13} /> คัดลอกแล้ว</> : <><Copy size={13} /> คัดลอกสรุปแชร์</>}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid-3" style={{ gap: 12 }}>
+            <div className="card-soft stack-sm" style={{ gap: 4 }}>
+              <div className="row-between">
+                <span className="text-muted" style={{ fontSize: 12, fontWeight: 600 }}>แรงขับจากทองโลก (Spot)</span>
+                <span className="tag tag-muted mono" style={{ fontSize: 10 }}>สด</span>
+              </div>
+              <div
+                className={`mono ${Number(decomp.spot_driver_baht) >= 0 ? 'text-green' : 'text-red'}`}
+                style={{ fontSize: 22, fontWeight: 900 }}
+              >
+                {Number(decomp.spot_driver_baht) >= 0 ? '+' : ''}
+                {Number(decomp.spot_driver_baht).toLocaleString()} บ.
+              </div>
+              <div className="text-muted mono" style={{ fontSize: 11.5 }}>
+                XAU {Number(decomp.spot_change_usd) >= 0 ? '+' : ''}${decomp.spot_change_usd} ({decomp.spot_change_pct >= 0 ? '+' : ''}{decomp.spot_change_pct}%)
+              </div>
+            </div>
+
+            <div className="card-soft stack-sm" style={{ gap: 4 }}>
+              <div className="row-between">
+                <span className="text-muted" style={{ fontSize: 12, fontWeight: 600 }}>แรงขับจากค่าเงินบาท</span>
+                <span className="tag tag-muted mono" style={{ fontSize: 10 }}>สด</span>
+              </div>
+              <div
+                className={`mono ${Number(decomp.fx_driver_baht) >= 0 ? 'text-green' : 'text-red'}`}
+                style={{ fontSize: 22, fontWeight: 900 }}
+              >
+                {Number(decomp.fx_driver_baht) >= 0 ? '+' : ''}
+                {Number(decomp.fx_driver_baht).toLocaleString()} บ.
+              </div>
+              <div className="text-muted mono" style={{ fontSize: 11.5 }}>
+                USD/THB {decomp.usdthb} ({Number(decomp.usdthb_change) >= 0 ? '+' : ''}{decomp.usdthb_change}) · ส่วนต่างไทย {decomp.local_premium_baht !== null ? `${decomp.local_premium_baht >= 0 ? '+' : ''}${decomp.local_premium_baht} บ.` : '—'}
+              </div>
+            </div>
+
+            <div className="card-soft stack-sm" style={{ gap: 4 }}>
+              <div className="row-between">
+                <span className="text-muted" style={{ fontSize: 12, fontWeight: 600 }}>พรีเมียมทองเซี่ยงไฮ้ (SGE)</span>
+                <span className="tag tag-muted mono" style={{ fontSize: 10 }}>
+                  {decomp.shanghai_as_of || 'รายวัน'}
+                </span>
+              </div>
+              <div
+                className={`mono ${Number(decomp.shanghai_premium_usd ?? 0) >= 0 ? 'text-green' : 'text-red'}`}
+                style={{ fontSize: 22, fontWeight: 900 }}
+              >
+                {decomp.shanghai_premium_usd !== null && decomp.shanghai_premium_usd !== undefined
+                  ? `${Number(decomp.shanghai_premium_usd) >= 0 ? '+' : ''}$${decomp.shanghai_premium_usd}/oz`
+                  : '—'}
+              </div>
+              <div className="text-muted" style={{ fontSize: 11.5 }}>
+                {decomp.shanghai_verdict_th}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
       {/* ROW 3: MAIN 2-COLUMN WORKSPACE (MORNING DESK + THAI GOLD & ZONES) */}
       {/* ========================================================= */}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.55fr) minmax(300px, 1fr)', gap: 18, alignItems: 'start' }}>
-        {/* Left Column: Boss Morning Desk + BOSS BRIEF / Page Links */}
+        {/* Left Column: Boss Morning Desk + Cross-DB Confluence + Media Strip */}
         <div className="stack-md">
           <MorningBriefCard morningIntel={morning} isAdmin={isAdmin} />
+
+          {confluence && (
+            <div className="card stack-sm">
+              <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <div>
+                  <strong style={{ fontSize: 15 }}>คะแนนสอดคล้อง 4 ฐานข้อมูล (Cross-Database Confluence)</strong>
+                  <div className="text-muted" style={{ fontSize: 12 }}>
+                    {confluence.verdict_th} · สะสมประวัติแล้ว {marketState?.history_days_count || 1} วัน
+                  </div>
+                </div>
+                <span
+                  className={`tag mono ${confluence.score >= 60 ? 'tag-green' : confluence.score <= 40 ? 'tag-red' : 'tag-gold'}`}
+                  style={{ fontSize: 14, padding: '4px 10px', fontWeight: 800 }}
+                >
+                  {confluence.score}/100
+                </span>
+              </div>
+
+              <div className="track" style={{ height: 8 }}>
+                <div
+                  className="fill"
+                  style={{
+                    width: `${Math.max(5, Math.min(100, confluence.score))}%`,
+                    background: confluence.score >= 60 ? 'var(--green)' : confluence.score <= 40 ? 'var(--red)' : 'var(--gold)',
+                  }}
+                />
+              </div>
+
+              <div className="grid-2" style={{ gap: 10 }}>
+                {(confluence.factors || []).map((f: any) => (
+                  <div key={f.id} className="card-soft stack-sm" style={{ gap: 4 }}>
+                    <div className="row-between" style={{ gap: 6 }}>
+                      <strong style={{ fontSize: 12.5 }}>{f.label}</strong>
+                      <span
+                        className={`tag mono ${f.signal === 'BULLISH' ? 'tag-green' : f.signal === 'BEARISH' ? 'tag-red' : 'tag-gold'}`}
+                        style={{ fontSize: 10 }}
+                      >
+                        {f.score}/100
+                      </span>
+                    </div>
+                    <div className="mono" style={{ fontSize: 12 }}>{f.value}</div>
+                    <div className="text-muted mono" style={{ fontSize: 10.5 }}>
+                      รอบข้อมูล: {f.freshness} · ณ วันที่ {f.as_of}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Trade Like a Boss Media Strip (BOSS BRIEF & Official Channels) */}
           <div className="card row-between" style={{ flexWrap: 'wrap', gap: 12 }}>
@@ -355,6 +527,7 @@ export const TodayDashboardPage: React.FC<Props> = ({ termData, livePrice, liveQ
               rel="noreferrer"
               className="btn btn-gold btn-sm"
               style={{ textDecoration: 'none', width: '100%' }}
+              onClick={() => trackUtmEvent('line_oa_click', 'today')}
             >
               <MessageCircle size={14} /> ติดต่อดูแลบัญชีเทรดผ่าน LINE OA <ExternalLink size={12} />
             </a>

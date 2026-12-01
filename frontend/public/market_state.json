@@ -1,0 +1,131 @@
+{
+  "schema": "tlab-market-state-v1",
+  "member_safe": true,
+  "date_ict": "2026-12-01",
+  "updated_at_ict": "2026-12-01 17:39 น.",
+  "thai_gold_decomposer": {
+    "spot_xau_usd": 3651.39,
+    "spot_change_usd": 24.64,
+    "spot_change_pct": 0.68,
+    "usdthb": 33.836,
+    "usdthb_change": -0.042,
+    "bar_sell": 58550,
+    "bar_buy": 58350,
+    "update_date": "01/12/2569",
+    "update_time": "เวลา 17:07 น. (ครั้งที่ 28)",
+    "theoretical_baht": 58432,
+    "local_premium_baht": 118,
+    "spot_driver_baht": 394,
+    "fx_driver_baht": -73,
+    "net_model_move_baht": 321,
+    "baht_per_10usd": 160,
+    "baht_per_010thb": 173,
+    "primary_driver_th": "ราคาทองโลก XAU/USD เป็นตัวนำหลัก",
+    "shanghai_cny_g": 781.0,
+    "shanghai_usd_oz": 3646.93,
+    "shanghai_premium_usd": -4.47,
+    "shanghai_as_of": "2026-12-01",
+    "shanghai_verdict_th": "ราคาทองเซี่ยงไฮ้เกาะใกล้ราคาตลาดโลก (เป็นกลาง)"
+  },
+  "macro_divergence": {
+    "status": "STRUCTURAL_DIVERGENCE",
+    "title_th": "ทองคำยืนสูงสวนทางดอกเบี้ยแท้จริง (Structural Bid)",
+    "description_th": "ดอกเบี้ยแท้จริงสหรัฐ 10 ปี (Real Yield) สูงที่ 2.79% แต่ทองคำยังยืนระดับ $3,651 สะท้อนแรงซื้อเชิงโครงสร้างจากธนาคารกลางและความเสี่ยงมหภาค มากกว่าเล่นตามดอกเบี้ยอย่างเดียว",
+    "real_yield_10y": 2.79,
+    "real_yield_as_of": "2026-11-27",
+    "us10y": 4.99,
+    "breakeven_10y": 2.15,
+    "yield_curve_10y2y": 0.19,
+    "fed_balance_sheet_trillion": 6.73,
+    "vix": 20.94,
+    "gold_silver_ratio": 82.92
+  },
+  "confluence": {
+    "score": 46,
+    "bias": "MIXED",
+    "verdict_th": "ฐานข้อมูลยังคานกัน — เน้นรอจังหวะในโซนสำคัญ",
+    "factors": [
+      {
+        "id": "macro",
+        "label": "มหภาค FRED (Real Yield · US10Y · VIX · DXY)",
+        "score": 50,
+        "signal": "NEUTRAL",
+        "value": "Real 2.79% · VIX 20.9 · DXY 104.132",
+        "as_of": "2026-11-27",
+        "freshness": "สด/รายวัน"
+      },
+      {
+        "id": "fund_flow",
+        "label": "กระแสเงินสถาบัน (CFTC COT · กองทุน SPDR)",
+        "score": 52,
+        "signal": "NEUTRAL",
+        "value": "COT Net +101,411",
+        "as_of": "2026-11-24",
+        "freshness": "รายสัปดาห์"
+      },
+      {
+        "id": "structure",
+        "label": "แผนโครงสร้างเช้านี้ (Weighted Bias)",
+        "score": 35,
+        "signal": "BEARISH",
+        "value": "ขึ้น 35% / ลง 65% (TREND)",
+        "as_of": "2026-12-01",
+        "freshness": "รายวัน 07:00"
+      },
+      {
+        "id": "asia_physical",
+        "label": "แรงซื้อทองจริงเอเชีย & พรีเมียมไทย",
+        "score": 48,
+        "signal": "NEUTRAL",
+        "value": "เซี่ยงไฮ้ -4.5$/oz · พรีเมียมไทย +118 บ.",
+        "as_of": "2026-12-01",
+        "freshness": "รายวัน"
+      }
+    ]
+  },
+  "cross_assets": {
+    "dxy": {
+      "price": 104.132,
+      "change_pct": -0.28,
+      "change_abs": -0.291,
+      "high": 104.426,
+      "low": 103.938
+    },
+    "us10y": 4.99,
+    "vix": 20.94,
+    "silver": 44.03,
+    "gold_silver_ratio": 82.92,
+    "oil_wti": 83.94,
+    "spdr_tonnes": 1027.88
+  },
+  "morning_summary_safe": "ทองโลกร่วงทะลุ $3,600 กดทองไทยเปิดดิ่ง -850 ก่อนดีดคืน 57,900 อย่ารีบรับมีด เช็กจุดเด้งดัก Sell",
+  "history_days_count": 1,
+  "recent_history": [
+    {
+      "date_ict": "2026-12-01",
+      "synced_at_ict": "2026-12-01 17:39 น.",
+      "spot_xau": 3651.39,
+      "thai_bar_sell": 58550,
+      "usdthb": 33.836,
+      "local_premium_baht": 118,
+      "shanghai_premium_usd": -4.47,
+      "dxy": 104.13,
+      "us10y": 4.99,
+      "real_yield_10y": 2.79,
+      "vix": 20.94,
+      "gold_silver_ratio": 82.92,
+      "cot_net": 101411,
+      "spdr_tonnes": 1027.88,
+      "confluence_score": 46,
+      "morning_bias": "ขึ้น 35% / ลง 65%"
+    }
+  ],
+  "share_summary_th": "สรุปสถานะทองคำ Trade Like a Boss (2026-12-01)\nทองโลก Spot: $3,651.39 (+24.6$) | ทองแท่งไทย 96.5%: 58,550 บาท\nตัวแยกแรงขับวันนี้: ทองโลก +394 บ. | เงินบาท -73 บ. (ราคาทองโลก XAU/USD เป็นตัวนำหลัก)\nคะแนนสอดคล้อง 4 ฐานข้อมูล: 46/100 (ฐานข้อมูลยังคานกัน — เน้นรอจังหวะในโซนสำคัญ)\nเช็กแผนและคำนวณ Lot ฟรี: https://boss4862-pro.github.io/tlab-os/?utm_source=share_card\nข้อมูลเพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำการลงทุน",
+  "sources": [
+    "Federal Reserve Economic Data (FRED Official CSV/API)",
+    "Official CFTC Commitments of Traders (COT)",
+    "สมาคมค้าทองคำ (ผ่าน api.chnwt.dev)",
+    "Gold Data Reading · XAU Daily (https://xaudaily.com/)",
+    "TradingView Global Spot Scanner"
+  ]
+}

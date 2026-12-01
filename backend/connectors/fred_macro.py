@@ -1,5 +1,7 @@
+import asyncio
 import json
 import time
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -15,7 +17,10 @@ FRED_SERIES = {
     "us10y": ("DGS10", "US 10-Year Treasury Yield", "%"),
     "real_yield_10y": ("DFII10", "US 10-Year Real TIPS Yield", "%"),
     "breakeven_10y": ("T10YIE", "10-Year Breakeven Inflation", "%"),
+    "yield_curve_10y2y": ("T10Y2Y", "US 10Y-2Y Yield Spread", "%"),
     "dxy_broad": ("DTWEXBGS", "Nominal Broad US Dollar Index", "idx"),
+    "vix_close": ("VIXCLS", "CBOE Volatility Index (VIX)", "idx"),
+    "fed_balance_sheet": ("WALCL", "Fed Total Assets (Balance Sheet)", "M$"),
     "ecb_rate": ("ECBDFR", "ECB Deposit Facility Rate", "%"),
 }
 
@@ -128,9 +133,11 @@ async def fetch_fred_macro(force: bool = False) -> dict[str, Any]:
     api_key = get_setting("fred_api_key", "") or settings.fred_api_key
     series_out: dict[str, Any] = {}
 
-    if api_key:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            for key, (sid, label, unit) in FRED_SERIES.items():
+    cosd = (datetime.now(timezone.utc) - timedelta(days=90)).strftime("%Y-%m-%d")
+    async with httpx.AsyncClient(timeout=8.0) as client:
+        for key, (sid, label, unit) in FRED_SERIES.items():
+            fetched = False
+            if api_key:
                 try:
                     r = await client.get(
                         "https://api.stlouisfed.org/fred/series/observations",
@@ -154,12 +161,41 @@ async def fetch_fred_macro(force: bool = False) -> dict[str, Any]:
                                 "date": valid["date"],
                                 "is_live": True,
                             }
+                            fetched = True
+                except Exception:
+                    pass
+            if not fetched:
+                try:
+                    def _fetch_csv(series_code: str, start_date: str) -> str:
+                        with urllib.request.urlopen(
+                            f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_code}&cosd={start_date}",
+                            timeout=8,
+                        ) as resp:
+                            return resp.read().decode("utf-8", errors="ignore")
+
+                    csv_text = await asyncio.to_thread(_fetch_csv, sid, cosd)
+                    if "," in csv_text:
+                        valid_rows = [
+                            (parts[0].strip(), float(parts[1].strip()))
+                            for line in csv_text.strip().splitlines()[1:]
+                            if len(parts := line.split(",")) >= 2 and parts[1].strip() not in ("", ".")
+                        ]
+                        if valid_rows:
+                            cur_d, cur_v = valid_rows[-1]
+                            series_out[key] = {
+                                "series_id": sid,
+                                "label": label,
+                                "unit": unit,
+                                "value": round(cur_v, 3),
+                                "date": cur_d,
+                                "is_live": True,
+                            }
                 except Exception:
                     continue
 
     if series_out:
         result = {
-            "source": "FRED Live API",
+            "source": "FRED Live API" if api_key else "FRED Official Public CSV",
             "is_live": True,
             "updated_at": datetime.now(THAI_TZ).strftime("%Y-%m-%d %H:%M น."),
             "series": series_out,

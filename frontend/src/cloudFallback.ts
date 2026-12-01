@@ -809,6 +809,24 @@ export async function fetchFredSnapshotBrowser(): Promise<any> {
   return null;
 }
 
+let cachedMarketState: any = null;
+export async function fetchMarketStateBrowser(): Promise<any> {
+  if (cachedMarketState) return cachedMarketState;
+  try {
+    const r = await fetch('./market_state.json');
+    if (r.ok) {
+      const data = await r.json();
+      if (data && data.schema) {
+        cachedMarketState = data;
+        return data;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 function computeGoldSessionIntelBrowser(candles: any[]) {
   const nowUtc = new Date();
   const thMs = nowUtc.getTime() + 7 * 3600 * 1000;
@@ -1365,7 +1383,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const sym = (q.get('symbol') || 'XAUUSD').toUpperCase();
     const tf = (q.get('timeframe') || 'M15').toUpperCase();
     const exp = q.get('expiry_mode') || 'all';
-    const [spotDetail, { candles, source }, cal, mtfVotes, fredSnap, optionsSnap, morningIntel] = await Promise.all([
+    const [spotDetail, { candles, source }, cal, mtfVotes, fredSnap, optionsSnap, morningIntel, marketState] = await Promise.all([
       fetchRealSpotXauDetailed(1000),
       fetchLiveCandlesBrowser(sym, tf, 180),
       fetchRealCalendarBrowser(),
@@ -1385,6 +1403,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
       fetchFredSnapshotBrowser(),
       fetchRealOptionsSnapshotBrowser(),
       fetchMorningIntelBrowser(),
+      fetchMarketStateBrowser(),
     ]);
     if (spotDetail && fredSnap?.series?.real_yield_10y?.value !== undefined) {
       (spotDetail as any).real_yield_10y = fredSnap.series.real_yield_10y.value;
@@ -1556,6 +1575,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
       asia_range: sessionIntel.asia_range,
       morning_intel: morningIntel,
       fred_macro: fredSnap,
+      market_state: marketState,
       next_high_impact: cal.next_high_impact,
       in_news_blackout: cal.in_news_blackout,
       mtf_votes: mtfVotes,
@@ -1638,7 +1658,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
   }
 
   if (p === '/api/macro') {
-    const [spotDetail, cot, calendar, xauH1, eurH1, jpyH1, btcH1, fredSnap, morningIntel] = await Promise.all([
+    const [spotDetail, cot, calendar, xauH1, eurH1, jpyH1, btcH1, fredSnap, morningIntel, marketState] = await Promise.all([
       fetchRealSpotXauDetailed(1500),
       fetchLiveCftcCotBrowser(),
       fetchRealCalendarBrowser(),
@@ -1648,6 +1668,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
       fetchLiveCandlesBrowser('BTCUSD', 'H1', 180),
       fetchFredSnapshotBrowser(),
       fetchMorningIntelBrowser(),
+      fetchMarketStateBrowser(),
     ]);
 
     const seriesMap: Record<string, any[]> = { XAUUSD: xauH1.candles, EURUSD: eurH1.candles, USDJPY: jpyH1.candles, BTCUSD: btcH1.candles };
@@ -1751,6 +1772,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     return {
       fred_macro: fredSnap,
       morning_intel: morningIntel,
+      market_state: marketState,
       global_macro: spotDetail
         ? {
             spot_xau: spotDetail.price,

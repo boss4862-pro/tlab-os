@@ -737,6 +737,72 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
             </div>
           </div>
 
+          {/* FRED Official Macro Full Suite & Gold vs Real Yield Divergence */}
+          {(() => {
+            const ms = data?.market_state || termData?.market_state;
+            const div = ms?.macro_divergence;
+            const fredS = data?.fred_macro?.series || termData?.fred_macro?.series || {};
+            const fredItems = [
+              { k: 'real_yield_10y', label: 'Real Yield 10Y (DFII10)', fmt: (v: number) => `${v.toFixed(2)}%` },
+              { k: 'us10y', label: 'US 10Y Yield (DGS10)', fmt: (v: number) => `${v.toFixed(2)}%` },
+              { k: 'breakeven_10y', label: 'เงินเฟ้อคาดการณ์ 10Y', fmt: (v: number) => `${v.toFixed(2)}%` },
+              { k: 'yield_curve_10y2y', label: 'ส่วนต่างบอนด์ 10Y–2Y', fmt: (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%` },
+              { k: 'fed_balance_sheet', label: 'งบดุลเฟด (WALCL)', fmt: (v: number) => `$${(v / 1_000_000).toFixed(2)}T` },
+              { k: 'dxy_broad', label: 'ดัชนีดอลลาร์ FRED', fmt: (v: number) => v.toFixed(2) },
+            ].filter((x) => fredS[x.k]?.value !== undefined);
+
+            if (!div && fredItems.length === 0) return null;
+            return (
+              <div className="card stack-md" style={{ borderLeft: '4px solid var(--gold)' }}>
+                <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+                  <div>
+                    <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>
+                      ฐานข้อมูลมหภาคเฟด (FRED) &amp; ภาวะทองคำสวนดอกเบี้ยแท้จริง
+                    </h2>
+                    <div className="text-muted" style={{ fontSize: 12 }}>
+                      แหล่งข้อมูลทางการ Federal Reserve Economic Data (อัปเดตอัตโนมัติรายวัน · แสดงวันที่ข้อมูลชัดเจน)
+                    </div>
+                  </div>
+                  {div?.gold_silver_ratio && (
+                    <span className="tag tag-gold mono">Gold/Silver Ratio {div.gold_silver_ratio}</span>
+                  )}
+                </div>
+
+                {div && (
+                  <div className="card-soft stack-sm" style={{ gap: 4 }}>
+                    <div className="row-between" style={{ flexWrap: 'wrap', gap: 6 }}>
+                      <strong style={{ fontSize: 14 }}>{div.title_th}</strong>
+                      <span className="tag tag-blue mono">{div.status}</span>
+                    </div>
+                    <div className="text-muted" style={{ fontSize: 12.5, lineHeight: 1.55 }}>{div.description_th}</div>
+                  </div>
+                )}
+
+                {fredItems.length > 0 && (
+                  <div className="grid-3 mono" style={{ gap: 10 }}>
+                    {fredItems.map((it) => {
+                      const s = fredS[it.k];
+                      return (
+                        <div key={it.k} className="card-soft stack-sm" style={{ gap: 3 }}>
+                          <div className="row-between">
+                            <span className="text-muted" style={{ fontSize: 11 }}>{it.label}</span>
+                            <span className="tag tag-green" style={{ fontSize: 9.5 }}>{s.date}</span>
+                          </div>
+                          <div style={{ fontSize: 19, fontWeight: 800 }}>{it.fmt(Number(s.value))}</div>
+                          {s.delta !== undefined && s.delta !== 0 && (
+                            <div className="text-muted" style={{ fontSize: 10.5 }}>
+                              เปลี่ยนรอบล่าสุด {Number(s.delta) >= 0 ? '+' : ''}{Number(s.delta).toFixed(2)}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* 8 Major Central Banks (FRED Live) */}
           <div className="card stack-md">
             <div>

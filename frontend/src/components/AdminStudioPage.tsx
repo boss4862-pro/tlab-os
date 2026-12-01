@@ -83,6 +83,7 @@ export const AdminStudioPage: React.FC<Props> = ({
 
   // Backend workspace telemetry & Member management
   const [workspace, setWorkspace] = useState<any>(null);
+  const [utmSummary, setUtmSummary] = useState<any>(null);
   const [members, setMembers] = useState<any[]>([]);
   const [memberForm, setMemberForm] = useState({ username: '', password: '', display_name: '', email: '', tier: 'pro' });
   const [memberMsg, setMemberMsg] = useState('');
@@ -113,8 +114,13 @@ export const AdminStudioPage: React.FC<Props> = ({
   const loadAdminBackend = async () => {
     if (!isAdmin || !backendOnline) return;
     try {
-      const [ws, mem] = await Promise.all([apiGet('/api/admin/workspace'), apiGet('/api/admin/members')]);
+      const [ws, mem, utm] = await Promise.all([
+        apiGet('/api/admin/workspace'),
+        apiGet('/api/admin/members'),
+        apiGet('/api/admin/utm-summary').catch(() => null),
+      ]);
       setWorkspace(ws);
+      setUtmSummary(utm);
       if (Array.isArray(ws?.private_links) && ws.private_links.length > 0) {
         setLinks(ws.private_links);
       }
@@ -538,6 +544,37 @@ export const AdminStudioPage: React.FC<Props> = ({
               </button>
               {savedMsg && <div className="card-soft" style={{ fontSize: 12, borderColor: 'var(--green)', fontWeight: 600 }}>{savedMsg}</div>}
             </div>
+          </div>
+
+          {/* Boss Admin-Only: UTM Attribution (Content -> Web -> LINE OA) & Daily Time-Series Archive */}
+          <div className="card stack-sm">
+            <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <div>
+                <strong style={{ fontSize: 15 }}>UTM Lead Attribution &amp; ประวัติข้อมูลสะสมรายวัน (Boss Admin Only)</strong>
+                <div className="text-muted" style={{ fontSize: 12 }}>
+                  แยกเก็บเฉพาะฝั่งแอดมิน (2B) — วัดว่าคลิป/โพสต์ช่องทางไหนพาคนเข้าเว็บและคลิก LINE OA จริง
+                </div>
+              </div>
+              <span className="tag tag-gold mono">
+                สะสมแล้ว {termData?.market_state?.history_days_count || 1} วัน · UTM {utmSummary?.total_events ?? 0} ครั้ง
+              </span>
+            </div>
+            {Array.isArray(utmSummary?.by_source) && utmSummary.by_source.length > 0 ? (
+              <div className="grid-3 mono" style={{ gap: 8 }}>
+                {utmSummary.by_source.slice(0, 6).map((row: any) => (
+                  <div key={row.utm_source} className="card-soft stack-sm" style={{ gap: 3 }}>
+                    <strong style={{ fontSize: 12.5 }}>{row.utm_source}</strong>
+                    <div className="text-muted" style={{ fontSize: 11.5 }}>
+                      เข้าเว็บ {row.views} · คลิก LINE <strong className="text-green">{row.line_clicks}</strong> · แชร์ {row.shares}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="card-soft text-muted" style={{ fontSize: 12 }}>
+                เริ่มเก็บสถิติ UTM อัตโนมัติทันทีที่เชื่อมต่อ Backend API (ใส่ URL ในช่องด้านบนแล้วติดลิงก์ ?utm_source=fb_brief หรือ ?utm_source=tiktok)
+              </div>
+            )}
           </div>
         </div>
       )}

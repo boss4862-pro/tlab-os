@@ -5,12 +5,14 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  repository_dispatch:
+    types: [refresh-tlab-feeds]
   schedule:
     - cron: "0 */6 * * *"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -49,12 +51,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Refresh live FRED Macro Snapshot (when FRED_API_KEY secret is set)
+      - name: Refresh live FRED, Thai Gold, Cross-DB Market State & Daily History
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: |
           pip install -q httpx
           python scripts/sync_tlab_feeds.py || true
+      - name: Persist daily time-series history & snapshots on scheduled/dispatch runs
+        if: github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || github.event_name == 'workflow_dispatch'
+        run: |
+          git config user.name "tlab-os-bot"
+          git config user.email "tlab-os-bot@users.noreply.github.com"
+          git add frontend/public/history/daily_history.json frontend/public/market_state.json frontend/public/macro_snapshot.json frontend/public/cme_snapshot.json frontend/public/morning_intel.json || true
+          git diff --staged --quiet || (git commit -m "chore(feeds): refresh daily market state & time-series history" && git pull --rebase --autostash origin main && git push) || true
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

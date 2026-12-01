@@ -648,9 +648,95 @@ def _load_morning_intel() -> dict[str, Any] | None:
     return None
 
 
+def _load_public_json(rel_path: str) -> dict[str, Any] | None:
+    path = BASE_DIR / "frontend" / "public" / rel_path
+    if path.exists():
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    dist_path = BASE_DIR / "frontend" / "dist" / rel_path
+    if dist_path.exists():
+        try:
+            return json.loads(dist_path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return None
+
+
 @app.get("/api/morning-intel")
 async def api_morning_intel() -> dict[str, Any]:
     return _load_morning_intel() or {"has_morning_brief": False}
+
+
+@app.get("/api/market-state")
+async def api_market_state() -> dict[str, Any]:
+    return _load_public_json("market_state.json") or {"schema": "tlab-market-state-v1", "member_safe": True}
+
+
+@app.get("/api/history")
+async def api_history() -> dict[str, Any]:
+    return _load_public_json("history/daily_history.json") or {"schema": "tlab-daily-history-v1", "days": []}
+
+
+class UtmEventReq(BaseModel):
+    event_type: str = "page_view"  # page_view | line_oa_click | share_copy
+    page: str = "today"
+    utm_source: str = "direct"
+    utm_medium: str = ""
+    utm_campaign: str = ""
+    utm_content: str = ""
+
+
+@app.post("/api/utm/track")
+async def api_utm_track(req: UtmEventReq) -> dict[str, Any]:
+    evt = req.event_type.strip().lower()[:32]
+    if evt not in ("page_view", "line_oa_click", "share_copy"):
+        evt = "page_view"
+    now_iso = datetime.now(timezone.utc).isoformat()
+    conn = get_conn()
+    try:
+        conn.execute(
+            "INSERT INTO utm_events (event_type, page, utm_source, utm_medium, utm_campaign, utm_content, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                evt,
+                (req.page or "today")[:32],
+                (req.utm_source or "direct")[:64],
+                (req.utm_medium or "")[:64],
+                (req.utm_campaign or "")[:64],
+                (req.utm_content or "")[:64],
+                now_iso,
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True}
+
+
+@app.get("/api/admin/utm-summary")
+async def api_admin_utm_summary(_admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            """
+            SELECT utm_source,
+                   SUM(CASE WHEN event_type='page_view' THEN 1 ELSE 0 END) AS views,
+                   SUM(CASE WHEN event_type='line_oa_click' THEN 1 ELSE 0 END) AS line_clicks,
+                   SUM(CASE WHEN event_type='share_copy' THEN 1 ELSE 0 END) AS shares
+            FROM utm_events
+            GROUP BY utm_source
+            ORDER BY line_clicks DESC, views DESC
+            LIMIT 30
+            """
+        ).fetchall()
+        total = conn.execute("SELECT COUNT(*) AS c FROM utm_events").fetchone()["c"]
+        return {
+            "total_events": total,
+            "by_source": [dict(r) for r in rows],
+        }
+    finally:
+        conn.close()
 
 
 # =========================================================
@@ -734,6 +820,7 @@ async def api_terminal(
         "global_macro": gm_payload,
         "fred_macro": fred,
         "morning_intel": _load_morning_intel(),
+        "market_state": _load_public_json("market_state.json"),
         "killzone": session_intel["killzone"],
         "adr": session_intel["adr"],
         "asia_range": session_intel["asia_range"],
@@ -759,6 +846,8 @@ async def api_macro(symbol: str = Query("XAUUSD")) -> dict[str, Any]:
         "cross_market": cross,
         "global_macro": global_macro,
         "fred_macro": fred,
+        "morning_intel": _load_morning_intel(),
+        "market_state": _load_public_json("market_state.json"),
         "cot": cot,
         "calendar": calendar,
         "vol_clock": vol_clock,
