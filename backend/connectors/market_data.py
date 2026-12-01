@@ -29,12 +29,12 @@ HEADERS = {
 
 async def fetch_swissquote_bbo(base: str, quote: str) -> dict[str, Any] | None:
     key = f"sq:{base}:{quote}"
-    cached = _cache_get(key, ttl=5.0)
+    cached = _cache_get(key, ttl=0.6)
     if cached is not None:
         return cached
     url = f"https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/{base}/{quote}"
     try:
-        async with httpx.AsyncClient(timeout=5.0, headers=HEADERS) as client:
+        async with httpx.AsyncClient(timeout=4.0, headers=HEADERS) as client:
             r = await client.get(url)
             if r.status_code != 200:
                 return None
@@ -44,7 +44,6 @@ async def fetch_swissquote_bbo(base: str, quote: str) -> dict[str, Any] | None:
             prices = data[0].get("spreadProfilePrices", [])
             if not prices:
                 return None
-            # Prefer prime or elite or first available spread profile
             chosen = next((p for p in prices if p.get("spreadProfile") in ("prime", "elite", "standard")), prices[0])
             bid = float(chosen["bid"])
             ask = float(chosen["ask"])
@@ -53,12 +52,12 @@ async def fetch_swissquote_bbo(base: str, quote: str) -> dict[str, Any] | None:
             ts = data[0].get("ts", int(time.time() * 1000))
             res = {
                 "symbol": f"{base}{quote}",
-                "bid": bid,
-                "ask": ask,
-                "price": mid,
+                "bid": round(bid, 5),
+                "ask": round(ask, 5),
+                "price": round(mid, 5),
                 "spread": round(spread, 5),
                 "spread_points": round(spread * (100 if base == "XAU" else (1000 if quote == "JPY" else 100000)), 1),
-                "source": "Swissquote Live5 BBO",
+                "source": "Swissquote Spot Live",
                 "timestamp": ts,
             }
             return _cache_set(key, res)
@@ -67,7 +66,7 @@ async def fetch_swissquote_bbo(base: str, quote: str) -> dict[str, Any] | None:
 
 
 async def fetch_live_quotes() -> dict[str, dict[str, Any]]:
-    cached = _cache_get("live_quotes_all", ttl=6.0)
+    cached = _cache_get("live_quotes_all", ttl=0.6)
     if cached is not None:
         return cached
 

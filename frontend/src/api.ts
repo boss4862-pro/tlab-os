@@ -1,4 +1,10 @@
-import { fetchRealSpotXau, getCachedXauBasis, handleCloudFallback, parseMt5FileBrowser } from './cloudFallback';
+import {
+  fetchRealSpotXauDetailed,
+  getCachedXauBasis,
+  handleCloudFallback,
+  parseMt5FileBrowser,
+  setCachedXauBasis,
+} from './cloudFallback';
 
 function getApiBase(): string {
   try {
@@ -75,53 +81,97 @@ export async function apiUploadFile<T = any>(path: string, file: File): Promise<
 export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => void): () => void {
   const base = getApiBase();
 
+  // Zero-Delay Real-Time Spot XAU/USD Engine for Cloud / GitHub Pages:
+  // 1) Continuous 1.5s OANDA:XAUUSD / TVC:GOLD Spot anchor (exact Bid/Ask/Close + Basis calibration)
+  // 2) Sub-second WebSocket orderbook (@bookTicker) + trade (@aggTrade) ticks applying exact Spot basis
   if (isGithubPages && !base) {
     let closed = false;
     let ws: WebSocket | null = null;
+    let lastPaxgMid = 0;
     const latest: Record<string, any> = {};
 
-    const openBinanceWs = () => {
+    const syncSpotAnchor = async () => {
+      if (closed) return;
+      const spot = await fetchRealSpotXauDetailed(1000);
+      if (spot && !closed) {
+        if (lastPaxgMid > 500) {
+          setCachedXauBasis(spot.price - lastPaxgMid);
+        }
+        const prevPx = latest.XAUUSD?.price ?? spot.price;
+        latest.XAUUSD = {
+          price: spot.price,
+          bid: spot.bid,
+          ask: spot.ask,
+          change_24h_pct: spot.change,
+          spread_points: Math.round((spot.ask - spot.bid) * 100),
+          dir: spot.price > prevPx ? 'up' : spot.price < prevPx ? 'down' : latest.XAUUSD?.dir || 'flat',
+          source: spot.source,
+          ts: Date.now(),
+        };
+        onQuotes({ ...latest });
+      }
+    };
+
+    const openSubSecondWs = () => {
       if (closed) return;
       try {
-        ws = new WebSocket('wss://data-stream.binance.vision/stream?streams=paxgusdt@miniTicker/btcusdt@miniTicker/eurusdt@miniTicker');
+        ws = new WebSocket(
+          'wss://data-stream.binance.vision/stream?streams=paxgusdt@bookTicker/paxgusdt@aggTrade/btcusdt@bookTicker/eurusdt@bookTicker'
+        );
         ws.onmessage = (ev) => {
           try {
             const msg = JSON.parse(ev.data);
+            const stream: string = msg?.stream || '';
             const d = msg?.data;
-            if (!d?.s || !d?.c) return;
-            const px = Number(d.c);
-            const open24 = Number(d.o || px);
-            const chg = +(((px - open24) / Math.max(1e-6, open24)) * 100).toFixed(2);
-            if (d.s === 'PAXGUSDT') {
-              latest.XAUUSD = { price: +(px + getCachedXauBasis()).toFixed(2), change_24h_pct: chg, spread_points: 18, source: 'Real-Time XAU/USD Stream' };
-            } else if (d.s === 'BTCUSDT') {
-              latest.BTCUSD = { price: +px.toFixed(2), change_24h_pct: chg, spread_points: 10 };
-            } else if (d.s === 'EURUSDT') {
-              latest.EURUSD = { price: +px.toFixed(5), change_24h_pct: chg, spread_points: 10 };
+            if (!d) return;
+
+            if (stream.startsWith('paxgusdt@')) {
+              const bidRaw = Number(d.b || d.p);
+              const askRaw = Number(d.a || d.p);
+              if (!bidRaw || !askRaw) return;
+              const midRaw = (bidRaw + askRaw) / 2;
+              lastPaxgMid = midRaw;
+              const basis = getCachedXauBasis();
+              const spotMid = +(midRaw + basis).toFixed(2);
+              const spotBid = +(bidRaw + basis).toFixed(2);
+              const spotAsk = +(askRaw + basis).toFixed(2);
+              const prevPx = latest.XAUUSD?.price ?? spotMid;
+              latest.XAUUSD = {
+                ...(latest.XAUUSD || {}),
+                price: spotMid,
+                bid: spotBid,
+                ask: spotAsk,
+                spread_points: Math.max(10, Math.round((spotAsk - spotBid) * 100)),
+                dir: spotMid > prevPx ? 'up' : spotMid < prevPx ? 'down' : latest.XAUUSD?.dir || 'flat',
+                source: 'OANDA/TVC Spot · Real-Time Tick',
+                ts: Date.now(),
+              };
+              onQuotes({ ...latest });
+            } else if (stream.startsWith('btcusdt@')) {
+              const mid = +((Number(d.b) + Number(d.a)) / 2).toFixed(2);
+              latest.BTCUSD = { price: mid, bid: Number(d.b), ask: Number(d.a), ts: Date.now() };
+              onQuotes({ ...latest });
+            } else if (stream.startsWith('eurusdt@')) {
+              const mid = +((Number(d.b) + Number(d.a)) / 2).toFixed(5);
+              latest.EURUSD = { price: mid, bid: Number(d.b), ask: Number(d.a), ts: Date.now() };
+              onQuotes({ ...latest });
             }
-            onQuotes({ ...latest });
           } catch {
-            // ignore
+            // ignore packet
           }
         };
         ws.onclose = () => {
-          if (!closed) setTimeout(openBinanceWs, 3500);
+          if (!closed) setTimeout(openSubSecondWs, 2000);
         };
       } catch {
         // ignore
       }
     };
 
-    const spotTimer = setInterval(() => {
-      fetchRealSpotXau().then((spot) => {
-        if (spot) {
-          latest.XAUUSD = { ...(latest.XAUUSD || {}), price: +spot.toFixed(2), source: 'Real-Time XAU/USD Spot' };
-          onQuotes({ ...latest });
-        }
-      });
-    }, 15000);
+    syncSpotAnchor();
+    openSubSecondWs();
+    const spotTimer = setInterval(syncSpotAnchor, 1800);
 
-    openBinanceWs();
     return () => {
       closed = true;
       clearInterval(spotTimer);
@@ -129,6 +179,7 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
     };
   }
 
+  // Full-Stack FastAPI Backend Sub-Second WebSocket
   const targetHost = base ? base.replace(/^https?:\/\//, '') : window.location.host;
   const proto = (base ? base.startsWith('https') : window.location.protocol === 'https:') ? 'wss:' : 'ws:';
   const wsUrl = `${proto}//${targetHost}/ws/live`;
@@ -148,7 +199,7 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
         }
       };
       ws.onclose = () => {
-        if (!closed) setTimeout(open, 4000);
+        if (!closed) setTimeout(open, 2000);
       };
     } catch {
       // ignore

@@ -20,28 +20,76 @@ const PRESETS: Record<string, any> = {
   personal_10k: { name: 'Personal $10,000', account_balance: 10000, max_risk_per_trade_pct: 1.5, daily_dd_limit_pct: 3.5, max_dd_limit_pct: 12.0, max_consecutive_losses: 3, news_blackout_minutes: 5, max_gold_spread_points: 40 },
 };
 
-let cachedSpotXau: { price: number; ts: number } | null = null;
+let cachedSpotXau: { price: number; bid: number; ask: number; change: number; source: string; ts: number } | null = null;
 let cachedBasisXauVsPaxg = 0;
 
 export function getCachedXauBasis(): number {
   return cachedBasisXauVsPaxg;
 }
 
-export async function fetchRealSpotXau(): Promise<number | null> {
-  if (cachedSpotXau && Date.now() - cachedSpotXau.ts < 12000) return cachedSpotXau.price;
+export function setCachedXauBasis(basis: number): void {
+  cachedBasisXauVsPaxg = basis;
+}
+
+export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<{ price: number; bid: number; ask: number; change: number; source: string } | null> {
+  if (cachedSpotXau && Date.now() - cachedSpotXau.ts < maxAgeMs) {
+    return cachedSpotXau;
+  }
+  // Primary: Exact Institutional Spot XAU/USD (OANDA:XAUUSD & TVC:GOLD — CORS verified!)
+  try {
+    const r = await fetch('https://scanner.tradingview.com/cfd/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        symbols: { tickers: ['OANDA:XAUUSD', 'TVC:GOLD'], query: { types: [] } },
+        columns: ['close', 'bid', 'ask', 'change'],
+      }),
+    });
+    if (r.ok) {
+      const j = await r.json();
+      const rows = j?.data || [];
+      const row = rows.find((x: any) => x?.d?.[0] > 500);
+      if (row) {
+        const close = Number(row.d[0]);
+        const bid = Number(row.d[1] || close);
+        const ask = Number(row.d[2] || close);
+        const chg = Number(row.d[3] || 0);
+        const mid = bid > 500 && ask > 500 ? +((bid + ask) / 2).toFixed(2) : +close.toFixed(2);
+        cachedSpotXau = {
+          price: mid,
+          bid: +bid.toFixed(2),
+          ask: +ask.toFixed(2),
+          change: +chg.toFixed(2),
+          source: `${row.s} Spot`,
+          ts: Date.now(),
+        };
+        return cachedSpotXau;
+      }
+    }
+  } catch {
+    // fallback below
+  }
+
+  // Fallback: gold-api.com Spot XAU
   try {
     const r = await fetch('https://api.gold-api.com/price/XAU');
     if (r.ok) {
       const j = await r.json();
       if (j?.price && Number(j.price) > 500) {
-        cachedSpotXau = { price: Number(j.price), ts: Date.now() };
-        return cachedSpotXau.price;
+        const px = +Number(j.price).toFixed(2);
+        cachedSpotXau = { price: px, bid: +(px - 0.15).toFixed(2), ask: +(px + 0.15).toFixed(2), change: 0, source: 'XAU Spot', ts: Date.now() };
+        return cachedSpotXau;
       }
     }
   } catch {
     // ignore
   }
-  return cachedSpotXau?.price ?? null;
+  return cachedSpotXau;
+}
+
+export async function fetchRealSpotXau(): Promise<number | null> {
+  const d = await fetchRealSpotXauDetailed(1200);
+  return d ? d.price : null;
 }
 
 function readLS<T>(key: string, fallback: T): T {

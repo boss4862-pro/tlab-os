@@ -258,7 +258,7 @@ export const OiWallPage: React.FC<Props> = ({
           >
             <div className="mono" style={{ fontWeight: 800, color: 'var(--red)' }}>
               โซนต้าน {oiGex.call_wall.zone_low ?? (oiGex.call_wall.cfd_price - 8).toFixed(0)}–{oiGex.call_wall.zone_high ?? (oiGex.call_wall.cfd_price + 8).toFixed(0)}{' '}
-              (+{(oiGex.call_wall.cfd_price - oiGex.spot_price).toFixed(1)})
+              ({(oiGex.call_wall.cfd_price - spotNow) >= 0 ? '+' : ''}{(oiGex.call_wall.cfd_price - spotNow).toFixed(2)})
             </div>
             <div style={{ color: 'var(--fg)', fontSize: 11 }}>
               Strike {oiGex.call_wall.futures_strike} · Call หนา {(oiGex.call_wall.contracts / 1000).toFixed(1)}K สัญญา · ราคามักถูกกดลง
@@ -283,7 +283,7 @@ export const OiWallPage: React.FC<Props> = ({
           >
             <div className="mono" style={{ fontWeight: 800, color: 'var(--blue)' }}>
               โซนรับ {oiGex.put_wall.zone_low ?? (oiGex.put_wall.cfd_price - 8).toFixed(0)}–{oiGex.put_wall.zone_high ?? (oiGex.put_wall.cfd_price + 8).toFixed(0)}{' '}
-              ({(oiGex.put_wall.cfd_price - oiGex.spot_price).toFixed(1)})
+              ({(oiGex.put_wall.cfd_price - spotNow).toFixed(2)})
             </div>
             <div style={{ color: 'var(--fg)', fontSize: 11 }}>
               Strike {oiGex.put_wall.futures_strike} · Put หนา {(oiGex.put_wall.contracts / 1000).toFixed(1)}K สัญญา · ราคามักถูกพยุง

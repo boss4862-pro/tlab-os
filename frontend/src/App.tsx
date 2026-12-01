@@ -44,7 +44,10 @@ export function App() {
     loadTerminal(symbol, timeframe, expiryMode);
   }, [symbol, timeframe, expiryMode]);
 
-  const xauPrice = quotes.XAUUSD?.price ?? termData?.market?.price;
+  const xau = quotes.XAUUSD;
+  const xauPrice = xau?.price ?? termData?.market?.price;
+  const xauDir = xau?.dir;
+  const tickClock = xau?.ts ? new Date(xau.ts).toLocaleTimeString('th-TH', { hour12: false }) : '';
 
   return (
     <div>
@@ -93,10 +96,23 @@ export function App() {
           </nav>
 
           <div className="nav-right">
-            <div className="pill mono" style={{ cursor: 'default', color: 'var(--fg)' }} title="ราคาทองคำ Real-Time XAU/USD">
-              <span className="dot" style={{ background: 'var(--green)' }} />
-              <span>XAUUSD</span>
-              <strong>{xauPrice ? Number(xauPrice).toFixed(2) : '...'}</strong>
+            <div
+              className="pill mono"
+              style={{
+                cursor: 'default',
+                color: 'var(--fg)',
+                borderColor: xauDir === 'up' ? 'var(--green)' : xauDir === 'down' ? 'var(--red)' : 'var(--border)',
+                background: xauDir === 'up' ? 'var(--green-soft)' : xauDir === 'down' ? 'var(--red-soft)' : 'var(--surface)',
+                transition: 'all 0.15s ease',
+              }}
+              title={xau?.bid && xau?.ask ? `Bid ${xau.bid} / Ask ${xau.ask} (${xau.source || 'Spot'})` : 'Real-Time XAU/USD Spot'}
+            >
+              <span className="dot" style={{ background: xauDir === 'down' ? 'var(--red)' : 'var(--green)' }} />
+              <span>XAU SPOT</span>
+              <strong style={{ color: xauDir === 'up' ? 'var(--green)' : xauDir === 'down' ? 'var(--red)' : 'var(--fg)' }}>
+                {xauPrice ? Number(xauPrice).toFixed(2) : '...'}
+              </strong>
+              {tickClock && <span className="text-muted" style={{ fontSize: 10.5 }}>{tickClock}</span>}
             </div>
             <button className="icon-circle" onClick={() => loadTerminal()} title="รีเฟรชข้อมูลตลาดสด">
               <RefreshCw size={15} className={loading ? 'spin' : ''} />

@@ -716,7 +716,7 @@ async def ws_live(websocket: WebSocket) -> None:
         while True:
             quotes = await fetch_live_quotes()
             await websocket.send_json({"type": "quotes", "data": quotes})
-            await asyncio.sleep(5.0)
+            await asyncio.sleep(0.8)
     except WebSocketDisconnect:
         return
     except Exception:
