@@ -14,10 +14,12 @@ from backend.config import BASE_DIR, settings
 from backend.database import get_conn, get_setting, init_db, set_setting
 from backend.connectors.market_data import (
     compute_cross_market,
+    compute_gold_session_intel,
     compute_thai_volatility_clock,
     fetch_candles,
     fetch_cftc_cot,
     fetch_economic_calendar,
+    fetch_global_macro_spot,
     fetch_live_quotes,
 )
 from backend.connectors.cme_oi_gex import build_cme_oi_gex
@@ -215,23 +217,47 @@ async def api_terminal(
     expiry_mode: str = Query("all"),
     balance: float = Query(10000.0),
     risk_pct: float = Query(1.0),
+    broker_offset: float = Query(0.0),
 ) -> dict[str, Any]:
     sym = symbol.upper().replace("/", "")
     tf = timeframe.upper()
 
-    market, cot, calendar, vol_clock = await asyncio.gather(
+    market, cot, calendar, vol_clock, global_macro = await asyncio.gather(
         fetch_candles(sym, tf, limit=160),
         fetch_cftc_cot(),
         fetch_economic_calendar(),
         compute_thai_volatility_clock(sym),
+        fetch_global_macro_spot(),
     )
 
-    # Estimate ATR for OI/GEX IV anchor
-    candles = market["candles"]
+    # Apply optional user MT5 broker offset cleanly on a copy so cache stays untouched
+    if sym == "XAUUSD" and abs(broker_offset) > 1e-6:
+        candles = [
+            {
+                **c,
+                "open": round(c["open"] + broker_offset, 2),
+                "high": round(c["high"] + broker_offset, 2),
+                "low": round(c["low"] + broker_offset, 2),
+                "close": round(c["close"] + broker_offset, 2),
+            }
+            for c in market["candles"]
+        ]
+        spot_adjusted = round(market["price"] + broker_offset, 2)
+        market = {**market, "price": spot_adjusted, "candles": candles}
+    else:
+        candles = market["candles"]
+        spot_adjusted = market["price"]
+
     recent_ranges = [c["high"] - c["low"] for c in candles[-14:]]
     atr_est = sum(recent_ranges) / max(1, len(recent_ranges))
 
-    oi_gex = build_cme_oi_gex(market["price"], atr_est, expiry_mode=expiry_mode) if sym == "XAUUSD" else None
+    # Always compute exact Real Basis = COMEX:GC1! - Spot_Adjusted
+    futures_gc = global_macro.get("futures_gc")
+    real_basis = round(futures_gc - spot_adjusted, 2) if (sym == "XAUUSD" and futures_gc) else global_macro.get("real_basis")
+    gm_payload = {**global_macro, "real_basis": real_basis} if real_basis is not None else global_macro
+
+    oi_gex = build_cme_oi_gex(spot_adjusted, atr_est, expiry_mode=expiry_mode, real_basis_override=real_basis) if sym == "XAUUSD" else None
+    session_intel = compute_gold_session_intel(candles)
     smc = analyze_smc_and_confluence(
         candles=candles,
         symbol=sym,
@@ -248,6 +274,10 @@ async def api_terminal(
     return {
         "market": market,
         "oi_gex": oi_gex,
+        "global_macro": gm_payload,
+        "killzone": session_intel["killzone"],
+        "adr": session_intel["adr"],
+        "asia_range": session_intel["asia_range"],
         "smc": smc,
         "vol_clock": vol_clock,
         "next_high_impact": calendar.get("next_high_impact"),
@@ -258,14 +288,16 @@ async def api_terminal(
 
 @app.get("/api/macro")
 async def api_macro(symbol: str = Query("XAUUSD")) -> dict[str, Any]:
-    cross, cot, calendar, vol_clock = await asyncio.gather(
+    cross, cot, calendar, vol_clock, global_macro = await asyncio.gather(
         compute_cross_market(),
         fetch_cftc_cot(),
         fetch_economic_calendar(),
         compute_thai_volatility_clock(symbol.upper()),
+        fetch_global_macro_spot(),
     )
     return {
         "cross_market": cross,
+        "global_macro": global_macro,
         "cot": cot,
         "calendar": calendar,
         "vol_clock": vol_clock,

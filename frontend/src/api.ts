@@ -1,5 +1,6 @@
 import {
   fetchRealSpotXauDetailed,
+  getBrokerOffset,
   getCachedXauBasis,
   handleCloudFallback,
   parseMt5FileBrowser,
@@ -81,21 +82,24 @@ export async function apiUploadFile<T = any>(path: string, file: File): Promise<
 export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => void): () => void {
   const base = getApiBase();
 
-  // Zero-Delay Real-Time Spot XAU/USD Engine for Cloud / GitHub Pages:
-  // 1) Continuous 1.5s OANDA:XAUUSD / TVC:GOLD Spot anchor (exact Bid/Ask/Close + Basis calibration)
-  // 2) Sub-second WebSocket orderbook (@bookTicker) + trade (@aggTrade) ticks applying exact Spot basis
+  // Zero-Jump, Zero-Delay Real-Time Spot XAU/USD Stream:
+  // 1) Fetches exact OANDA:XAUUSD Spot close + COMEX:GC1! Futures + DXY/US10Y/VIX/Silver every 1.5s
+  // 2) Locks exact basis = (Spot_OANDA - PAXG_BookMid) BEFORE emitting any WebSocket tick (ZERO $10 jump bug!)
+  // 3) Streams sub-second @bookTicker + @aggTrade micro-ticks calibrated seamlessly to exact Spot XAU/USD
   if (isGithubPages && !base) {
     let closed = false;
     let ws: WebSocket | null = null;
     let lastPaxgMid = 0;
+    let spotAnchorPrice = 0;
     const latest: Record<string, any> = {};
 
     const syncSpotAnchor = async () => {
       if (closed) return;
       const spot = await fetchRealSpotXauDetailed(1000);
       if (spot && !closed) {
+        spotAnchorPrice = spot.price;
         if (lastPaxgMid > 500) {
-          setCachedXauBasis(spot.price - lastPaxgMid);
+          setCachedXauBasis(spotAnchorPrice - lastPaxgMid);
         }
         const prevPx = latest.XAUUSD?.price ?? spot.price;
         latest.XAUUSD = {
@@ -103,7 +107,15 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
           bid: spot.bid,
           ask: spot.ask,
           change_24h_pct: spot.change,
-          spread_points: Math.round((spot.ask - spot.bid) * 100),
+          futures_gc: spot.futures_gc,
+          real_basis: spot.real_basis,
+          dxy: spot.dxy,
+          us10y: spot.us10y,
+          vix: spot.vix,
+          silver: spot.silver,
+          gold_silver_ratio: spot.gold_silver_ratio,
+          macro_verdict_th: spot.macro_verdict_th,
+          macro_bias: spot.macro_bias,
           dir: spot.price > prevPx ? 'up' : spot.price < prevPx ? 'down' : latest.XAUUSD?.dir || 'flat',
           source: spot.source,
           ts: Date.now(),
@@ -131,19 +143,29 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
               if (!bidRaw || !askRaw) return;
               const midRaw = (bidRaw + askRaw) / 2;
               lastPaxgMid = midRaw;
-              const basis = getCachedXauBasis();
+
+              // Wait until Spot anchor is locked so we NEVER emit uncalibrated PAXG prices!
+              if (spotAnchorPrice <= 500) return;
+              let basis = getCachedXauBasis();
+              if (basis === null) {
+                basis = spotAnchorPrice - midRaw;
+                setCachedXauBasis(basis);
+              }
               const spotMid = +(midRaw + basis).toFixed(2);
-              const spotBid = +(bidRaw + basis).toFixed(2);
-              const spotAsk = +(askRaw + basis).toFixed(2);
+              // Sanity guard: never allow > $8 instant glitch relative to anchor
+              if (Math.abs(spotMid - spotAnchorPrice) > 8.0) {
+                setCachedXauBasis(spotAnchorPrice - midRaw);
+                return;
+              }
               const prevPx = latest.XAUUSD?.price ?? spotMid;
+              const nextBasis = latest.XAUUSD?.futures_gc ? +(latest.XAUUSD.futures_gc - spotMid).toFixed(2) : latest.XAUUSD?.real_basis;
               latest.XAUUSD = {
                 ...(latest.XAUUSD || {}),
                 price: spotMid,
-                bid: spotBid,
-                ask: spotAsk,
-                spread_points: Math.max(10, Math.round((spotAsk - spotBid) * 100)),
+                bid: +(spotMid - 0.12).toFixed(2),
+                ask: +(spotMid + 0.12).toFixed(2),
+                real_basis: nextBasis,
                 dir: spotMid > prevPx ? 'up' : spotMid < prevPx ? 'down' : latest.XAUUSD?.dir || 'flat',
-                source: 'OANDA/TVC Spot · Real-Time Tick',
                 ts: Date.now(),
               };
               onQuotes({ ...latest });
@@ -157,7 +179,7 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
               onQuotes({ ...latest });
             }
           } catch {
-            // ignore packet
+            // ignore
           }
         };
         ws.onclose = () => {
@@ -168,9 +190,10 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
       }
     };
 
-    syncSpotAnchor();
-    openSubSecondWs();
-    const spotTimer = setInterval(syncSpotAnchor, 1800);
+    syncSpotAnchor().then(() => {
+      if (!closed) openSubSecondWs();
+    });
+    const spotTimer = setInterval(syncSpotAnchor, 1500);
 
     return () => {
       closed = true;
@@ -185,6 +208,7 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
   const wsUrl = `${proto}//${targetHost}/ws/live`;
   let ws: WebSocket | null = null;
   let closed = false;
+  let prevXauPx = 0;
 
   const open = () => {
     if (closed) return;
@@ -193,7 +217,26 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
-          if (msg.type === 'quotes' && msg.data) onQuotes(msg.data);
+          if (msg.type === 'quotes' && msg.data) {
+            const d = { ...msg.data };
+            if (d.XAUUSD?.price) {
+              const adj = getBrokerOffset();
+              const px = +(Number(d.XAUUSD.price) + adj).toFixed(2);
+              const dir = prevXauPx ? (px > prevXauPx ? 'up' : px < prevXauPx ? 'down' : 'flat') : 'flat';
+              prevXauPx = px;
+              const futGc = d.XAUUSD.futures_gc;
+              d.XAUUSD = {
+                ...d.XAUUSD,
+                price: px,
+                bid: +(px - 0.12).toFixed(2),
+                ask: +(px + 0.12).toFixed(2),
+                real_basis: futGc ? +(futGc - px).toFixed(2) : d.XAUUSD.real_basis,
+                dir,
+                ts: Date.now(),
+              };
+            }
+            onQuotes(d);
+          }
         } catch {
           // ignore
         }

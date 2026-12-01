@@ -6,32 +6,52 @@ import {
   createChart,
   type UTCTimestamp,
 } from 'lightweight-charts';
+import { getBrokerOffset, setBrokerOffset } from '../cloudFallback';
 
 interface Props {
   market: any;
   oiGex: any;
   livePrice?: number;
+  liveQuote?: any;
+  globalMacro?: any;
+  asiaRange?: { high: number; low: number; range_usd: number } | null;
   theme: 'light' | 'dark';
   timeframe: string;
   expiryMode: string;
   onTimeframeChange: (tf: string) => void;
   onExpiryChange: (exp: string) => void;
+  onRefreshTerminal?: () => void;
 }
 
 export const OiWallPage: React.FC<Props> = ({
   market,
   oiGex,
   livePrice,
+  liveQuote,
+  globalMacro,
+  asiaRange,
   theme,
   timeframe,
   expiryMode,
   onTimeframeChange,
   onExpiryChange,
+  onRefreshTerminal,
 }) => {
   const chartRef = useRef<HTMLDivElement | null>(null);
   const seriesRef = useRef<any>(null);
   const lastCandleRef = useRef<any>(null);
   const [barMode, setBarMode] = useState<'live' | 'eod' | 'gex' | 'vol'>('live');
+  const [selectedStrike, setSelectedStrike] = useState<number | null>(null);
+  const [offsetInput, setOffsetInput] = useState<string>(() => String(getBrokerOffset()));
+  const [offsetSaved, setOffsetSaved] = useState(false);
+
+  const applyBrokerOffset = (val: number) => {
+    setBrokerOffset(val);
+    setOffsetInput(String(val));
+    setOffsetSaved(true);
+    setTimeout(() => setOffsetSaved(false), 1800);
+    onRefreshTerminal?.();
+  };
 
   useEffect(() => {
     const el = chartRef.current;
@@ -81,7 +101,7 @@ export const OiWallPage: React.FC<Props> = ({
         lineWidth: 2,
         lineStyle: LineStyle.Solid,
         axisLabelVisible: true,
-        title: `โซนต้าน Call ${(oiGex.call_wall.contracts / 1000).toFixed(1)}K`,
+        title: `Call Wall (GC ${oiGex.call_wall.futures_strike})`,
       });
       cs.createPriceLine({
         price: oiGex.put_wall.cfd_price,
@@ -89,7 +109,7 @@ export const OiWallPage: React.FC<Props> = ({
         lineWidth: 2,
         lineStyle: LineStyle.Solid,
         axisLabelVisible: true,
-        title: `โซนรับ Put ${(oiGex.put_wall.contracts / 1000).toFixed(1)}K`,
+        title: `Put Wall (GC ${oiGex.put_wall.futures_strike})`,
       });
       cs.createPriceLine({
         price: oiGex.gamma_flip_cfd,
@@ -119,6 +139,25 @@ export const OiWallPage: React.FC<Props> = ({
       }
     }
 
+    if (asiaRange && asiaRange.high > 0 && asiaRange.low > 0) {
+      cs.createPriceLine({
+        price: asiaRange.high,
+        color: '#8b5cf6',
+        lineWidth: 1,
+        lineStyle: LineStyle.LargeDashed,
+        axisLabelVisible: true,
+        title: 'Asia H',
+      });
+      cs.createPriceLine({
+        price: asiaRange.low,
+        color: '#8b5cf6',
+        lineWidth: 1,
+        lineStyle: LineStyle.LargeDashed,
+        axisLabelVisible: true,
+        title: 'Asia L',
+      });
+    }
+
     chart.timeScale().fitContent();
     const ro = new ResizeObserver(() => {
       if (el) chart.applyOptions({ width: el.clientWidth });
@@ -129,34 +168,75 @@ export const OiWallPage: React.FC<Props> = ({
       ro.disconnect();
       chart.remove();
     };
-  }, [market, oiGex, theme]);
+  }, [market, oiGex, asiaRange, theme]);
 
-  // Real-time tick-by-tick candle update without recreating the chart
+  // Real-time tick-by-tick candle update with exact timeframe rollover & 1.5% glitch guard
   useEffect(() => {
     if (!livePrice || !seriesRef.current || !lastCandleRef.current) return;
-    const bar = { ...lastCandleRef.current };
-    bar.close = livePrice;
-    bar.high = Math.max(bar.high, livePrice);
-    bar.low = Math.min(bar.low, livePrice);
-    lastCandleRef.current = bar;
+    const prev = lastCandleRef.current;
+    // Glitch guard: never draw fake spike wicks from stale/bad tick
+    if (Math.abs(livePrice - prev.close) / Math.max(1, prev.close) > 0.015) return;
+
+    const tfSec = timeframe === 'M5' ? 300 : timeframe === 'H1' ? 3600 : timeframe === 'H4' ? 14400 : 900;
+    const bucket = (Math.floor(Date.now() / 1000 / tfSec) * tfSec) as UTCTimestamp;
+
+    let nextBar: any;
+    if (bucket > prev.time) {
+      nextBar = {
+        time: bucket,
+        open: prev.close,
+        high: Math.max(prev.close, livePrice),
+        low: Math.min(prev.close, livePrice),
+        close: livePrice,
+      };
+    } else {
+      nextBar = {
+        ...prev,
+        close: livePrice,
+        high: Math.max(prev.high, livePrice),
+        low: Math.min(prev.low, livePrice),
+      };
+    }
+    lastCandleRef.current = nextBar;
     try {
-      seriesRef.current.update(bar);
+      seriesRef.current.update(nextBar);
     } catch {
       // ignore if chart unmounted
     }
-  }, [livePrice]);
+  }, [livePrice, timeframe]);
 
   if (!oiGex) {
     return <div className="card text-muted">กำลังโหลดข้อมูลกำแพง CME Gold Options OI &amp; GEX...</div>;
   }
 
-  const strikesDesc = [...oiGex.strikes].reverse();
+  const spotNow = livePrice || oiGex.spot_price;
+  const futuresGc = liveQuote?.futures_gc ?? globalMacro?.futures_gc ?? oiGex.futures_equiv;
+  // Always compute exact live Futures-Spot Basis (COMEX:GC1! - XAUUSD Spot) so every strike maps accurately to Spot!
+  const liveBasis =
+    futuresGc && spotNow ? +(Number(futuresGc) - spotNow).toFixed(2) : Number(oiGex.basis_offset || 0);
+  const basisDelta = +(liveBasis - Number(oiGex.basis_offset || 0)).toFixed(2);
+
+  // Dynamically map every CME Futures strike to exact Spot XAU/USD equivalent: Spot = Strike - Live_Basis
+  const mappedStrikes = oiGex.strikes.map((s: any) => ({
+    ...s,
+    spot_price_live: +(s.futures_strike - liveBasis).toFixed(2),
+  }));
+  const strikesDesc = [...mappedStrikes].reverse();
   const maxOi = Math.max(1, ...strikesDesc.map((s: any) => Math.max(s.call_oi, s.put_oi)));
   const maxGex = Math.max(0.5, ...strikesDesc.map((s: any) => Math.abs(s.net_gex_m)));
-  const deltaStrikes = oiGex.strikes;
+  const deltaStrikes = mappedStrikes;
   const maxDelta = Math.max(1, ...deltaStrikes.map((s: any) => Math.max(s.call_delta_oi, s.put_delta_oi)));
 
-  // Trendline polyline points for bottom OI Delta chart (exact image_10.png yellow line!)
+  const callWallSpot = +(oiGex.call_wall.futures_strike - liveBasis).toFixed(2);
+  const putWallSpot = +(oiGex.put_wall.futures_strike - liveBasis).toFixed(2);
+  const maxPainSpot = +(oiGex.max_pain.futures_strike - liveBasis).toFixed(2);
+  const gammaFlipSpot = +(oiGex.gamma_flip_cfd - basisDelta).toFixed(2);
+
+  const inspectedStrike =
+    mappedStrikes.find((s: any) => s.futures_strike === selectedStrike) ||
+    mappedStrikes.find((s: any) => s.futures_strike === oiGex.call_wall.futures_strike);
+
+  // Trendline polyline points for bottom OI Delta chart
   const trendPoints = deltaStrikes
     .map((s: any, idx: number) => {
       const x = ((idx + 0.5) / deltaStrikes.length) * 1000;
@@ -166,20 +246,18 @@ export const OiWallPage: React.FC<Props> = ({
     })
     .join(' ');
 
-  const spotNow = livePrice || oiGex.spot_price;
-
   return (
     <div className="stack-md">
-      {/* Main Chart + Right Overlaid CME OI Wall Panel (Exact image_10.png!) */}
+      {/* Main Chart + Right Overlaid CME OI Wall Panel */}
       <div className="card stack-sm" style={{ padding: 16 }}>
         <div className="row-between" style={{ flexWrap: 'wrap' }}>
           <div className="wrap">
             <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
-              กราฟ CFD กับกำแพง OI &amp; GEX
+              กราฟ Spot ทองคำกับกำแพง CME OI &amp; GEX (หัก Basis จริงอัตโนมัติ)
             </h1>
             <span className="tag tag-green mono">
               <span className="dot" style={{ background: 'var(--green)' }} />
-              XAUUSD {spotNow.toFixed(2)}
+              XAUUSD SPOT {spotNow.toFixed(2)}
             </span>
             <span className="tag tag-muted mono">{expiryMode.toUpperCase()} · {timeframe}</span>
             <span className={`tag ${oiGex.dealer_regime === 'POSITIVE_GAMMA' ? 'tag-green' : 'tag-red'}`}>
@@ -229,18 +307,80 @@ export const OiWallPage: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* Legend Row (Exact image_10.png legend!) */}
+        {/* Dedicated Real Futures -> Spot Basis Conversion & Custom MT5 Broker Offset Bar */}
+        <div
+          className="card-soft row-between"
+          style={{ flexWrap: 'wrap', gap: 10, padding: '8px 12px', fontSize: 12 }}
+        >
+          <div className="wrap mono" style={{ gap: 10 }}>
+            <span className="tag tag-gold" style={{ fontWeight: 800 }}>
+              LIVE BASIS CONVERTER
+            </span>
+            <span>
+              COMEX GC1!: <strong>{futuresGc ? Number(futuresGc).toFixed(2) : '—'}</strong>
+            </span>
+            <span className="text-muted">−</span>
+            <span>
+              Spot: <strong className="text-green">{spotNow.toFixed(2)}</strong>
+            </span>
+            <span className="text-muted">=</span>
+            <span style={{ fontWeight: 800, color: 'var(--gold)' }}>
+              หัก Basis {liveBasis >= 0 ? `-${liveBasis.toFixed(2)}` : `+${Math.abs(liveBasis).toFixed(2)}`}
+            </span>
+            <span className="text-muted" style={{ fontSize: 11 }}>
+              (Spot บนกราฟ = CME Strike {liveBasis >= 0 ? `− ${liveBasis.toFixed(2)}` : `+ ${Math.abs(liveBasis).toFixed(2)}`})
+            </span>
+          </div>
+
+          <div className="wrap mono" style={{ gap: 6 }}>
+            <span className="text-muted" style={{ fontSize: 11 }}>MT5 Broker Offset (±$):</span>
+            <input
+              type="number"
+              step="0.1"
+              value={offsetInput}
+              onChange={(e) => setOffsetInput(e.target.value)}
+              style={{
+                width: 72,
+                padding: '3px 7px',
+                borderRadius: 8,
+                border: '1px solid var(--border-strong)',
+                background: 'var(--surface)',
+                color: 'var(--fg)',
+                fontSize: 12,
+              }}
+              title="ส่วนต่างราคาพอร์ต MT5 ของคุณเทียบกับ OANDA Spot (เช่น +1.20 หรือ -0.50)"
+            />
+            <button
+              className="pill active"
+              style={{ padding: '3px 10px', fontSize: 11.5 }}
+              onClick={() => applyBrokerOffset(parseFloat(offsetInput) || 0)}
+            >
+              {offsetSaved ? 'บันทึกแล้ว ✓' : 'ปรับเทียบ'}
+            </button>
+            {getBrokerOffset() !== 0 && (
+              <button
+                className="pill"
+                style={{ padding: '3px 8px', fontSize: 11 }}
+                onClick={() => applyBrokerOffset(0)}
+              >
+                รีเซ็ต
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Legend Row */}
         <div className="wrap" style={{ fontSize: 12, color: 'var(--muted)', gap: 14 }}>
           <span className="wrap" style={{ gap: 5 }}><span className="dot" style={{ background: '#3b82f6' }} /> Put OI (แนวรับ)</span>
           <span className="wrap" style={{ gap: 5 }}><span className="dot" style={{ background: '#ef4444' }} /> Call OI (แนวต้าน)</span>
-          <span className="wrap" style={{ gap: 5 }}><span className="dot" style={{ background: '#f5b800' }} /> Gamma Flip ({oiGex.gamma_flip_cfd})</span>
-          <span className="wrap" style={{ gap: 5 }}>Max Pain: <strong className="mono" style={{ color: 'var(--fg)' }}>{oiGex.max_pain.cfd_price}</strong></span>
-          <span className="wrap" style={{ gap: 5 }}>GC–CFD Basis: <strong className="mono" style={{ color: 'var(--fg)' }}>+{oiGex.basis_offset}</strong></span>
+          <span className="wrap" style={{ gap: 5 }}><span className="dot" style={{ background: '#f5b800' }} /> Gamma Flip (<strong className="mono" style={{ color: 'var(--fg)' }}>{gammaFlipSpot.toFixed(2)}</strong>)</span>
+          <span className="wrap" style={{ gap: 5 }}><span className="dot" style={{ background: '#8b5cf6' }} /> Asia Range: <strong className="mono" style={{ color: 'var(--fg)' }}>{asiaRange ? `${asiaRange.low}–${asiaRange.high}` : '—'}</strong></span>
+          <span className="wrap" style={{ gap: 5 }}>Max Pain Spot: <strong className="mono" style={{ color: 'var(--fg)' }}>{maxPainSpot.toFixed(2)}</strong> <span className="mono" style={{ fontSize: 11 }}>(GC {oiGex.max_pain.futures_strike})</span></span>
         </div>
 
         {/* Callout Banner Boxes Top & Bottom + Live Chart + Right OI Histogram Overlay */}
         <div style={{ position: 'relative' }}>
-          {/* Floating Resistance Callout (Exact image_10.png top-left red banner!) */}
+          {/* Floating Resistance Callout */}
           <div
             style={{
               position: 'absolute',
@@ -253,19 +393,19 @@ export const OiWallPage: React.FC<Props> = ({
               padding: '6px 12px',
               fontSize: 12,
               pointerEvents: 'none',
-              maxWidth: '62%',
+              maxWidth: '64%',
             }}
           >
             <div className="mono" style={{ fontWeight: 800, color: 'var(--red)' }}>
-              โซนต้าน {oiGex.call_wall.zone_low ?? (oiGex.call_wall.cfd_price - 8).toFixed(0)}–{oiGex.call_wall.zone_high ?? (oiGex.call_wall.cfd_price + 8).toFixed(0)}{' '}
-              ({(oiGex.call_wall.cfd_price - spotNow) >= 0 ? '+' : ''}{(oiGex.call_wall.cfd_price - spotNow).toFixed(2)})
+              โซนต้าน Spot {(callWallSpot - 8).toFixed(1)}–{(callWallSpot + 8).toFixed(1)}{' '}
+              ({(callWallSpot - spotNow) >= 0 ? '+' : ''}{(callWallSpot - spotNow).toFixed(2)} / {Math.round((callWallSpot - spotNow) * 10)} pips)
             </div>
             <div style={{ color: 'var(--fg)', fontSize: 11 }}>
-              Strike {oiGex.call_wall.futures_strike} · Call หนา {(oiGex.call_wall.contracts / 1000).toFixed(1)}K สัญญา · ราคามักถูกกดลง
+              CME Strike GC {oiGex.call_wall.futures_strike} (หัก Basis −{liveBasis.toFixed(2)}) · Call {(oiGex.call_wall.contracts / 1000).toFixed(1)}K สัญญา
             </div>
           </div>
 
-          {/* Floating Support Callout (Exact image_10.png bottom-left blue banner!) */}
+          {/* Floating Support Callout */}
           <div
             style={{
               position: 'absolute',
@@ -278,22 +418,22 @@ export const OiWallPage: React.FC<Props> = ({
               padding: '6px 12px',
               fontSize: 12,
               pointerEvents: 'none',
-              maxWidth: '62%',
+              maxWidth: '64%',
             }}
           >
             <div className="mono" style={{ fontWeight: 800, color: 'var(--blue)' }}>
-              โซนรับ {oiGex.put_wall.zone_low ?? (oiGex.put_wall.cfd_price - 8).toFixed(0)}–{oiGex.put_wall.zone_high ?? (oiGex.put_wall.cfd_price + 8).toFixed(0)}{' '}
-              ({(oiGex.put_wall.cfd_price - spotNow).toFixed(2)})
+              โซนรับ Spot {(putWallSpot - 8).toFixed(1)}–{(putWallSpot + 8).toFixed(1)}{' '}
+              ({(putWallSpot - spotNow).toFixed(2)} / {Math.round((putWallSpot - spotNow) * 10)} pips)
             </div>
             <div style={{ color: 'var(--fg)', fontSize: 11 }}>
-              Strike {oiGex.put_wall.futures_strike} · Put หนา {(oiGex.put_wall.contracts / 1000).toFixed(1)}K สัญญา · ราคามักถูกพยุง
+              CME Strike GC {oiGex.put_wall.futures_strike} (หัก Basis −{liveBasis.toFixed(2)}) · Put {(oiGex.put_wall.contracts / 1000).toFixed(1)}K สัญญา
             </div>
           </div>
 
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'minmax(0, 1fr) 235px',
+              gridTemplateColumns: 'minmax(0, 1fr) 268px',
               border: '1px solid var(--border)',
               borderRadius: 14,
               overflow: 'hidden',
@@ -302,7 +442,7 @@ export const OiWallPage: React.FC<Props> = ({
           >
             <div ref={chartRef} style={{ width: '100%', height: 430 }} />
 
-            {/* Right-Attached CME OI / GEX Horizontal Histogram Ladder */}
+            {/* Right-Attached Interactive CME OI / GEX Horizontal Histogram Ladder */}
             <div
               style={{
                 borderLeft: '1px solid var(--border)',
@@ -315,25 +455,29 @@ export const OiWallPage: React.FC<Props> = ({
             >
               <div className="row-between mono" style={{ fontSize: 10.5, color: 'var(--muted)', paddingBottom: 4, borderBottom: '1px solid var(--border)' }}>
                 <span>{barMode === 'gex' ? 'Net GEX ($M)' : 'Call / Put OI'}</span>
-                <span>Strike</span>
+                <span>Spot (GC Strike)</span>
               </div>
               {strikesDesc.map((s: any) => {
-                const isSpot = Math.abs(s.cfd_price - oiGex.spot_price) <= 13;
+                const isSpot = Math.abs(s.spot_price_live - spotNow) <= 13;
+                const isSelected = inspectedStrike?.futures_strike === s.futures_strike;
                 const callW = (s.call_oi / maxOi) * 100;
                 const putW = (s.put_oi / maxOi) * 100;
                 const gexW = (Math.abs(s.net_gex_m) / maxGex) * 100;
                 return (
                   <div
                     key={s.futures_strike}
+                    className={`strike-row ${isSelected ? 'selected' : ''}`}
+                    onClick={() => setSelectedStrike(s.futures_strike)}
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: '1fr 54px',
+                      gridTemplateColumns: '1fr 94px',
                       alignItems: 'center',
                       gap: 6,
-                      padding: '2px 4px',
+                      padding: '2px 5px',
                       borderRadius: 6,
                       background: isSpot ? 'var(--gold-soft)' : 'transparent',
                     }}
+                    title={`คลิกเพื่อดูระยะห่างจากราคาสด — CME GC ${s.futures_strike} → Spot ${s.spot_price_live.toFixed(2)}`}
                   >
                     {barMode === 'gex' ? (
                       <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 4 }}>
@@ -351,12 +495,17 @@ export const OiWallPage: React.FC<Props> = ({
                       </div>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'flex-end' }}>
-                        <div style={{ width: `${Math.max(4, callW)}%`, height: 6, borderRadius: 3, background: '#f43f5e' }} title={`Call OI: ${s.call_oi}`} />
-                        <div style={{ width: `${Math.max(4, putW)}%`, height: 6, borderRadius: 3, background: '#3b82f6' }} title={`Put OI: ${s.put_oi}`} />
+                        <div style={{ width: `${Math.max(4, callW)}%`, height: 6, borderRadius: 3, background: '#f43f5e' }} />
+                        <div style={{ width: `${Math.max(4, putW)}%`, height: 6, borderRadius: 3, background: '#3b82f6' }} />
                       </div>
                     )}
-                    <div className="mono" style={{ fontSize: 11, textAlign: 'right', fontWeight: isSpot ? 800 : 500 }}>
-                      {s.cfd_price.toFixed(0)}
+                    <div className="mono" style={{ textAlign: 'right', lineHeight: 1.15 }}>
+                      <div style={{ fontSize: 11.5, fontWeight: isSpot ? 800 : 600 }}>
+                        {s.spot_price_live.toFixed(1)}
+                      </div>
+                      <div className="text-muted" style={{ fontSize: 9.5 }}>
+                        GC {s.futures_strike}
+                      </div>
                     </div>
                   </div>
                 );
@@ -364,21 +513,41 @@ export const OiWallPage: React.FC<Props> = ({
             </div>
           </div>
         </div>
+
+        {/* Interactive Selected Strike Inspector Bar */}
+        {inspectedStrike && (
+          <div className="card-soft row-between mono" style={{ flexWrap: 'wrap', gap: 8, fontSize: 12, borderLeft: '4px solid var(--ai-accent)' }}>
+            <div className="wrap" style={{ gap: 10 }}>
+              <span className="tag tag-ai">Strike Inspector</span>
+              <strong>CME GC {inspectedStrike.futures_strike} → Spot {inspectedStrike.spot_price_live.toFixed(2)}</strong>
+              <span className={inspectedStrike.spot_price_live >= spotNow ? 'text-red' : 'text-blue'} style={{ fontWeight: 700 }}>
+                ห่างราคาสด {inspectedStrike.spot_price_live >= spotNow ? '+' : ''}{(inspectedStrike.spot_price_live - spotNow).toFixed(2)} ({Math.round((inspectedStrike.spot_price_live - spotNow) * 10)} pips)
+              </span>
+            </div>
+            <div className="wrap" style={{ gap: 12 }}>
+              <span className="text-red">Call OI: <strong>{inspectedStrike.call_oi.toLocaleString()}</strong></span>
+              <span className="text-blue">Put OI: <strong>{inspectedStrike.put_oi.toLocaleString()}</strong></span>
+              <span className={inspectedStrike.net_gex_m >= 0 ? 'text-green' : 'text-red'}>
+                Net GEX: <strong>{inspectedStrike.net_gex_m >= 0 ? '+' : ''}${inspectedStrike.net_gex_m}M</strong>
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Bottom Panel: OI เปลี่ยนจากเมื่อวาน (Exact image_10.png bottom panel!) */}
+      {/* Bottom Panel: OI เปลี่ยนจากเมื่อวาน */}
       <div className="card stack-md">
         <div className="row-between" style={{ flexWrap: 'wrap' }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>OI เปลี่ยนจากเมื่อวาน</h2>
+            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>OI เปลี่ยนจากเมื่อวาน (แปลงเป็นราคา Spot แล้ว)</h2>
             <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
-              OI วันเทรด CME · ทุก Strike $25 · พร้อมกรอบแนวรับ (Put Wall) และแนวต้าน (Call Wall)
+              OI วันเทรด CME · ทุก Strike $25 หัก Basis สด −{liveBasis.toFixed(2)} อัตโนมัติ พร้อมกรอบแนวรับ (Put Wall) และแนวต้าน (Call Wall)
             </p>
           </div>
           <div className="wrap mono" style={{ fontSize: 12 }}>
             <span className="tag tag-red">Call สุทธิ +{((oiGex.net_call_delta || 5400) / 1000).toFixed(1)}K</span>
             <span className="tag tag-blue">Put สุทธิ +{((oiGex.net_put_delta || 5200) / 1000).toFixed(1)}K</span>
-            <span className="tag tag-muted">เด่นสุด Strike {oiGex.max_activity_strike || oiGex.call_wall.futures_strike}</span>
+            <span className="tag tag-muted">เด่นสุด GC {oiGex.max_activity_strike || oiGex.call_wall.futures_strike}</span>
           </div>
         </div>
 
@@ -386,7 +555,7 @@ export const OiWallPage: React.FC<Props> = ({
           {oiGex.summary_th}
         </div>
 
-        {/* Grouped Vertical Bars + Connecting Golden Trendline (Exact image_10.png chart!) */}
+        {/* Grouped Vertical Bars + Connecting Golden Trendline */}
         <div style={{ position: 'relative', overflowX: 'auto' }}>
           <div style={{ minWidth: 680, position: 'relative', paddingTop: 28, paddingBottom: 8 }}>
             <svg
@@ -408,18 +577,19 @@ export const OiWallPage: React.FC<Props> = ({
                 gridTemplateColumns: `repeat(${deltaStrikes.length}, minmax(0, 1fr))`,
                 gap: 6,
                 alignItems: 'end',
-                height: 195,
+                height: 205,
               }}
             >
               {deltaStrikes.map((s: any) => {
                 const isPutWall = s.futures_strike === oiGex.put_wall.futures_strike;
                 const isCallWall = s.futures_strike === oiGex.call_wall.futures_strike;
-                const isSpot = Math.abs(s.cfd_price - oiGex.spot_price) <= 13;
+                const isSpot = Math.abs(s.spot_price_live - spotNow) <= 13;
                 const pH = Math.max(8, (s.put_delta_oi / maxDelta) * 135);
                 const cH = Math.max(8, (s.call_delta_oi / maxDelta) * 135);
                 return (
                   <div
                     key={s.futures_strike}
+                    onClick={() => setSelectedStrike(s.futures_strike)}
                     style={{
                       display: 'flex',
                       flexDirection: 'column',
@@ -430,6 +600,7 @@ export const OiWallPage: React.FC<Props> = ({
                       borderRadius: 12,
                       background: isPutWall ? 'var(--blue-soft)' : isCallWall ? 'var(--red-soft)' : 'transparent',
                       position: 'relative',
+                      cursor: 'pointer',
                     }}
                   >
                     {isPutWall && (
@@ -454,11 +625,11 @@ export const OiWallPage: React.FC<Props> = ({
                           zIndex: 4,
                         }}
                       >
-                        ราคา {spotNow.toFixed(2)}
+                        Spot {spotNow.toFixed(2)}
                       </span>
                     )}
 
-                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 145 }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 140 }}>
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
                         <span className="mono text-blue" style={{ fontSize: 9.5 }}>+{s.put_delta_oi}</span>
                         <div style={{ width: 13, height: pH, borderRadius: '4px 4px 0 0', background: 'linear-gradient(180deg, #60a5fa, #2563eb)' }} />
@@ -469,8 +640,9 @@ export const OiWallPage: React.FC<Props> = ({
                       </div>
                     </div>
 
-                    <div className="mono" style={{ fontSize: 11, fontWeight: isSpot ? 800 : 600, marginTop: 6 }}>
-                      {s.cfd_price.toFixed(0)}
+                    <div className="mono" style={{ fontSize: 11, fontWeight: isSpot ? 800 : 600, marginTop: 6, textAlign: 'center', lineHeight: 1.15 }}>
+                      <div>{s.spot_price_live.toFixed(0)}</div>
+                      <div className="text-muted" style={{ fontSize: 9 }}>GC{s.futures_strike}</div>
                     </div>
                   </div>
                 );
@@ -482,3 +654,4 @@ export const OiWallPage: React.FC<Props> = ({
     </div>
   );
 };
+

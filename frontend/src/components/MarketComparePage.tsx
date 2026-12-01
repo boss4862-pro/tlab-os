@@ -19,7 +19,7 @@ export const MarketComparePage: React.FC<Props> = ({ symbol }) => {
     return <div className="card text-muted">กำลังดึงข้อมูลตลาดสด (XAUUSD, EURUSD, USDJPY, BTCUSD, CFTC COT, ForexFactory Calendar)...</div>;
   }
 
-  const { cross_market: cross, cot, calendar, vol_clock: clock } = data;
+  const { cross_market: cross, cot, calendar, vol_clock: clock, global_macro: gm } = data;
   const events = (calendar.events || []).filter(
     (e: any) =>
       (impactFilter === 'ALL' || e.impact === 'High') &&
@@ -67,7 +67,7 @@ export const MarketComparePage: React.FC<Props> = ({ symbol }) => {
 
       {subtab === 'compare' && (
         <div className="stack-md">
-          {/* 5 Top Live KPI Cards */}
+          {/* 5 Top Live KPI Cards (Upgraded with REAL Live TVC:DXY, US10Y, VIX, Silver & GSR!) */}
           <div className="grid-5">
             <div className="card" style={{ padding: 14 }}>
               <div className="text-muted" style={{ fontSize: 11.5 }}>แข็งสุด / อ่อนสุด (24 ชม.)</div>
@@ -80,13 +80,29 @@ export const MarketComparePage: React.FC<Props> = ({ symbol }) => {
             </div>
 
             <div className="card" style={{ padding: 14 }}>
-              <div className="text-muted" style={{ fontSize: 11.5 }}>แรงกดดัน DXY Proxy (24 ชม.)</div>
-              <div className="mono" style={{ fontWeight: 800, fontSize: 16, marginTop: 4 }}>
-                DXY <span className={cross.dxy_proxy_change_24h_pct >= 0 ? 'text-red' : 'text-green'}>
-                  {cross.dxy_proxy_change_24h_pct >= 0 ? '▲' : '▼'} {cross.dxy_proxy_change_24h_pct}%
+              <div className="text-muted" style={{ fontSize: 11.5 }}>DXY &amp; US10Y สด (ตัวคุมทองคำ)</div>
+              <div className="mono" style={{ fontWeight: 800, fontSize: 15, marginTop: 4 }}>
+                DXY {gm?.dxy?.price ? Number(gm.dxy.price).toFixed(2) : '—'}{' '}
+                <span className={(gm?.dxy?.change_pct ?? cross.dxy_proxy_change_24h_pct) >= 0 ? 'text-red' : 'text-green'}>
+                  {(gm?.dxy?.change_pct ?? cross.dxy_proxy_change_24h_pct) >= 0 ? '▲' : '▼'} {gm?.dxy?.change_pct ?? cross.dxy_proxy_change_24h_pct}%
                 </span>
               </div>
-              <div className="text-muted" style={{ fontSize: 11, marginTop: 2 }}>{cross.dxy_pressure_on_gold}</div>
+              <div className="mono text-muted" style={{ fontSize: 11, marginTop: 2 }}>
+                US10Y {gm?.us10y?.price ? `${Number(gm.us10y.price).toFixed(2)}%` : '—'} · VIX {gm?.vix?.price ? Number(gm.vix.price).toFixed(2) : '—'}
+              </div>
+            </div>
+
+            <div className="card" style={{ padding: 14 }}>
+              <div className="text-muted" style={{ fontSize: 11.5 }}>Silver &amp; Gold/Silver Ratio</div>
+              <div className="mono" style={{ fontWeight: 800, fontSize: 15, marginTop: 4 }}>
+                XAG ${gm?.silver?.price ? Number(gm.silver.price).toFixed(2) : '—'}{' '}
+                <span className={(gm?.silver?.change_pct ?? 0) >= 0 ? 'text-green' : 'text-red'}>
+                  {(gm?.silver?.change_pct ?? 0) >= 0 ? '+' : ''}{gm?.silver?.change_pct ?? 0}%
+                </span>
+              </div>
+              <div className="mono text-muted" style={{ fontSize: 11, marginTop: 2 }}>
+                GSR: {gm?.gold_silver_ratio ?? '—'} · GC Basis {gm?.real_basis ? `+${gm.real_basis}` : '—'}
+              </div>
             </div>
 
             <div className="card" style={{ padding: 14 }}>
@@ -96,16 +112,6 @@ export const MarketComparePage: React.FC<Props> = ({ symbol }) => {
               </div>
               <div className="text-muted mono" style={{ fontSize: 11, marginTop: 2 }}>
                 Net {cot.items[0]?.net_contracts?.toLocaleString()} ({cot.items[0]?.report_date})
-              </div>
-            </div>
-
-            <div className="card" style={{ padding: 14 }}>
-              <div className="text-muted" style={{ fontSize: 11.5 }}>Gold Correlation (48 ชม. จริง)</div>
-              <div className="mono" style={{ fontWeight: 800, fontSize: 14, marginTop: 6 }}>
-                BTC {cross.correlations_vs_gold.BTCUSD} · EUR {cross.correlations_vs_gold.EURUSD}
-              </div>
-              <div className="mono text-muted" style={{ fontSize: 11, marginTop: 2 }}>
-                USDJPY Corr: {cross.correlations_vs_gold.USDJPY}
               </div>
             </div>
 

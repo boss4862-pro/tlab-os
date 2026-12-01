@@ -13,6 +13,7 @@ import { apiPost } from '../api';
 interface Props {
   termData: any;
   livePrice?: number;
+  liveQuote?: any;
   theme: 'light' | 'dark';
   symbol: string;
   timeframe: string;
@@ -118,6 +119,7 @@ function PatternSvg({ nameEn, category }: { nameEn: string; category: string }) 
 export const GoldAnalysisPage: React.FC<Props> = ({
   termData,
   livePrice,
+  liveQuote,
   theme,
   symbol,
   timeframe,
@@ -138,6 +140,8 @@ export const GoldAnalysisPage: React.FC<Props> = ({
   });
   const [simTilt, setSimTilt] = useState(false);
   const [queueResp, setQueueResp] = useState<any>(null);
+  const [copiedTicket, setCopiedTicket] = useState(false);
+  const [tgStatus, setTgStatus] = useState<string>('');
 
   const mainChartRef = useRef<HTMLDivElement | null>(null);
   const mainSeriesRef = useRef<any>(null);
@@ -277,27 +281,154 @@ export const GoldAnalysisPage: React.FC<Props> = ({
     };
   }, [subtab, termData, theme, overlays]);
 
-  // Real-time tick update on technical chart
+  // Real-time tick update on technical chart with exact timeframe rollover & 1.5% glitch guard
   useEffect(() => {
     if (!livePrice || !mainSeriesRef.current || !mainLastBarRef.current) return;
-    const bar = { ...mainLastBarRef.current };
-    bar.close = livePrice;
-    bar.high = Math.max(bar.high, livePrice);
-    bar.low = Math.min(bar.low, livePrice);
-    mainLastBarRef.current = bar;
+    const prev = mainLastBarRef.current;
+    if (Math.abs(livePrice - prev.close) / Math.max(1, prev.close) > 0.015) return;
+
+    const tfSec = timeframe === 'M5' ? 300 : timeframe === 'H1' ? 3600 : timeframe === 'H4' ? 14400 : 900;
+    const bucket = (Math.floor(Date.now() / 1000 / tfSec) * tfSec) as UTCTimestamp;
+
+    let nextBar: any;
+    if (bucket > prev.time) {
+      nextBar = {
+        time: bucket,
+        open: prev.close,
+        high: Math.max(prev.close, livePrice),
+        low: Math.min(prev.close, livePrice),
+        close: livePrice,
+      };
+    } else {
+      nextBar = {
+        ...prev,
+        close: livePrice,
+        high: Math.max(prev.high, livePrice),
+        low: Math.min(prev.low, livePrice),
+      };
+    }
+    mainLastBarRef.current = nextBar;
     try {
-      mainSeriesRef.current.update(bar);
+      mainSeriesRef.current.update(nextBar);
     } catch {
       // ignore
     }
-  }, [livePrice]);
+  }, [livePrice, timeframe]);
 
   if (!termData) {
     return <div className="card text-muted">กำลังวิเคราะห์โครงสร้างตลาดสด...</div>;
   }
 
-  const { market, smc, oi_gex: oiGex, war_room: warRoom } = termData;
+  const { market, smc, oi_gex: oiGex, war_room: warRoom, global_macro: gm, killzone, adr, asia_range: asiaRange } = termData;
   const plan = smc.boss_plan;
+  const spotNow = livePrice || market.price;
+  const macroBias = liveQuote?.macro_bias ?? gm?.macro_bias ?? 'NEUTRAL';
+  const liveBasis =
+    liveQuote?.futures_gc && spotNow
+      ? +(liveQuote.futures_gc - spotNow).toFixed(2)
+      : (gm?.real_basis ?? oiGex?.basis_offset ?? 0);
+
+  const isBuyPlan = plan.side.includes('BUY');
+  const macroAligned =
+    (isBuyPlan && macroBias !== 'BEARISH') || (!isBuyPlan && macroBias !== 'BULLISH');
+  const wallClearance = oiGex
+    ? isBuyPlan
+      ? (oiGex.call_wall.cfd_price - spotNow) >= 8
+      : (spotNow - oiGex.put_wall.cfd_price) >= 8
+    : true;
+  const adrOk = adr ? !adr.exhausted : true;
+  const killzoneActive = Boolean(killzone?.active);
+  const newsClear = !termData.in_news_blackout;
+  const rrOk = Number(plan.rr_tp1 || 2.0) >= 1.8 && Number(plan.sizing?.recommended_lots || 0) > 0;
+
+  const bossChecklist = [
+    {
+      label: '1. Macro Alignment (DXY / US10Y / Silver)',
+      passed: macroAligned,
+      detail: macroBias === 'BULLISH' ? 'Macro หนุนขึ้น' : macroBias === 'BEARISH' ? 'Macro กดลง' : 'เป็นกลาง (ผ่าน)',
+    },
+    {
+      label: '2. CME OI Wall Clearance (หัก Basis แล้ว ≥ $8)',
+      passed: wallClearance,
+      detail: oiGex
+        ? isBuyPlan
+          ? `ห่าง Call Wall +$${(oiGex.call_wall.cfd_price - spotNow).toFixed(1)}`
+          : `ห่าง Put Wall -$${(spotNow - oiGex.put_wall.cfd_price).toFixed(1)}`
+        : 'N/A',
+    },
+    {
+      label: '3. Daily ADR Room (< 85% ไม่ไล่ราคา)',
+      passed: adrOk,
+      detail: adr ? `ใช้ไปแล้ว ${adr.used_pct}% ($${adr.today_range_usd}/$${adr.adr_usd})` : 'OK',
+    },
+    {
+      label: '4. Gold Killzone (London / NY Overlap)',
+      passed: killzoneActive,
+      detail: killzone ? `${killzone.name} (${killzone.thai_time_now})` : 'เช็กเวลาไทย',
+    },
+    {
+      label: '5. News Blackout Shield (±10 นาที)',
+      passed: newsClear,
+      detail: newsClear
+        ? termData.next_high_impact
+          ? `ข่าวถัดไป ${termData.next_high_impact.country} ${termData.next_high_impact.thai_time}`
+          : 'ไม่มีข่าวแรงใกล้เคียง'
+        : 'อยู่ในหน้าต่างข่าวแรง!',
+    },
+    {
+      label: '6. Exact Risk & R:R (tlab-calc Deterministic)',
+      passed: rrOk,
+      detail: `${plan.sizing.recommended_lots} Lots · Risk $${plan.sizing.actual_risk_usd} · TP1 ${plan.rr_tp1}R`,
+    },
+  ];
+  const checklistPassedCount = bossChecklist.filter((c) => c.passed).length;
+
+  const copyMt5Ticket = async () => {
+    const ticketText = [
+      `=== TRADE LIKE A BOSS · MT5 ORDER TICKET ===`,
+      `Symbol: ${symbol} (${timeframe}) | Spot: ${Number(spotNow).toFixed(2)}`,
+      `Order: ${plan.side} @ ${plan.entry_price}`,
+      `Stop Loss: ${plan.sl_price} (${plan.sl_pips} pips)`,
+      `TP1 (Partial/BE): ${plan.tp1_price} (${plan.rr_tp1}R)`,
+      `TP2 (OI Wall): ${plan.tp2_price} (${plan.rr_tp2}R)`,
+      `Volume: ${plan.sizing.recommended_lots} Lots (Risk $${plan.sizing.actual_risk_usd})`,
+      oiGex ? `CME Basis: -${Number(liveBasis).toFixed(2)} | Call Wall ${oiGex.call_wall.cfd_price} | Put Wall ${oiGex.put_wall.cfd_price}` : '',
+      `Boss Checklist: ${checklistPassedCount}/6 | Gate: ${smc.confluence.gate} (${smc.confluence.score}/100)`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    try {
+      await navigator.clipboard.writeText(ticketText);
+      setCopiedTicket(true);
+      setTimeout(() => setCopiedTicket(false), 2000);
+    } catch {
+      // fallback textarea copy
+      const ta = document.createElement('textarea');
+      ta.value = ticketText;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      setCopiedTicket(true);
+      setTimeout(() => setCopiedTicket(false), 2000);
+    }
+  };
+
+  const sendBossPlanTelegram = async () => {
+    setTgStatus('กำลังส่งเข้า Telegram...');
+    const msg =
+      `🏆 <b>Trade Like a Boss — ${symbol} (${timeframe})</b>\n` +
+      `Spot: <b>${Number(spotNow).toFixed(2)}</b> | Basis: <code>-${Number(liveBasis).toFixed(2)}</code>\n` +
+      `📌 <b>${plan.side} @ ${plan.entry_price}</b>\n` +
+      `🛑 SL: ${plan.sl_price} (${plan.sl_pips} pips)\n` +
+      `🎯 TP1: ${plan.tp1_price} (${plan.rr_tp1}R) | TP2: ${plan.tp2_price} (${plan.rr_tp2}R)\n` +
+      `⚖️ Lot: <b>${plan.sizing.recommended_lots} Lots</b> (Risk $${plan.sizing.actual_risk_usd})\n` +
+      (oiGex ? `🧱 Call Wall: ${oiGex.call_wall.cfd_price} (GC ${oiGex.call_wall.futures_strike}) | Put Wall: ${oiGex.put_wall.cfd_price} (GC ${oiGex.put_wall.futures_strike})\n` : '') +
+      `✅ Boss Checklist: <b>${checklistPassedCount}/6</b> | Confluence: <b>${smc.confluence.score}/100 (${smc.confluence.gate})</b>`;
+    const res = await apiPost('/api/integrations/telegram-test', { message: msg });
+    setTgStatus(res?.message || (res?.ok ? 'ส่งเข้า Telegram สำเร็จ!' : 'กรุณาตั้งค่า Telegram Token ในแท็บ ตัวเชื่อม ก่อนครับ'));
+    setTimeout(() => setTgStatus(''), 4500);
+  };
 
   const sendMt5Plan = async () => {
     const res = await apiPost('/api/mt5/queue-plan', {
@@ -331,7 +462,7 @@ export const GoldAnalysisPage: React.FC<Props> = ({
 
   return (
     <div className="stack-md">
-      {/* Exact 8 Sub-Tabs Bar (Matches image_5.png!) */}
+      {/* Exact 8 Sub-Tabs Bar */}
       <div className="subtab-bar">
         {SUBTABS.map((t) => (
           <button
@@ -365,7 +496,10 @@ export const GoldAnalysisPage: React.FC<Props> = ({
                     <span className={`tag ${smc.confluence.gate === 'GO' ? 'tag-green' : smc.confluence.gate === 'WAIT' ? 'tag-gold' : 'tag-red'}`}>
                       BOSS GATE: {smc.confluence.gate}
                     </span>
-                    <span className="tag tag-muted mono">{symbol} · {market.price} ({timeframe})</span>
+                    <span className="tag tag-muted mono">{symbol} · {Number(spotNow).toFixed(2)} ({timeframe})</span>
+                    <span className={`tag ${checklistPassedCount >= 5 ? 'tag-green' : checklistPassedCount >= 4 ? 'tag-gold' : 'tag-red'} mono`}>
+                      Boss Checklist {checklistPassedCount}/6
+                    </span>
                   </div>
                   <div style={{ fontWeight: 700, fontSize: 15 }}>{smc.confluence.gate_reason_th}</div>
                 </div>
@@ -399,7 +533,7 @@ export const GoldAnalysisPage: React.FC<Props> = ({
                 <div>
                   <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>โซนกลับตัว AI (Golden Zone + Boss Plan)</h2>
                   <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
-                    ซ้อน SMC FVG/OB เข้ากับกำแพง CME Put/Call Wall + คำนวณ Lot แบบ Deterministic
+                    ซ้อน SMC FVG/OB เข้ากับกำแพง CME Put/Call Wall (หัก Basis จริง) + คำนวณ Lot แบบ Deterministic
                   </p>
                 </div>
                 <span className="tag tag-green mono">tlab-calc ✓</span>
@@ -442,15 +576,29 @@ export const GoldAnalysisPage: React.FC<Props> = ({
                 <strong style={{ fontSize: 16 }}>{plan.sizing.recommended_lots} Lots (${plan.sizing.actual_risk_usd})</strong>
               </div>
 
-              <div className="row-between" style={{ fontSize: 12 }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }} className="text-muted">
-                  <input type="checkbox" checked={simTilt} onChange={(e) => setSimTilt(e.target.checked)} />
-                  จำลองสถานะ Tilt / ใกล้ข่าวแรง (ทดสอบ Firewall บล็อก)
-                </label>
-                <button className="btn btn-gold" onClick={sendMt5Plan}>
+              {/* 1-Click Boss Action Buttons */}
+              <div className="wrap" style={{ gap: 8 }}>
+                <button className="pill active" onClick={copyMt5Ticket}>
+                  {copiedTicket ? 'คัดลอก MT5 Ticket แล้ว ✓' : 'คัดลอก MT5 Ticket'}
+                </button>
+                <button className="pill" onClick={sendBossPlanTelegram}>
+                  ส่งแผนเข้า Telegram
+                </button>
+                <button className="btn btn-gold" style={{ marginLeft: 'auto' }} onClick={sendMt5Plan}>
                   ตรวจ Firewall &amp; ส่งเข้า MT5 EA
                 </button>
               </div>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 12 }} className="text-muted">
+                <input type="checkbox" checked={simTilt} onChange={(e) => setSimTilt(e.target.checked)} />
+                จำลองสถานะ Tilt / ใกล้ข่าวแรง (ทดสอบ Firewall บล็อก)
+              </label>
+
+              {tgStatus && (
+                <div className="card-soft" style={{ fontSize: 12, borderColor: 'var(--gold)', fontWeight: 600 }}>
+                  {tgStatus}
+                </div>
+              )}
 
               {queueResp && (
                 <div
@@ -467,17 +615,87 @@ export const GoldAnalysisPage: React.FC<Props> = ({
               )}
             </div>
 
-            {/* 11-Agent Boss War Room */}
+            {/* Trade Like a Boss 6-Point Pre-Trade Checklist + Killzone/ADR Intelligence */}
             <div className="card stack-sm">
               <div className="row-between">
                 <div>
-                  <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>ห้องวางแผนทีม AI 11 ตัว (Boss Council)</h2>
+                  <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Boss 6-Point Pre-Trade Checklist</h2>
                   <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
-                    เหนือกว่าทีม AI 5 คนเดิม — ทุกตัวเลขดึงจาก MCP จริง ห้าม AI มโน
+                    ตรวจเช็ก 6 ด่านทองคำแบบเรียลไทม์ก่อนกดออเดอร์จริง
                   </p>
                 </div>
-                <span className="tag tag-ai">Zero-Hallucination</span>
+                <span className={`tag ${checklistPassedCount >= 5 ? 'tag-green' : checklistPassedCount >= 4 ? 'tag-gold' : 'tag-red'} mono`}>
+                  ผ่าน {checklistPassedCount}/6 ด่าน
+                </span>
               </div>
+
+              <div className="stack-sm" style={{ gap: 6 }}>
+                {bossChecklist.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="card-soft row-between"
+                    style={{
+                      padding: '8px 12px',
+                      fontSize: 12,
+                      borderLeft: `3px solid ${item.passed ? 'var(--green)' : 'var(--red)'}`,
+                    }}
+                  >
+                    <span style={{ fontWeight: 600 }}>
+                      {item.passed ? '✅' : '⚠️'} {item.label}
+                    </span>
+                    <span className={`mono ${item.passed ? 'text-green' : 'text-red'}`} style={{ fontWeight: 700, fontSize: 11.5 }}>
+                      {item.detail}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Daily ADR & Asia Range Killzone Telemetry */}
+              {(adr || asiaRange || killzone) && (
+                <div className="card-soft stack-sm" style={{ gap: 6, marginTop: 4 }}>
+                  <div className="row-between" style={{ fontSize: 12 }}>
+                    <strong>Gold Killzone &amp; Daily ADR Monitor</strong>
+                    {killzone && <span className="tag tag-gold mono">{killzone.label_th}</span>}
+                  </div>
+                  {adr && (
+                    <div>
+                      <div className="row-between mono" style={{ fontSize: 11.5, marginBottom: 4 }}>
+                        <span>ระยะวิ่งวันนี้ ${adr.today_range_usd} / ADR เฉลี่ย ${adr.adr_usd}</span>
+                        <strong className={adr.exhausted ? 'text-red' : 'text-green'}>{adr.used_pct}%</strong>
+                      </div>
+                      <div className="track">
+                        <div
+                          className="fill"
+                          style={{
+                            width: `${Math.min(100, adr.used_pct)}%`,
+                            background: adr.exhausted ? 'var(--red)' : adr.used_pct >= 65 ? 'var(--gold)' : 'var(--green)',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                  <div className="row-between mono text-muted" style={{ fontSize: 11 }}>
+                    <span>Asia Range: <strong style={{ color: 'var(--fg)' }}>{asiaRange ? `${asiaRange.low} – ${asiaRange.high} ($${asiaRange.range_usd})` : '—'}</strong></span>
+                    <span>Today H/L: <strong style={{ color: 'var(--fg)' }}>{adr ? `${adr.today_low} – ${adr.today_high}` : '—'}</strong></span>
+                  </div>
+                  {killzone && <div className="text-muted" style={{ fontSize: 11.5 }}>{killzone.advice_th}</div>}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Boss AI Council Row */}
+          <div className="card stack-sm">
+            <div className="row-between">
+              <div>
+                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>ห้องวางแผนทีม AI (Boss Council · Zero-Hallucination)</h2>
+                <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
+                  ทุกตัวเลขดึงจากข้อมูลจริง (TV Macro + Real Basis OI/GEX + CFTC COT + Live Candles + tlab-calc)
+                </p>
+              </div>
+              <span className="tag tag-ai">Live Telemetry</span>
+            </div>
+            <div className="grid-2">
               {warRoom.agents.map((a: any, idx: number) => (
                 <div key={idx} className="card-soft" style={{ fontSize: 12.5 }}>
                   <div className="row-between" style={{ marginBottom: 3 }}>

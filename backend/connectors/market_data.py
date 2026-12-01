@@ -100,13 +100,171 @@ async def fetch_live_quotes() -> dict[str, dict[str, Any]]:
     except Exception:
         pass
 
+    xau_q = xau or {"symbol": "XAUUSD", "bid": 3636.0, "ask": 3636.3, "price": 3636.15, "spread": 0.3, "spread_points": 30.0, "source": "Fallback"}
+    macro = await fetch_global_macro_spot()
+    if macro.get("spot_xau"):
+        # If Swissquote failed or drifted >$15 from OANDA spot, prefer live OANDA Spot close
+        if xau_q.get("source") == "Fallback" or abs(xau_q["price"] - macro["spot_xau"]) > 15.0:
+            xau_q["price"] = macro["spot_xau"]
+            xau_q["bid"] = round(macro["spot_xau"] - 0.12, 2)
+            xau_q["ask"] = round(macro["spot_xau"] + 0.12, 2)
+            xau_q["source"] = "OANDA:XAUUSD Spot Live"
+    if macro.get("futures_gc"):
+        xau_q["futures_gc"] = macro["futures_gc"]
+        xau_q["real_basis"] = round(macro["futures_gc"] - xau_q["price"], 2)
+    xau_q["dxy"] = macro.get("dxy")
+    xau_q["us10y"] = macro.get("us10y")
+    xau_q["vix"] = macro.get("vix")
+    xau_q["silver"] = macro.get("silver")
+    xau_q["gold_silver_ratio"] = macro.get("gold_silver_ratio")
+    xau_q["macro_bias"] = macro.get("macro_bias")
+    xau_q["macro_verdict_th"] = macro.get("macro_verdict_th")
+    xau_q["ts"] = int(time.time() * 1000)
+
     quotes = {
-        "XAUUSD": xau or {"symbol": "XAUUSD", "bid": 3648.9, "ask": 3649.1, "price": 3649.0, "spread": 0.2, "spread_points": 20.0, "source": "Fallback"},
-        "EURUSD": eur or {"symbol": "EURUSD", "bid": 1.0842, "ask": 1.0843, "price": 1.08425, "spread": 0.0001, "spread_points": 10.0, "source": "Fallback"},
+        "XAUUSD": xau_q,
+        "EURUSD": eur or {"symbol": "EURUSD", "bid": 1.0915, "ask": 1.0916, "price": 1.09155, "spread": 0.0001, "spread_points": 10.0, "source": "Fallback"},
         "USDJPY": jpy or {"symbol": "USDJPY", "bid": 152.40, "ask": 152.42, "price": 152.41, "spread": 0.02, "spread_points": 20.0, "source": "Fallback"},
-        "BTCUSD": btc or {"symbol": "BTCUSD", "bid": 59450.0, "ask": 59460.0, "price": 59455.0, "spread": 10.0, "spread_points": 10.0, "source": "Fallback"},
+        "BTCUSD": btc or {"symbol": "BTCUSD", "bid": 60200.0, "ask": 60210.0, "price": 60205.0, "spread": 10.0, "spread_points": 10.0, "source": "Fallback"},
     }
     return _cache_set("live_quotes_all", quotes)
+
+
+async def fetch_global_macro_spot() -> dict[str, Any]:
+    cached = _cache_get("tv_global_macro_spot", ttl=2.0)
+    if cached is not None:
+        return cached
+    out: dict[str, Any] = {
+        "spot_xau": None,
+        "futures_gc": None,
+        "real_basis": None,
+        "dxy": {"price": 104.35, "change_pct": 0.0},
+        "us10y": {"price": 4.50, "change_pct": 0.0},
+        "vix": {"price": 18.0, "change_pct": 0.0},
+        "silver": {"price": 38.0, "change_pct": 0.0},
+        "gold_silver_ratio": None,
+        "macro_bias": "NEUTRAL",
+        "macro_verdict_th": "Macro Mixed (ปัจจัยมหภาคทรงตัว — โฟกัสกำแพง OI & โครงสร้าง)",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=5.0, headers=HEADERS) as client:
+            r = await client.post(
+                "https://scanner.tradingview.com/global/scan",
+                json={
+                    "symbols": {"tickers": ["OANDA:XAUUSD", "TVC:GOLD", "COMEX:GC1!", "TVC:DXY", "TVC:US10Y", "TVC:VIX", "TVC:SILVER"], "query": {"types": []}},
+                    "columns": ["close", "change", "high", "low", "open"],
+                },
+            )
+            if r.status_code == 200:
+                rows = {row["s"]: row["d"] for row in r.json().get("data", []) if row.get("d")}
+                spot_row = rows.get("OANDA:XAUUSD") if (rows.get("OANDA:XAUUSD") and rows["OANDA:XAUUSD"][0]) else rows.get("TVC:GOLD")
+                if spot_row and spot_row[0]:
+                    out["spot_xau"] = round(float(spot_row[0]), 2)
+                if "COMEX:GC1!" in rows and rows["COMEX:GC1!"][0]:
+                    out["futures_gc"] = round(float(rows["COMEX:GC1!"][0]), 2)
+                if out["spot_xau"] and out["futures_gc"]:
+                    out["real_basis"] = round(out["futures_gc"] - out["spot_xau"], 2)
+                for key, sym in [("dxy", "TVC:DXY"), ("us10y", "TVC:US10Y"), ("vix", "TVC:VIX"), ("silver", "TVC:SILVER")]:
+                    if sym in rows and rows[sym][0] is not None:
+                        out[key] = {"price": round(float(rows[sym][0]), 3), "change_pct": round(float(rows[sym][1] or 0), 2)}
+                if out["spot_xau"] and out["silver"]["price"]:
+                    out["gold_silver_ratio"] = round(out["spot_xau"] / out["silver"]["price"], 2)
+
+                score = 0
+                if out["dxy"]["change_pct"] < -0.05:
+                    score += 1
+                elif out["dxy"]["change_pct"] > 0.1:
+                    score -= 1
+                if out["us10y"]["change_pct"] < -0.2:
+                    score += 1
+                elif out["us10y"]["change_pct"] > 0.3:
+                    score -= 1
+                if out["silver"]["change_pct"] > 0.3:
+                    score += 1
+                elif out["silver"]["change_pct"] < -0.3:
+                    score -= 1
+                if out["vix"]["change_pct"] > 2.0:
+                    score += 1
+                out["macro_bias"] = "BULLISH" if score >= 1 else ("BEARISH" if score <= -1 else "NEUTRAL")
+                out["macro_verdict_th"] = (
+                    "Macro Tailwind (หนุนทองคำขึ้น — DXY/Yield อ่อน หรือโลหะมีค่านำ)"
+                    if out["macro_bias"] == "BULLISH"
+                    else (
+                        "Macro Headwind (กดดันทองคำ — DXY หรือ US10Y แข็งตัว)"
+                        if out["macro_bias"] == "BEARISH"
+                        else "Macro Mixed (ปัจจัยมหภาคทรงตัว — โฟกัสกำแพง OI & โครงสร้าง)"
+                    )
+                )
+    except Exception:
+        pass
+    return _cache_set("tv_global_macro_spot", out)
+
+
+def compute_gold_session_intel(candles: list[dict[str, Any]]) -> dict[str, Any]:
+    """Computes live Thai-Time Gold Killzone, Asia Range High/Low, and Daily ADR Exhaustion %."""
+    now_th = datetime.now(THAI_TZ)
+    hr = now_th.hour
+    if 6 <= hr < 13:
+        kz = {"name": "Asian Range", "label_th": "กรอบเอเชีย (06:00–13:00 น.)", "active": False, "grade": "ACCUMULATION", "advice_th": "สะสมสภาพคล่อง Asia High/Low — รอ London กวาด Liquidity ก่อนเข้าจริง"}
+    elif 13 <= hr < 17:
+        kz = {"name": "London Open Killzone", "label_th": "London Killzone (13:00–17:00 น.)", "active": True, "grade": "PRIME", "advice_th": "โซนทำเงินรอบแรก! จับตาการกวาด Asia High/Low แล้วกลับตัวเข้า FVG"}
+    elif 19 <= hr < 23:
+        kz = {"name": "NY Overlap Killzone", "label_th": "NY Overlap Killzone (19:00–23:00 น.)", "active": True, "grade": "PRIME", "advice_th": "ช่วงทองคำวิ่งแรงที่สุดของวัน! โฟกัส CME OI Wall + ข่าวสหรัฐฯ"}
+    elif hr == 23 or hr == 0:
+        kz = {"name": "London Close", "label_th": "London Close (23:00–01:00 น.)", "active": True, "grade": "REVERSAL", "advice_th": "ช่วงปิดตลาดลอนดอน มักเกิดการย่อทำกำไรหรือกลับตัวหาก ADR เต็ม"}
+    else:
+        kz = {"name": "Off-Session", "label_th": "นอกช่วง Killzone", "active": False, "grade": "QUIET", "advice_th": "สภาพคล่องบาง — ลดขนาด Lot หรือรอเปิดรอบถัดไป"}
+
+    # Group candles by Thai calendar day to compute real ADR and today's range + Asia Range (06:00-13:00 TH)
+    by_day: dict[str, dict[str, float]] = {}
+    asia_highs: list[float] = []
+    asia_lows: list[float] = []
+    today_key = now_th.strftime("%Y-%m-%d")
+    for c in candles:
+        dt_th = datetime.fromtimestamp(c["time"], tz=THAI_TZ)
+        dk = dt_th.strftime("%Y-%m-%d")
+        if dk not in by_day:
+            by_day[dk] = {"high": c["high"], "low": c["low"]}
+        else:
+            by_day[dk]["high"] = max(by_day[dk]["high"], c["high"])
+            by_day[dk]["low"] = min(by_day[dk]["low"], c["low"])
+        if dk == today_key and 6 <= dt_th.hour < 13:
+            asia_highs.append(c["high"])
+            asia_lows.append(c["low"])
+
+    day_ranges = [v["high"] - v["low"] for k, v in by_day.items() if k != today_key and (v["high"] - v["low"]) > 0]
+    today_box = by_day.get(today_key) or (by_day[sorted(by_day.keys())[-1]] if by_day else {"high": 0.0, "low": 0.0})
+    today_range = round(max(0.0, today_box["high"] - today_box["low"]), 2)
+    # Estimate ADR from multi-day spans or fallback to 24h rolling window * 1.15
+    if day_ranges:
+        adr_usd = round(max(18.0, sum(day_ranges) / len(day_ranges)), 2)
+    else:
+        recent_hi = max((c["high"] for c in candles[-96:]), default=0.0)
+        recent_lo = min((c["low"] for c in candles[-96:]), default=0.0)
+        adr_usd = round(max(25.0, recent_hi - recent_lo), 2)
+
+    adr_used_pct = round(min(180.0, (today_range / max(1.0, adr_usd)) * 100.0), 1)
+    asia_high = round(max(asia_highs), 2) if asia_highs else round(today_box["high"], 2)
+    asia_low = round(min(asia_lows), 2) if asia_lows else round(today_box["low"], 2)
+
+    return {
+        "killzone": {**kz, "thai_time_now": now_th.strftime("%H:%M น.")},
+        "adr": {
+            "adr_usd": adr_usd,
+            "today_range_usd": today_range,
+            "today_high": round(today_box["high"], 2),
+            "today_low": round(today_box["low"], 2),
+            "used_pct": adr_used_pct,
+            "exhausted": adr_used_pct >= 85.0,
+            "status_th": "ADR ใกล้เต็ม (≥85%) — ห้ามไล่ราคา ระวังย่อกลับ!" if adr_used_pct >= 85.0 else "ยังมีระยะวิ่งเหลือ (Room to Run)",
+        },
+        "asia_range": {
+            "high": asia_high,
+            "low": asia_low,
+            "range_usd": round(max(0.0, asia_high - asia_low), 2),
+        },
+    }
+
 
 
 def _okx_bar(tf: str) -> str:

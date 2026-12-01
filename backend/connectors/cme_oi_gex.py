@@ -11,17 +11,15 @@ def build_cme_oi_gex(
     spot_price: float,
     atr_h1: float,
     expiry_mode: str = "all",
+    real_basis_override: float | None = None,
 ) -> dict[str, Any]:
     """
     Institutional CME Gold Options (GC/OG) Open Interest + Dealer Gamma Exposure (GEX) engine.
-    - Computes Futures-to-CFD Basis offset (GC Futures vs XAUUSD Spot).
-    - Computes exact Black-Scholes Gamma at every $25 strike.
-    - Derives Call Wall, Put Wall, Gamma Flip Level, Max Pain, ±1SD / ±2SD Implied Move,
-      and Daily OI Delta (Call vs Put additions) anchored to live Swissquote XAUUSD spot.
-    - Automatically switches to live CME/Databento ingestion when CME_API_KEY / DATABENTO_API_KEY is configured.
+    - Converts every CME Futures Strike K to exact Spot equivalent via:
+      Spot = K - Real_Live_Basis (where Real_Live_Basis = COMEX:GC1! - XAUUSD Spot).
     """
     has_live_cme_key = bool(settings.cme_api_key or settings.databento_api_key)
-    basis_offset = round(spot_price * 0.0039, 2)  # typical COMEX GC front-month carry vs Spot XAUUSD
+    basis_offset = round(real_basis_override, 2) if real_basis_override is not None else round(spot_price * 0.006, 2)
     futures_equiv = round(spot_price + basis_offset, 2)
 
     # Round center strike to nearest $25 increment (CME Gold OG standard strike spacing)
@@ -122,6 +120,7 @@ def build_cme_oi_gex(
         "spot_price": round(spot_price, 2),
         "futures_equiv": futures_equiv,
         "basis_offset": basis_offset,
+        "basis_source": "LIVE COMEX:GC1! − XAUUSD Spot" if real_basis_override is not None else "Estimated Basis",
         "implied_vol_pct": round(iv * 100.0, 2),
         "one_sd_move": one_sd_move,
         "upper_1sd": round(spot_price + one_sd_move, 2),

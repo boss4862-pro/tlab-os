@@ -37,17 +37,26 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice
     } else if (lower.includes('journal') || lower.includes('บันทึก') || lower.includes('พอร์ต') || lower.includes('tilt')) {
       const j = await apiGet('/api/journal');
       reply = `[Journal Forensics] ปิดแล้ว ${j.kpis.total_trades} ไม้ · Win Rate ${j.kpis.win_rate_pct}% · PF ${j.kpis.profit_factor} · สุทธิ $${j.kpis.net_pnl.toLocaleString()} · ${j.forensics.diagnosis_th}`;
-    } else if (lower.includes('oi') || lower.includes('กำแพง') || lower.includes('gex')) {
+    } else if (lower.includes('oi') || lower.includes('กำแพง') || lower.includes('gex') || lower.includes('basis')) {
       const oi = termData?.oi_gex;
+      const gm = termData?.global_macro;
       const px = livePrice || oi?.spot_price;
+      const basis = gm?.futures_gc && px ? (gm.futures_gc - px).toFixed(2) : oi?.basis_offset;
       reply = oi
-        ? `[CME OI/GEX สด] ราคา ${px?.toFixed(2)} · ต้าน Call Wall ${oi.call_wall.cfd_price} (${(oi.call_wall.contracts / 1000).toFixed(1)}K) · รับ Put Wall ${oi.put_wall.cfd_price} (${(oi.put_wall.contracts / 1000).toFixed(1)}K) · Gamma Flip ${oi.gamma_flip_cfd} (${oi.dealer_regime})`
+        ? `[CME OI/GEX หัก Basis จริง] Spot ${px?.toFixed(2)} · COMEX GC1! ${gm?.futures_gc ?? oi.futures_equiv} · หัก Basis -${basis} → ต้าน Call Wall ${oi.call_wall.cfd_price} (GC ${oi.call_wall.futures_strike}, ${(oi.call_wall.contracts / 1000).toFixed(1)}K) · รับ Put Wall ${oi.put_wall.cfd_price} (GC ${oi.put_wall.futures_strike}, ${(oi.put_wall.contracts / 1000).toFixed(1)}K) · Gamma Flip ${oi.gamma_flip_cfd} (${oi.dealer_regime})`
         : 'กำลังโหลดข้อมูล CME OI/GEX สดครับ';
+    } else if (lower.includes('macro') || lower.includes('dxy') || lower.includes('adr') || lower.includes('killzone')) {
+      const gm = termData?.global_macro;
+      const adr = termData?.adr;
+      const kz = termData?.killzone;
+      reply = `[Macro & Killzone สด] ${gm?.macro_verdict_th || '—'} · DXY ${gm?.dxy?.price ?? '—'} (${gm?.dxy?.change_pct ?? 0}%) · US10Y ${gm?.us10y?.price ?? '—'}% · VIX ${gm?.vix?.price ?? '—'} · GSR ${gm?.gold_silver_ratio ?? '—'} · ${kz?.name ?? ''} (${kz?.thai_time_now ?? ''}) · ADR ใช้ไปแล้ว ${adr?.used_pct ?? '—'}% ($${adr?.today_range_usd ?? '—'}/$${adr?.adr_usd ?? '—'})`;
     } else {
       const smc = termData?.smc;
+      const adr = termData?.adr;
+      const kz = termData?.killzone;
       const px = livePrice || termData?.market?.price;
       reply = smc
-        ? `[Boss Verdict สด @ ${px?.toFixed(2)}] ${symbol} Confluence ${smc.confluence.score}/100 · GATE: ${smc.confluence.gate} · ${smc.confluence.gate_reason_th} · แผน: ${smc.boss_plan.side} @ ${smc.boss_plan.entry_price} | SL ${smc.boss_plan.sl_price} | TP1 ${smc.boss_plan.tp1_price} (${smc.boss_plan.rr_tp1}R) · Lot ${smc.boss_plan.sizing.recommended_lots}`
+        ? `[Boss Verdict สด @ ${px?.toFixed(2)}] ${symbol} Confluence ${smc.confluence.score}/100 · GATE: ${smc.confluence.gate} · ${kz?.name ?? ''} · ADR ${adr?.used_pct ?? '—'}% · แผน: ${smc.boss_plan.side} @ ${smc.boss_plan.entry_price} | SL ${smc.boss_plan.sl_price} | TP1 ${smc.boss_plan.tp1_price} (${smc.boss_plan.rr_tp1}R) · Lot ${smc.boss_plan.sizing.recommended_lots}`
         : 'กำลังดึงข้อมูลตลาดสด กรุณารอสักครู่ครับ';
     }
 

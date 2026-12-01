@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Moon, RefreshCw, Sun, TrendingUp } from 'lucide-react';
 import { apiGet, connectLiveQuotes } from './api';
+import { getBrokerOffset } from './cloudFallback';
 import { OiWallPage } from './components/OiWallPage';
 import { GoldAnalysisPage } from './components/GoldAnalysisPage';
 import { MarketComparePage } from './components/MarketComparePage';
@@ -34,7 +35,8 @@ export function App() {
 
   const loadTerminal = (sym = symbol, tf = timeframe, exp = expiryMode) => {
     setLoading(true);
-    apiGet(`/api/terminal?symbol=${sym}&timeframe=${tf}&expiry_mode=${exp}`)
+    const offset = getBrokerOffset();
+    apiGet(`/api/terminal?symbol=${sym}&timeframe=${tf}&expiry_mode=${exp}&broker_offset=${offset}`)
       .then(setTermData)
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -48,6 +50,21 @@ export function App() {
   const xauPrice = xau?.price ?? termData?.market?.price;
   const xauDir = xau?.dir;
   const tickClock = xau?.ts ? new Date(xau.ts).toLocaleTimeString('th-TH', { hour12: false }) : '';
+
+  const gm = termData?.global_macro;
+  const futuresGc = xau?.futures_gc ?? gm?.futures_gc;
+  const liveBasis =
+    futuresGc && xauPrice
+      ? +(futuresGc - Number(xauPrice)).toFixed(2)
+      : (xau?.real_basis ?? gm?.real_basis ?? termData?.oi_gex?.basis_offset);
+  const dxy = xau?.dxy ?? gm?.dxy;
+  const us10y = xau?.us10y ?? gm?.us10y;
+  const vix = xau?.vix ?? gm?.vix;
+  const silver = xau?.silver ?? gm?.silver;
+  const gsr = xau?.gold_silver_ratio ?? gm?.gold_silver_ratio;
+  const macroBias = xau?.macro_bias ?? gm?.macro_bias;
+  const killzone = termData?.killzone;
+  const adr = termData?.adr;
 
   return (
     <div>
@@ -128,17 +145,107 @@ export function App() {
         </div>
       </header>
 
+      {/* Institutional Gold Macro, Real Futures–Spot Basis & Killzone Strip */}
+      <div className="macro-strip">
+        <div className="macro-strip-inner mono">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {futuresGc && (
+              <span className="macro-chip" title="COMEX Gold Futures หน้าปัจจุบันเทียบกับ XAU/USD Spot">
+                <span className="text-muted">COMEX GC1!</span>
+                <strong>{Number(futuresGc).toFixed(2)}</strong>
+                {liveBasis !== undefined && liveBasis !== null && (
+                  <span className="text-gold" style={{ fontWeight: 700 }}>
+                    Basis {Number(liveBasis) >= 0 ? `+${Number(liveBasis).toFixed(2)}` : Number(liveBasis).toFixed(2)}
+                  </span>
+                )}
+              </span>
+            )}
+            {dxy && (
+              <span className="macro-chip" title="US Dollar Index (DXY อ่อน = หนุนทองคำขึ้น)">
+                <span className="text-muted">DXY</span>
+                <strong>{Number(dxy.price).toFixed(2)}</strong>
+                <span className={dxy.change_pct <= 0 ? 'text-green' : 'text-red'}>
+                  {dxy.change_pct >= 0 ? '+' : ''}{dxy.change_pct}%
+                </span>
+              </span>
+            )}
+            {us10y && (
+              <span className="macro-chip" title="US 10-Year Yield (บอนด์ยีลด์ลด = บวกต่อทองคำ)">
+                <span className="text-muted">US10Y</span>
+                <strong>{Number(us10y.price).toFixed(2)}%</strong>
+                <span className={us10y.change_pct <= 0 ? 'text-green' : 'text-red'}>
+                  {us10y.change_pct >= 0 ? '+' : ''}{us10y.change_pct}%
+                </span>
+              </span>
+            )}
+            {vix && (
+              <span className="macro-chip" title="CBOE VIX Fear Index">
+                <span className="text-muted">VIX</span>
+                <strong>{Number(vix.price).toFixed(2)}</strong>
+              </span>
+            )}
+            {silver && (
+              <span className="macro-chip" title="XAG/USD Silver & Gold/Silver Ratio">
+                <span className="text-muted">XAG</span>
+                <strong>{Number(silver.price).toFixed(2)}</strong>
+                {gsr && <span className="text-muted">GSR {gsr}</span>}
+              </span>
+            )}
+            {macroBias && (
+              <span className={`tag ${macroBias === 'BULLISH' ? 'tag-green' : macroBias === 'BEARISH' ? 'tag-red' : 'tag-muted'}`} style={{ fontSize: 10.5 }}>
+                {macroBias === 'BULLISH' ? 'Macro หนุนทอง ↑' : macroBias === 'BEARISH' ? 'Macro กดดันทอง ↓' : 'Macro ทรงตัว'}
+              </span>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {killzone && (
+              <span
+                className={`macro-chip`}
+                style={{
+                  borderColor: killzone.active ? 'var(--gold)' : 'var(--border)',
+                  background: killzone.active ? 'var(--gold-soft)' : 'var(--surface)',
+                }}
+                title={killzone.advice_th}
+              >
+                <span className="dot" style={{ background: killzone.active ? 'var(--green)' : 'var(--muted)' }} />
+                <strong>{killzone.name}</strong>
+                <span className="text-muted">{killzone.thai_time_now}</span>
+              </span>
+            )}
+            {adr && (
+              <span
+                className="macro-chip"
+                style={{
+                  borderColor: adr.exhausted ? 'var(--red)' : 'var(--border)',
+                  background: adr.exhausted ? 'var(--red-soft)' : 'var(--surface)',
+                }}
+                title={adr.status_th}
+              >
+                <span className="text-muted">ADR</span>
+                <strong className={adr.exhausted ? 'text-red' : 'text-green'}>{adr.used_pct}%</strong>
+                <span className="text-muted">(${adr.today_range_usd}/${adr.adr_usd})</span>
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
       <main className="page-wrap">
         {page === 'oi' && (
           <OiWallPage
             market={termData?.market}
             oiGex={termData?.oi_gex}
             livePrice={quotes.XAUUSD?.price}
+            liveQuote={quotes.XAUUSD}
+            globalMacro={termData?.global_macro}
+            asiaRange={termData?.asia_range}
             theme={theme}
             timeframe={timeframe}
             expiryMode={expiryMode}
             onTimeframeChange={setTimeframe}
             onExpiryChange={setExpiryMode}
+            onRefreshTerminal={() => loadTerminal()}
           />
         )}
 
@@ -146,6 +253,7 @@ export function App() {
           <GoldAnalysisPage
             termData={termData}
             livePrice={quotes[symbol]?.price}
+            liveQuote={quotes[symbol]}
             theme={theme}
             symbol={symbol}
             timeframe={timeframe}
@@ -166,3 +274,4 @@ export function App() {
 }
 
 export default App;
+

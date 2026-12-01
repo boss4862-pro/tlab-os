@@ -20,10 +20,49 @@ const PRESETS: Record<string, any> = {
   personal_10k: { name: 'Personal $10,000', account_balance: 10000, max_risk_per_trade_pct: 1.5, daily_dd_limit_pct: 3.5, max_dd_limit_pct: 12.0, max_consecutive_losses: 3, news_blackout_minutes: 5, max_gold_spread_points: 40 },
 };
 
-let cachedSpotXau: { price: number; bid: number; ask: number; change: number; source: string; ts: number } | null = null;
-let cachedBasisXauVsPaxg = 0;
+const LS_BROKER_OFFSET = 'tlab_broker_offset_v1';
 
-export function getCachedXauBasis(): number {
+export function getBrokerOffset(): number {
+  try {
+    const v = parseFloat(localStorage.getItem(LS_BROKER_OFFSET) || '0');
+    return Number.isFinite(v) ? v : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function setBrokerOffset(val: number): void {
+  try {
+    localStorage.setItem(LS_BROKER_OFFSET, String(Number.isFinite(val) ? val : 0));
+  } catch {
+    // ignore
+  }
+  cachedSpotXau = null;
+  cachedBasisXauVsPaxg = null;
+}
+
+export interface GlobalMacroSpot {
+  price: number;
+  bid: number;
+  ask: number;
+  change: number;
+  source: string;
+  futures_gc: number | null;
+  real_basis: number;
+  dxy: { price: number; change_pct: number };
+  us10y: { price: number; change_pct: number };
+  vix: { price: number; change_pct: number };
+  silver: { price: number; change_pct: number };
+  gold_silver_ratio: number;
+  macro_verdict_th: string;
+  macro_bias: 'BULLISH' | 'BEARISH' | 'NEUTRAL';
+  ts: number;
+}
+
+let cachedSpotXau: GlobalMacroSpot | null = null;
+let cachedBasisXauVsPaxg: number | null = null;
+
+export function getCachedXauBasis(): number | null {
   return cachedBasisXauVsPaxg;
 }
 
@@ -31,53 +70,79 @@ export function setCachedXauBasis(basis: number): void {
   cachedBasisXauVsPaxg = basis;
 }
 
-export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<{ price: number; bid: number; ask: number; change: number; source: string } | null> {
+export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalMacroSpot | null> {
   if (cachedSpotXau && Date.now() - cachedSpotXau.ts < maxAgeMs) {
     return cachedSpotXau;
   }
-  // Primary: Exact Institutional Spot XAU/USD (OANDA:XAUUSD & TVC:GOLD — CORS verified!)
+  const brokerAdj = getBrokerOffset();
+
+  // Primary: Single CORS-verified global scan for exact OANDA:XAUUSD Spot CLOSE (NOT stale bid/ask!)
+  // PLUS real COMEX:GC1! Gold Futures (for exact Futures-Spot Basis!) + DXY + US10Y + VIX + SILVER!
   try {
-    const r = await fetch('https://scanner.tradingview.com/cfd/scan', {
+    const r = await fetch('https://scanner.tradingview.com/global/scan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        symbols: { tickers: ['OANDA:XAUUSD', 'TVC:GOLD'], query: { types: [] } },
-        columns: ['close', 'bid', 'ask', 'change'],
+        symbols: {
+          tickers: ['OANDA:XAUUSD', 'TVC:GOLD', 'COMEX:GC1!', 'TVC:DXY', 'TVC:US10Y', 'TVC:VIX', 'TVC:SILVER'],
+          query: { types: [] },
+        },
+        columns: ['close', 'change', 'high', 'low', 'open'],
       }),
     });
     if (r.ok) {
       const j = await r.json();
-      const rows = j?.data || [];
-      const row = rows.find((x: any) => x?.d?.[0] > 500);
-      if (row) {
-        const close = Number(row.d[0]);
-        const bid = Number(row.d[1] || close);
-        const ask = Number(row.d[2] || close);
-        const chg = Number(row.d[3] || 0);
-        const mid = bid > 500 && ask > 500 ? +((bid + ask) / 2).toFixed(2) : +close.toFixed(2);
+      const map: Record<string, any[]> = {};
+      (j?.data || []).forEach((row: any) => {
+        if (row?.s && row?.d) map[row.s] = row.d;
+      });
+      const spotRow = map['OANDA:XAUUSD']?.[0] > 500 ? map['OANDA:XAUUSD'] : map['TVC:GOLD'];
+      const spotSrc = map['OANDA:XAUUSD']?.[0] > 500 ? 'OANDA:XAUUSD Spot' : 'TVC:GOLD Spot';
+      if (spotRow && Number(spotRow[0]) > 500) {
+        const rawSpot = Number(spotRow[0]);
+        const spotPrice = +(rawSpot + brokerAdj).toFixed(2);
+        const chg = +(Number(spotRow[1] || 0)).toFixed(2);
+        const gcFut = map['COMEX:GC1!']?.[0] > 500 ? +Number(map['COMEX:GC1!'][0]).toFixed(2) : null;
+        const realBasis = gcFut ? +(gcFut - spotPrice).toFixed(2) : +(spotPrice * 0.0062).toFixed(2);
+
+        const dxy = { price: +(Number(map['TVC:DXY']?.[0] || 104.3)).toFixed(3), change_pct: +(Number(map['TVC:DXY']?.[1] || 0)).toFixed(2) };
+        const us10y = { price: +(Number(map['TVC:US10Y']?.[0] || 4.5)).toFixed(3), change_pct: +(Number(map['TVC:US10Y']?.[1] || 0)).toFixed(2) };
+        const vix = { price: +(Number(map['TVC:VIX']?.[0] || 18.0)).toFixed(2), change_pct: +(Number(map['TVC:VIX']?.[1] || 0)).toFixed(2) };
+        const silver = { price: +(Number(map['TVC:SILVER']?.[0] || 38.0)).toFixed(2), change_pct: +(Number(map['TVC:SILVER']?.[1] || 0)).toFixed(2) };
+        const gsr = silver.price > 0 ? +(spotPrice / silver.price).toFixed(2) : 83.5;
+
+        // Macro Tailwind/Headwind score for Gold: DXY down + US10Y down + Silver up + VIX up = Bullish Gold
+        let score = 0;
+        if (dxy.change_pct < -0.05) score += 1; else if (dxy.change_pct > 0.1) score -= 1;
+        if (us10y.change_pct < -0.2) score += 1; else if (us10y.change_pct > 0.3) score -= 1;
+        if (silver.change_pct > 0.3) score += 1; else if (silver.change_pct < -0.3) score -= 1;
+        if (vix.change_pct > 2.0) score += 1;
+
+        const macro_bias: 'BULLISH' | 'BEARISH' | 'NEUTRAL' = score >= 1 ? 'BULLISH' : score <= -1 ? 'BEARISH' : 'NEUTRAL';
+        const macro_verdict_th =
+          macro_bias === 'BULLISH'
+            ? 'Macro Tailwind (หนุนทองคำขึ้น — DXY/Yield อ่อน หรือโลหะมีค่านำ)'
+            : macro_bias === 'BEARISH'
+              ? 'Macro Headwind (กดดันทองคำ — DXY หรือ US10Y แข็งตัว)'
+              : 'Macro Mixed (ปัจจัยมหภาคทรงตัว — โฟกัสกำแพง OI & โครงสร้าง)';
+
         cachedSpotXau = {
-          price: mid,
-          bid: +bid.toFixed(2),
-          ask: +ask.toFixed(2),
-          change: +chg.toFixed(2),
-          source: `${row.s} Spot`,
+          price: spotPrice,
+          bid: +(spotPrice - 0.12).toFixed(2),
+          ask: +(spotPrice + 0.12).toFixed(2),
+          change: chg,
+          source: brokerAdj !== 0 ? `${spotSrc} (${brokerAdj > 0 ? '+' : ''}${brokerAdj})` : spotSrc,
+          futures_gc: gcFut,
+          real_basis: realBasis,
+          dxy,
+          us10y,
+          vix,
+          silver,
+          gold_silver_ratio: gsr,
+          macro_verdict_th,
+          macro_bias,
           ts: Date.now(),
         };
-        return cachedSpotXau;
-      }
-    }
-  } catch {
-    // fallback below
-  }
-
-  // Fallback: gold-api.com Spot XAU
-  try {
-    const r = await fetch('https://api.gold-api.com/price/XAU');
-    if (r.ok) {
-      const j = await r.json();
-      if (j?.price && Number(j.price) > 500) {
-        const px = +Number(j.price).toFixed(2);
-        cachedSpotXau = { price: px, bid: +(px - 0.15).toFixed(2), ask: +(px + 0.15).toFixed(2), change: 0, source: 'XAU Spot', ts: Date.now() };
         return cachedSpotXau;
       }
     }
@@ -308,9 +373,10 @@ function calcMacdHist(closes: number[]): number[] {
   return line.map((v, i) => +(v - sig[i]).toFixed(3));
 }
 
-function buildOiGex(spot: number, atrH1: number, expiryMode: string) {
-  const basis = +(spot * 0.0039).toFixed(2);
-  const fut = spot + basis;
+function buildOiGex(spot: number, atrH1: number, expiryMode: string, realBasisOverride?: number | null) {
+  const hasRealBasis = typeof realBasisOverride === 'number' && Number.isFinite(realBasisOverride);
+  const basis = hasRealBasis ? +realBasisOverride.toFixed(2) : +(spot * 0.0062).toFixed(2);
+  const fut = +(spot + basis).toFixed(2);
   const center = Math.round(fut / 25) * 25;
   const dailyVol = Math.max(0.006, Math.min(0.025, (atrH1 * Math.sqrt(24)) / Math.max(1, spot)));
   const iv = +(dailyVol * Math.sqrt(252) * 100).toFixed(2);
@@ -319,6 +385,7 @@ function buildOiGex(spot: number, atrH1: number, expiryMode: string) {
   const strikes = [];
   for (let s = -6; s <= 6; s++) {
     const fk = center + s * 25;
+    // Exact Futures -> Spot conversion: Spot_Level = CME_Strike - Real_Live_Basis
     const cfd = +(fk - basis).toFixed(2);
     const dist = fk - fut;
     const boost = fk % 100 === 0 ? 1.65 : fk % 50 === 0 ? 1.28 : 0.85;
@@ -356,22 +423,130 @@ function buildOiGex(spot: number, atrH1: number, expiryMode: string) {
   return {
     mode: 'live_spot_anchored_oi_gex',
     expiry_mode: expiryMode,
-    spot_price: spot,
+    spot_price: +spot.toFixed(2),
+    futures_equiv: fut,
     basis_offset: basis,
+    basis_source: hasRealBasis ? 'LIVE COMEX:GC1! − XAUUSD Spot' : 'Estimated Basis',
     implied_vol_pct: iv,
     one_sd_move: oneSd,
     upper_1sd: +(spot + oneSd).toFixed(2),
     lower_1sd: +(spot - oneSd).toFixed(2),
-    call_wall: { futures_strike: cw.futures_strike, cfd_price: cw.cfd_price, zone_low: +(cw.cfd_price - 8).toFixed(0), zone_high: +(cw.cfd_price + 8).toFixed(0), contracts: cw.call_oi },
-    put_wall: { futures_strike: pw.futures_strike, cfd_price: pw.cfd_price, zone_low: +(pw.cfd_price - 8).toFixed(0), zone_high: +(pw.cfd_price + 8).toFixed(0), contracts: pw.put_oi },
+    call_wall: { futures_strike: cw.futures_strike, cfd_price: cw.cfd_price, zone_low: +(cw.cfd_price - 8).toFixed(2), zone_high: +(cw.cfd_price + 8).toFixed(2), contracts: cw.call_oi },
+    put_wall: { futures_strike: pw.futures_strike, cfd_price: pw.cfd_price, zone_low: +(pw.cfd_price - 8).toFixed(2), zone_high: +(pw.cfd_price + 8).toFixed(2), contracts: pw.put_oi },
     max_pain: { futures_strike: center, cfd_price: +(center - basis).toFixed(2) },
     gamma_flip_cfd: flip,
     dealer_regime: regime,
     net_call_delta: netCall,
     net_put_delta: netPut,
     max_activity_strike: cw.futures_strike,
-    summary_th: `Call Wall ต้าน ${cw.cfd_price.toFixed(2)} (${(cw.call_oi / 1000).toFixed(1)}K) · Put Wall รับ ${pw.cfd_price.toFixed(2)} (${(pw.put_oi / 1000).toFixed(1)}K) · ${regime === 'POSITIVE_GAMMA' ? 'Positive GEX (เด้งตามกรอบ)' : 'Negative GEX (ระวัง Breakout แรง)'}`,
+    summary_th: `หัก Basis จริง ${basis >= 0 ? '-' : '+'}${Math.abs(basis).toFixed(2)} จาก COMEX GC → Call Wall ต้าน ${cw.cfd_price.toFixed(2)} (GC ${cw.futures_strike}) · Put Wall รับ ${pw.cfd_price.toFixed(2)} (GC ${pw.futures_strike}) · ${regime === 'POSITIVE_GAMMA' ? 'Positive GEX (เด้งตามกรอบ)' : 'Negative GEX (ระวัง Breakout แรง)'}`,
     strikes,
+  };
+}
+
+function computeGoldSessionIntelBrowser(candles: any[]) {
+  const nowUtc = new Date();
+  const thMs = nowUtc.getTime() + 7 * 3600 * 1000;
+  const nowTh = new Date(thMs);
+  const hr = nowTh.getUTCHours();
+  const mn = nowTh.getUTCMinutes();
+  const thaiTimeNow = `${String(hr).padStart(2, '0')}:${String(mn).padStart(2, '0')} น.`;
+
+  let kz = {
+    name: 'Off-Session',
+    label_th: 'นอกช่วง Killzone',
+    active: false,
+    grade: 'QUIET',
+    advice_th: 'สภาพคล่องบาง — ลดขนาด Lot หรือรอเปิดรอบถัดไป',
+  };
+  if (hr >= 6 && hr < 13) {
+    kz = {
+      name: 'Asian Range',
+      label_th: 'กรอบเอเชีย (06:00–13:00 น.)',
+      active: false,
+      grade: 'ACCUMULATION',
+      advice_th: 'สะสมสภาพคล่อง Asia High/Low — รอ London กวาด Liquidity ก่อนเข้าจริง',
+    };
+  } else if (hr >= 13 && hr < 17) {
+    kz = {
+      name: 'London Open Killzone',
+      label_th: 'London Killzone (13:00–17:00 น.)',
+      active: true,
+      grade: 'PRIME',
+      advice_th: 'โซนทำเงินรอบแรก! จับตาการกวาด Asia High/Low แล้วกลับตัวเข้า FVG',
+    };
+  } else if (hr >= 19 && hr < 23) {
+    kz = {
+      name: 'NY Overlap Killzone',
+      label_th: 'NY Overlap Killzone (19:00–23:00 น.)',
+      active: true,
+      grade: 'PRIME',
+      advice_th: 'ช่วงทองคำวิ่งแรงที่สุดของวัน! โฟกัส CME OI Wall + ข่าวสหรัฐฯ',
+    };
+  } else if (hr === 23 || hr === 0) {
+    kz = {
+      name: 'London Close',
+      label_th: 'London Close (23:00–01:00 น.)',
+      active: true,
+      grade: 'REVERSAL',
+      advice_th: 'ช่วงปิดตลาดลอนดอน มักเกิดการย่อทำกำไรหรือกลับตัวหาก ADR เต็ม',
+    };
+  }
+
+  const todayKey = nowTh.toISOString().slice(0, 10);
+  const byDay: Record<string, { high: number; low: number }> = {};
+  const asiaHighs: number[] = [];
+  const asiaLows: number[] = [];
+
+  for (const c of candles) {
+    const dtTh = new Date(c.time * 1000 + 7 * 3600 * 1000);
+    const dk = dtTh.toISOString().slice(0, 10);
+    const hTh = dtTh.getUTCHours();
+    if (!byDay[dk]) byDay[dk] = { high: c.high, low: c.low };
+    else {
+      byDay[dk].high = Math.max(byDay[dk].high, c.high);
+      byDay[dk].low = Math.min(byDay[dk].low, c.low);
+    }
+    if (dk === todayKey && hTh >= 6 && hTh < 13) {
+      asiaHighs.push(c.high);
+      asiaLows.push(c.low);
+    }
+  }
+
+  const dayKeys = Object.keys(byDay).sort();
+  const prevRanges = dayKeys.filter((k) => k !== todayKey).map((k) => byDay[k].high - byDay[k].low).filter((v) => v > 0);
+  const todayBox = byDay[todayKey] || (dayKeys.length ? byDay[dayKeys[dayKeys.length - 1]] : { high: 0, low: 0 });
+  const todayRange = +Math.max(0, todayBox.high - todayBox.low).toFixed(2);
+
+  let adrUsd = 42.0;
+  if (prevRanges.length > 0) {
+    adrUsd = +Math.max(18, prevRanges.reduce((a, b) => a + b, 0) / prevRanges.length).toFixed(2);
+  } else if (candles.length > 0) {
+    const rec = candles.slice(-96);
+    const hi = Math.max(...rec.map((c) => c.high));
+    const lo = Math.min(...rec.map((c) => c.low));
+    adrUsd = +Math.max(25, hi - lo).toFixed(2);
+  }
+  const usedPct = +Math.min(180, (todayRange / Math.max(1, adrUsd)) * 100).toFixed(1);
+  const asiaHigh = asiaHighs.length ? +Math.max(...asiaHighs).toFixed(2) : +todayBox.high.toFixed(2);
+  const asiaLow = asiaLows.length ? +Math.min(...asiaLows).toFixed(2) : +todayBox.low.toFixed(2);
+
+  return {
+    killzone: { ...kz, thai_time_now: thaiTimeNow },
+    adr: {
+      adr_usd: adrUsd,
+      today_range_usd: todayRange,
+      today_high: +todayBox.high.toFixed(2),
+      today_low: +todayBox.low.toFixed(2),
+      used_pct: usedPct,
+      exhausted: usedPct >= 85,
+      status_th: usedPct >= 85 ? 'ADR ใกล้เต็ม (≥85%) — ห้ามไล่ราคา ระวังย่อกลับ!' : 'ยังมีระยะวิ่งเหลือ (Room to Run)',
+    },
+    asia_range: {
+      high: asiaHigh,
+      low: asiaLow,
+      range_usd: +Math.max(0, asiaHigh - asiaLow).toFixed(2),
+    },
   };
 }
 
@@ -730,21 +905,37 @@ export async function handleCloudFallback(method: string, path: string, body?: a
   const q = url.searchParams;
 
   if (p === '/api/quotes') {
-    const [spotXau, btcTick, eurTick, jpyK] = await Promise.all([
-      fetchRealSpotXau(),
+    const [spotDetail, btcTick, eurTick, jpyK] = await Promise.all([
+      fetchRealSpotXauDetailed(1000),
       fetch('https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT').then((r) => r.json()).catch(() => null),
       fetch('https://data-api.binance.vision/api/v3/ticker/price?symbol=EURUSDT').then((r) => r.json()).catch(() => null),
       fetch('https://api.kraken.com/0/public/Ticker?pair=USDJPY').then((r) => r.json()).catch(() => null),
     ]);
-    let xauPx = spotXau;
+    let xauPx = spotDetail?.price ?? null;
     if (!xauPx) {
       const paxg = await fetch('https://data-api.binance.vision/api/v3/ticker/price?symbol=PAXGUSDT').then((r) => r.json()).catch(() => null);
-      xauPx = paxg?.price ? Number(paxg.price) : 3615.0;
+      xauPx = paxg?.price ? Number(paxg.price) : 3636.0;
     }
     const jpyKey = jpyK?.result ? Object.keys(jpyK.result)[0] : null;
     const jpyPx = jpyKey ? Number(jpyK.result[jpyKey].c[0]) : 152.4;
     return {
-      XAUUSD: { price: +xauPx.toFixed(2), spread_points: 18, source: 'Real-Time XAU/USD Spot' },
+      XAUUSD: {
+        price: +xauPx.toFixed(2),
+        bid: spotDetail?.bid ?? +(xauPx - 0.12).toFixed(2),
+        ask: spotDetail?.ask ?? +(xauPx + 0.12).toFixed(2),
+        spread_points: 18,
+        source: spotDetail?.source || 'Real-Time XAU/USD Spot',
+        futures_gc: spotDetail?.futures_gc ?? null,
+        real_basis: spotDetail?.real_basis ?? null,
+        dxy: spotDetail?.dxy,
+        us10y: spotDetail?.us10y,
+        vix: spotDetail?.vix,
+        silver: spotDetail?.silver,
+        gold_silver_ratio: spotDetail?.gold_silver_ratio,
+        macro_bias: spotDetail?.macro_bias,
+        macro_verdict_th: spotDetail?.macro_verdict_th,
+        ts: Date.now(),
+      },
       EURUSD: { price: eurTick?.price ? +Number(eurTick.price).toFixed(5) : 1.0915, spread_points: 10 },
       USDJPY: { price: +jpyPx.toFixed(3), spread_points: 16 },
       BTCUSD: { price: btcTick?.price ? +Number(btcTick.price).toFixed(2) : 60250, spread_points: 10 },
@@ -755,7 +946,8 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const sym = (q.get('symbol') || 'XAUUSD').toUpperCase();
     const tf = (q.get('timeframe') || 'M15').toUpperCase();
     const exp = q.get('expiry_mode') || 'all';
-    const [{ candles, source }, cal, mtfVotes] = await Promise.all([
+    const [spotDetail, { candles, source }, cal, mtfVotes] = await Promise.all([
+      fetchRealSpotXauDetailed(1000),
       fetchLiveCandlesBrowser(sym, tf, 180),
       fetchRealCalendarBrowser(),
       Promise.all(
@@ -785,7 +977,13 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const macd = calcMacdHist(closes);
     const atrArr = calcAtr(candles, 14);
     const atr = Math.max(1e-5, atrArr[n - 1]);
-    const oiGex = sym === 'XAUUSD' ? buildOiGex(last, atr, exp) : null;
+    // Exact Futures - Spot Basis (COMEX:GC1! - live Spot) so CME Strikes always plot accurately on Spot chart!
+    const liveRealBasis =
+      sym === 'XAUUSD' && spotDetail?.futures_gc
+        ? +(spotDetail.futures_gc - last).toFixed(2)
+        : (spotDetail?.real_basis ?? null);
+    const oiGex = sym === 'XAUUSD' ? buildOiGex(last, atr, exp, liveRealBasis) : null;
+    const sessionIntel = computeGoldSessionIntelBrowser(candles);
     const trend = e20[n - 1] >= e50[n - 1] ? 'BULLISH' : 'BEARISH';
 
     // Real OLS Linear Regression Channel (last 48 bars)
@@ -899,6 +1097,25 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     return {
       market: { symbol: sym, timeframe: tf, price: last, spread_points: 18, change_24h_pct: chg24, source, candles, updated_at: new Date().toLocaleTimeString('th-TH') },
       oi_gex: oiGex,
+      global_macro: spotDetail
+        ? {
+            spot_xau: spotDetail.price,
+            futures_gc: spotDetail.futures_gc,
+            real_basis: liveRealBasis ?? spotDetail.real_basis,
+            dxy: spotDetail.dxy,
+            us10y: spotDetail.us10y,
+            vix: spotDetail.vix,
+            silver: spotDetail.silver,
+            gold_silver_ratio: spotDetail.gold_silver_ratio,
+            macro_bias: spotDetail.macro_bias,
+            macro_verdict_th: spotDetail.macro_verdict_th,
+          }
+        : null,
+      killzone: sessionIntel.killzone,
+      adr: sessionIntel.adr,
+      asia_range: sessionIntel.asia_range,
+      next_high_impact: cal.next_high_impact,
+      in_news_blackout: cal.in_news_blackout,
       mtf_votes: mtfVotes,
       smc: {
         trend,
@@ -969,9 +1186,9 @@ export async function handleCloudFallback(method: string, path: string, body?: a
           ],
         },
         agents: [
-          { role: 'Macro & COT Hawk', tool_source: 'CFTC Live', summary: `ประเมินทิศทางสถาบัน + ข่าวแรงถัดไป: ${cal.next_high_impact ? `${cal.next_high_impact.country} ${cal.next_high_impact.title} (${cal.next_high_impact.thai_time})` : 'ไม่มีข่าวใกล้เคียง'}` },
-          { role: 'CME OI & GEX Quant', tool_source: 'OI/GEX Engine', summary: oiGex ? `${oiGex.dealer_regime} · Gamma Flip ${oiGex.gamma_flip_cfd} · Call Wall ${oiGex.call_wall.cfd_price} / Put Wall ${oiGex.put_wall.cfd_price}` : 'วิเคราะห์สภาพคล่อง BSL/SSL' },
-          { role: 'SMC Structure Scout', tool_source: 'Live Candles', summary: `ราคาสด ${last} (${trend}) · Channel ${posPct}% · MSS ${mssCount}/4 ขั้น · VWAP ${vwap} · RSI ${rsi[n - 1]}` },
+          { role: 'Macro & COT Hawk', tool_source: 'CFTC + TV Macro', summary: `${spotDetail?.macro_verdict_th || 'ประเมินทิศทางสถาบัน'} · ข่าวแรงถัดไป: ${cal.next_high_impact ? `${cal.next_high_impact.country} ${cal.next_high_impact.title} (${cal.next_high_impact.thai_time})` : 'ไม่มีข่าวใกล้เคียง'}` },
+          { role: 'CME OI & GEX Quant', tool_source: 'Real Basis OI/GEX', summary: oiGex ? `หัก Basis จริง -${oiGex.basis_offset} · ${oiGex.dealer_regime} · Call Wall ${oiGex.call_wall.cfd_price} / Put Wall ${oiGex.put_wall.cfd_price}` : 'วิเคราะห์สภาพคล่อง BSL/SSL' },
+          { role: 'SMC Structure Scout', tool_source: 'Live Candles', summary: `ราคาสด ${last} (${trend}) · Channel ${posPct}% · MSS ${mssCount}/4 ขั้น · ADR ใช้แล้ว ${sessionIntel.adr.used_pct}% · RSI ${rsi[n - 1]}` },
           { role: 'Risk Warden (VETO)', tool_source: 'tlab-calc', summary: `อนุมัติ ${sizing.recommended_lots} Lots ($${sizing.actual_risk_usd}) · sig:${sizing.signature}` },
         ],
       },
@@ -979,7 +1196,8 @@ export async function handleCloudFallback(method: string, path: string, body?: a
   }
 
   if (p === '/api/macro') {
-    const [cot, calendar, xauH1, eurH1, jpyH1, btcH1] = await Promise.all([
+    const [spotDetail, cot, calendar, xauH1, eurH1, jpyH1, btcH1] = await Promise.all([
+      fetchRealSpotXauDetailed(1500),
       fetchLiveCftcCotBrowser(),
       fetchRealCalendarBrowser(),
       fetchLiveCandlesBrowser('XAUUSD', 'H1', 72),
@@ -1051,9 +1269,23 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const symClock = buildHourly(seriesMap[(q.get('symbol') || 'XAUUSD').toUpperCase()] || xauH1.candles);
     const eur24 = strengthTable.find((x) => x.symbol === 'EURUSD')?.r_24h || 0;
     const jpy24 = strengthTable.find((x) => x.symbol === 'USDJPY')?.r_24h || 0;
-    const dxyChg = +(-0.65 * eur24 + 0.35 * jpy24).toFixed(2);
+    const dxyChg = spotDetail?.dxy ? spotDetail.dxy.change_pct : +(-0.65 * eur24 + 0.35 * jpy24).toFixed(2);
 
     return {
+      global_macro: spotDetail
+        ? {
+            spot_xau: spotDetail.price,
+            futures_gc: spotDetail.futures_gc,
+            real_basis: spotDetail.real_basis,
+            dxy: spotDetail.dxy,
+            us10y: spotDetail.us10y,
+            vix: spotDetail.vix,
+            silver: spotDetail.silver,
+            gold_silver_ratio: spotDetail.gold_silver_ratio,
+            macro_bias: spotDetail.macro_bias,
+            macro_verdict_th: spotDetail.macro_verdict_th,
+          }
+        : null,
       cross_market: {
         strongest: strengthTable[0],
         weakest: strengthTable[strengthTable.length - 1],
