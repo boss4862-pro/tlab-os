@@ -11,7 +11,7 @@ export const ComplianceFooter: React.FC = () => {
             <span>TRADE LIKE A BOSS (TLaB OS) — แพลตฟอร์มวิเคราะห์ทองคำและมหภาคสำหรับสมาชิก</span>
           </div>
           <div className="text-muted" style={{ fontSize: 11.5 }}>
-            บทวิเคราะห์นี้จัดทำขึ้นเพื่อเป็นข้อมูลประกอบการตัดสินใจเท่านั้น ไม่ใช่คำแนะนำการลงทุน · ป้าย <code className="mono">LIVE</code> คือข้อมูลสดจากตลาด/FRED/CFTC และป้าย <code className="mono">MODEL EST.</code> คือโมเดลคณิตศาสตร์ประมาณการ
+            บทวิเคราะห์นี้จัดทำขึ้นเพื่อเป็นข้อมูลประกอบการตัดสินใจเท่านั้น ไม่ใช่คำแนะนำการลงทุน · ข้อมูลราคาสด, Order Flow Volume Profile, ปฏิทินเศรษฐกิจ และ CFTC COT จากแหล่งข้อมูลสาธารณะ
           </div>
         </div>
         <a

@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ImagePlus, MessageCircle, Mic, MicOff, Send, Volume2, VolumeX, X } from 'lucide-react';
 import { apiGet, apiPost } from '../api';
+import { useAuth } from '../auth';
 import { getEcosystemConfig } from '../cloudFallback';
+import { sanitizeForMembers } from '../memberSafe';
 import { askBossAiSmart } from '../tlabAnalytics';
 
 interface Props {
@@ -19,6 +21,7 @@ interface ChatMsg {
 }
 
 export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice, liveQuote, voiceOpenSignal = 0 }) => {
+  const { isAdmin } = useAuth();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -157,10 +160,13 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice
       }
     }
 
-    return `[TLAB Voice Chart Checklist · ${img.name}] รับภาพกราฟแล้วครับ เทียบกับข้อมูลสด ${symbol} Spot ${Number(spot).toFixed(2)}:
+    const finalChecklist = `[TLAB Voice Chart Checklist · ${img.name}] รับภาพกราฟแล้วครับ เทียบกับข้อมูลสด ${symbol} Spot ${Number(spot).toFixed(2)}:
 • โครงสร้างหลัก: ${smc?.trend || 'NEUTRAL'} · ตำแหน่ง Channel ${smc?.channel?.position_pct ?? '—'}% · MSS ${smc?.mss?.completed_steps ?? 0}/4 ขั้น
-• กำแพง Options: Call Wall ${oi?.call_wall?.cfd_price ?? '—'} | Put Wall ${oi?.put_wall?.cfd_price ?? '—'} | Gamma Flip ${oi?.gamma_flip_cfd ?? '—'}
-• แนวทางเช็กภาพ: ตรวจว่าจุดเข้าบนรูปไม่ไล่ราคาในโซน >80% ของ Channel และมีระยะ SL พ้น BSL/SSL (ใส่ Gemini API Key ใน Boss Admin เพื่อเปิดอ่านภาพ Vision เชิงลึก)`;
+• โซนสภาพคล่องหลัก: ต้าน BSL ${smc?.smc?.bsl ?? '—'} | รับ SSL ${smc?.smc?.ssl ?? '—'} | VWAP ${smc?.vwap ?? '—'}
+• แนวทางเช็กภาพ: ตรวจว่าจุดเข้าบนรูปไม่ไล่ราคาในโซน >80% ของ Channel และมีระยะ SL ชัดเจน`;
+    return isAdmin
+      ? `${finalChecklist}\n• [Boss Only] Call Wall ${oi?.call_wall?.cfd_price ?? '—'} | Put Wall ${oi?.put_wall?.cfd_price ?? '—'} | Gamma Flip ${oi?.gamma_flip_cfd ?? '—'}`
+      : finalChecklist;
   };
 
   const ask = async (prompt: string) => {
@@ -200,8 +206,9 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice
         reply = `[${res.engine}] ${res.text}`;
       }
 
-      setMessages((prev) => [...prev, { role: 'ai', text: reply }]);
-      speakThai(reply);
+      const safeReply = isAdmin ? reply : sanitizeForMembers(reply);
+      setMessages((prev) => [...prev, { role: 'ai', text: safeReply }]);
+      speakThai(safeReply);
     } finally {
       setBusy(false);
     }
@@ -294,7 +301,7 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice
           )}
 
           <div className="wrap" style={{ gap: 5 }}>
-            {['แผนทองตอนนี้', 'สรุปกำแพง OI', 'คำนวณ Lot 20000 1% SL 120', 'สรุป Journal'].map((q) => (
+            {['แผนทองวันนี้', 'ราคาทองไทย', 'Order Flow POC', 'คำนวณ Lot 20000 1% SL 120'].map((q) => (
               <button key={q} className="pill" style={{ fontSize: 11 }} onClick={() => ask(q)}>
                 {q}
               </button>

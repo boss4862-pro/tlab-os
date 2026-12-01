@@ -129,15 +129,28 @@ export function buildTlabV308Strategies(termData: any, livePrice?: number, liveQ
 
   const riskMultBase = regime === 'REGIME_SHOCK' ? 0.65 : 1.0;
 
+  // Enforce strict monotonic TP ordering (Buy: TP1 < TP2 < TP3, Sell: TP1 > TP2 > TP3)
+  const sortTps = (side: 'Buy' | 'Sell', a: number, b: number, c: number): [number, number, number] => {
+    const arr = [a, b, c].sort((x, y) => (side === 'Buy' ? x - y : y - x));
+    const step = Math.max(4, h1Atr * 0.45);
+    const t1 = +arr[0].toFixed(2);
+    const t2 = +(side === 'Buy' ? Math.max(arr[1], t1 + step) : Math.min(arr[1], t1 - step)).toFixed(2);
+    const t3 = +(side === 'Buy' ? Math.max(arr[2], t2 + step) : Math.min(arr[2], t2 - step)).toFixed(2);
+    return [t1, t2, t3];
+  };
+
   // PB 1: PB_TREND (H1/H4 Trend Pullback + FVG)
   const trZLow = +(primarySide === 'Buy' ? spot - h1Atr * 0.9 : spot + h1Atr * 0.45).toFixed(2);
   const trZHigh = +(primarySide === 'Buy' ? spot - h1Atr * 0.35 : spot + h1Atr * 0.95).toFixed(2);
   const trMid = (trZLow + trZHigh) / 2;
   const trSl = +(primarySide === 'Buy' ? trZLow - h1Atr * 0.9 : trZHigh + h1Atr * 0.9).toFixed(2);
   const trRisk = Math.max(6, Math.abs(trMid - trSl));
-  const trTp1 = +(primarySide === 'Buy' ? trMid + trRisk * 1.5 : trMid - trRisk * 1.5).toFixed(2);
-  const trTp2 = +(primarySide === 'Buy' ? Math.max(trMid + trRisk * 2.4, callWall - 2) : Math.min(trMid - trRisk * 2.4, putWall + 2)).toFixed(2);
-  const trTp3 = +(primarySide === 'Buy' ? trMid + trRisk * 3.4 : trMid - trRisk * 3.4).toFixed(2);
+  const [trTp1, trTp2, trTp3] = sortTps(
+    primarySide,
+    +(primarySide === 'Buy' ? trMid + trRisk * 1.5 : trMid - trRisk * 1.5).toFixed(2),
+    +(primarySide === 'Buy' ? trMid + trRisk * 2.4 : trMid - trRisk * 2.4).toFixed(2),
+    +(primarySide === 'Buy' ? Math.max(trMid + trRisk * 3.4, callWall - 2) : Math.min(trMid - trRisk * 3.4, putWall + 2)).toFixed(2)
+  );
 
   // PB 2: PB_RANGE (CME OI Wall Mean-Reversion Scalp — PINBAR_STRONG)
   const rngSide: 'Buy' | 'Sell' = Math.abs(callWall - spot) < Math.abs(spot - putWall) ? 'Sell' : 'Buy';
@@ -146,9 +159,12 @@ export function buildTlabV308Strategies(termData: any, livePrice?: number, liveQ
   const rngMid = (rngZLow + rngZHigh) / 2;
   const rngSl = +(rngSide === 'Sell' ? rngZHigh + 9 : rngZLow - 9).toFixed(2);
   const rngRisk = Math.max(8, Math.abs(rngMid - rngSl));
-  const rngTp1 = +(rngSide === 'Sell' ? rngMid - rngRisk * 1.2 : rngMid + rngRisk * 1.2).toFixed(2);
-  const rngTp2 = +(rngSide === 'Sell' ? Math.min(rngMid - rngRisk * 2.0, maxPain) : Math.max(rngMid + rngRisk * 2.0, maxPain)).toFixed(2);
-  const rngTp3 = +(rngSide === 'Sell' ? putWall + 4 : callWall - 4).toFixed(2);
+  const [rngTp1, rngTp2, rngTp3] = sortTps(
+    rngSide,
+    +(rngSide === 'Sell' ? rngMid - rngRisk * 1.2 : rngMid + rngRisk * 1.2).toFixed(2),
+    +(rngSide === 'Sell' ? Math.min(rngMid - rngRisk * 2.0, maxPain) : Math.max(rngMid + rngRisk * 2.0, maxPain)).toFixed(2),
+    +(rngSide === 'Sell' ? putWall + 4 : callWall - 4).toFixed(2)
+  );
 
   // PB 3: PB_M15 (M15 Cash-Flow — Asia Range Liquidity Sweep + MSS)
   const m15Side: 'Buy' | 'Sell' = spot >= (asiaHigh + asiaLow) / 2 ? 'Sell' : 'Buy';

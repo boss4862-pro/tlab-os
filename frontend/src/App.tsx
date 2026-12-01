@@ -1,19 +1,15 @@
 import { useEffect, useState } from 'react';
 import {
-  Activity,
-  BarChart3,
-  BookOpen,
-  Compass,
+  Calculator,
+  CandlestickChart,
   Globe2,
-  LayoutDashboard,
+  Home,
   Lock,
   LogIn,
   LogOut,
   Moon,
   RefreshCw,
   ShieldCheck,
-  Smartphone,
-  Sparkles,
   Sun,
   TrendingUp,
   User,
@@ -21,37 +17,28 @@ import {
 import { apiGet, connectLiveQuotes } from './api';
 import { useAuth } from './auth';
 import { getActiveFirewallConfig, getBrokerOffset } from './cloudFallback';
-import { GoldCommandDashboard } from './components/GoldCommandDashboard';
-import { OiWallPage } from './components/OiWallPage';
-import { PatternsSignalsPage } from './components/PatternsSignalsPage';
-import { GoldAnalysisPage } from './components/GoldAnalysisPage';
+import { TodayDashboardPage } from './components/TodayDashboardPage';
+import { ChartZonesPage } from './components/ChartZonesPage';
 import { MarketComparePage } from './components/MarketComparePage';
-import { JournalPage } from './components/JournalPage';
-import { McpQuantPage } from './components/McpQuantPage';
-import { MemberHubPage } from './components/MemberHubPage';
+import { ToolsPortfolioPage } from './components/ToolsPortfolioPage';
 import { AdminStudioPage } from './components/AdminStudioPage';
 import { BossCopilotDrawer } from './components/BossCopilotDrawer';
 import { AuthModal } from './components/AuthModal';
 import { ComplianceFooter } from './components/ComplianceFooter';
 
-type PageKey = 'hq' | 'oi' | 'signals' | 'analysis' | 'market' | 'mcp' | 'journal' | 'hub' | 'admin';
+type PageKey = 'today' | 'chart' | 'market' | 'tools' | 'admin';
 
-const MEMBER_NAV_ITEMS: { id: PageKey; label: string; icon: React.ReactNode }[] = [
-  { id: 'hq', label: 'แดชบอร์ดทอง', icon: <LayoutDashboard size={14} /> },
-  { id: 'oi', label: 'กราฟ & OI', icon: <BarChart3 size={14} /> },
-  { id: 'signals', label: 'สัญญาณ & แพตเทิร์น', icon: <Sparkles size={14} /> },
-  { id: 'analysis', label: 'กลยุทธ์ v3.08', icon: <Compass size={14} /> },
-  { id: 'market', label: 'ตลาด & ข่าว', icon: <Globe2 size={14} /> },
-  { id: 'mcp', label: 'Quant Lab', icon: <Activity size={14} /> },
-  { id: 'journal', label: 'พอร์ต & Firewall', icon: <BookOpen size={14} /> },
-  { id: 'hub', label: 'แอป & คอมมูนิตี้', icon: <Smartphone size={14} /> },
+const MEMBER_NAV_ITEMS: { id: PageKey; label: string; shortLabel: string; icon: React.ReactNode }[] = [
+  { id: 'today', label: 'วันนี้', shortLabel: 'วันนี้', icon: <Home size={15} /> },
+  { id: 'chart', label: 'กราฟ & โซนราคา', shortLabel: 'กราฟ', icon: <CandlestickChart size={15} /> },
+  { id: 'market', label: 'ข่าว & ตลาด', shortLabel: 'ข่าวตลาด', icon: <Globe2 size={15} /> },
+  { id: 'tools', label: 'คำนวณ Lot & พอร์ต', shortLabel: 'พอร์ต/Lot', icon: <Calculator size={15} /> },
 ];
 
 export function App() {
   const { user, isAdmin, openAuthModal, logout } = useAuth();
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
-  const [page, setPage] = useState<PageKey>('hq');
-  const [analysisSubtab, setAnalysisSubtab] = useState<string>('v308');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [page, setPage] = useState<PageKey>('today');
   const [voiceOpenSignal, setVoiceOpenSignal] = useState<number>(0);
   const [symbol, setSymbol] = useState('XAUUSD');
   const [timeframe, setTimeframe] = useState('M15');
@@ -65,10 +52,9 @@ export function App() {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 
-  // If user logs out from Admin while on admin page, redirect to public dashboard immediately
   useEffect(() => {
     if (page === 'admin' && !isAdmin) {
-      setPage('hq');
+      setPage('today');
     }
   }, [page, isAdmin]);
 
@@ -99,7 +85,7 @@ export function App() {
   }, [symbol, timeframe, expiryMode]);
 
   const navItems = isAdmin
-    ? [...MEMBER_NAV_ITEMS, { id: 'admin' as PageKey, label: 'Boss Admin', icon: <Lock size={14} /> }]
+    ? [...MEMBER_NAV_ITEMS, { id: 'admin' as PageKey, label: 'Boss Admin', shortLabel: 'Admin', icon: <Lock size={15} /> }]
     : MEMBER_NAV_ITEMS;
 
   const xau = quotes.XAUUSD;
@@ -112,12 +98,11 @@ export function App() {
   const liveBasis =
     futuresGc && xauPrice
       ? +(futuresGc - Number(xauPrice)).toFixed(2)
-      : (xau?.real_basis ?? gm?.real_basis ?? termData?.oi_gex?.basis_offset);
+      : (xau?.real_basis ?? gm?.real_basis);
   const dxy = xau?.dxy ?? gm?.dxy;
   const us10y = xau?.us10y ?? gm?.us10y;
   const vix = xau?.vix ?? gm?.vix;
   const silver = xau?.silver ?? gm?.silver;
-  const gsr = xau?.gold_silver_ratio ?? gm?.gold_silver_ratio;
   const thaiGold = xau?.thai_gold ?? gm?.thai_gold;
   const macroBias = xau?.macro_bias ?? gm?.macro_bias;
   const killzone = termData?.killzone;
@@ -127,7 +112,7 @@ export function App() {
     <div>
       <header className="navbar">
         <div className="navbar-inner">
-          <button className="brand-btn" onClick={() => setPage('hq')}>
+          <button className="brand-btn" onClick={() => setPage('today')}>
             <div className="brand-icon">
               <TrendingUp size={20} strokeWidth={2.5} />
             </div>
@@ -136,12 +121,12 @@ export function App() {
                 <span>TLAB</span> OS
               </div>
               <span className="text-muted mono" style={{ fontSize: 9.5, letterSpacing: '0.04em' }}>
-                GOLD DESK v4
+                TRADE LIKE A BOSS
               </span>
             </div>
           </button>
 
-          <nav className="nav-links" aria-label="TLaB OS Workspace">
+          <nav className="nav-links" aria-label="เมนูหลัก TLaB OS">
             {navItems.map((item) => (
               <button
                 key={item.id}
@@ -164,8 +149,8 @@ export function App() {
                 background: xauDir === 'up' ? 'var(--green-soft)' : xauDir === 'down' ? 'var(--red-soft)' : 'var(--surface)',
                 transition: 'all 0.15s ease',
               }}
-              onClick={() => setPage('oi')}
-              title={xau?.bid && xau?.ask ? `Bid ${xau.bid} / Ask ${xau.ask} (${xau.source || 'OANDA:XAUUSD Spot'})` : 'Real-Time XAU/USD Spot'}
+              onClick={() => setPage('chart')}
+              title={xau?.bid && xau?.ask ? `Bid ${xau.bid} / Ask ${xau.ask}` : 'ราคาทองโลก XAU/USD สด'}
             >
               <span className="dot" style={{ background: xauDir === 'down' ? 'var(--red)' : 'var(--green)' }} />
               <span>XAU</span>
@@ -181,7 +166,7 @@ export function App() {
                   className={`pill ${isAdmin ? 'active' : ''}`}
                   style={{ fontSize: 11.5 }}
                   onClick={() => (isAdmin ? setPage('admin') : openAuthModal('login'))}
-                  title={`เข้าสู่ระบบแล้วในชื่อ ${user.display_name} (${user.role})`}
+                  title={`เข้าสู่ระบบในชื่อ ${user.display_name}`}
                 >
                   {isAdmin ? <ShieldCheck size={13} /> : <User size={13} />}
                   <span>{isAdmin ? 'Boss Admin' : user.display_name}</span>
@@ -202,7 +187,7 @@ export function App() {
             <button
               className="icon-circle"
               onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-              title="สลับโหมด Noir Dark / สว่าง"
+              title={theme === 'light' ? 'สลับเป็นโหมดมืด (Dark Mode)' : 'สลับเป็นโหมดสว่าง (Light Mode)'}
             >
               {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
             </button>
@@ -213,26 +198,15 @@ export function App() {
       <div className="macro-strip">
         <div className="macro-strip-inner mono">
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            {futuresGc && (
-              <span className="macro-chip" title="COMEX Gold Futures หน้าปัจจุบันเทียบกับ XAU/USD Spot">
-                <span className="text-muted">GC1!</span>
-                <strong>{Number(futuresGc).toFixed(2)}</strong>
-                {liveBasis !== undefined && liveBasis !== null && (
-                  <span className="text-gold" style={{ fontWeight: 700 }}>
-                    Basis {Number(liveBasis) >= 0 ? `+${Number(liveBasis).toFixed(2)}` : Number(liveBasis).toFixed(2)}
-                  </span>
-                )}
-              </span>
-            )}
             {thaiGold && (
               <span className="macro-chip" title={`ทองคำแท่งไทย 96.5% สมาคมค้าทองคำ (${thaiGold.update_time})`}>
-                <span className="text-muted">ทองไทย</span>
+                <span className="text-muted">ทองไทย 96.5%</span>
                 <strong style={{ color: 'var(--gold)' }}>{thaiGold.bar_sell}</strong>
                 <span className="text-muted">บ.</span>
               </span>
             )}
             {dxy && (
-              <span className="macro-chip" title="US Dollar Index (DXY อ่อน = หนุนทองคำขึ้น)">
+              <span className="macro-chip" title="ดัชนีดอลลาร์ (DXY อ่อน = หนุนทองขึ้น)">
                 <span className="text-muted">DXY</span>
                 <strong>{Number(dxy.price).toFixed(2)}</strong>
                 <span className={dxy.change_pct <= 0 ? 'text-green' : 'text-red'}>
@@ -241,27 +215,37 @@ export function App() {
               </span>
             )}
             {us10y && (
-              <span className="macro-chip" title="US 10-Year Yield">
+              <span className="macro-chip" title="ผลตอบแทนพันธบัตรสหรัฐฯ 10 ปี">
                 <span className="text-muted">US10Y</span>
                 <strong>{Number(us10y.price).toFixed(2)}%</strong>
               </span>
             )}
             {vix && (
-              <span className="macro-chip" title="CBOE VIX Fear Index">
+              <span className="macro-chip" title="ดัชนีความกลัวตลาดหุ้นสหรัฐฯ (VIX)">
                 <span className="text-muted">VIX</span>
                 <strong>{Number(vix.price).toFixed(2)}</strong>
               </span>
             )}
             {silver && (
-              <span className="macro-chip" title="XAG/USD Silver & Gold/Silver Ratio">
+              <span className="macro-chip" title="ราคาแร่เงินโลก XAG/USD">
                 <span className="text-muted">XAG</span>
                 <strong>{Number(silver.price).toFixed(2)}</strong>
-                {gsr && <span className="text-muted">GSR {gsr}</span>}
+              </span>
+            )}
+            {isAdmin && futuresGc && (
+              <span className="macro-chip" title="เฉพาะ Boss Admin: Gold Futures เทียบ Spot">
+                <span className="text-muted">GC1!</span>
+                <strong>{Number(futuresGc).toFixed(2)}</strong>
+                {liveBasis !== undefined && liveBasis !== null && (
+                  <span className="text-gold" style={{ fontWeight: 700 }}>
+                    {Number(liveBasis) >= 0 ? `+${Number(liveBasis).toFixed(2)}` : Number(liveBasis).toFixed(2)}
+                  </span>
+                )}
               </span>
             )}
             {macroBias && (
               <span className={`tag ${macroBias === 'BULLISH' ? 'tag-green' : macroBias === 'BEARISH' ? 'tag-red' : 'tag-muted'}`} style={{ fontSize: 10.5 }}>
-                {macroBias === 'BULLISH' ? 'Macro หนุน ↑' : macroBias === 'BEARISH' ? 'Macro กด ↓' : 'Macro กลาง'}
+                {macroBias === 'BULLISH' ? 'มหภาคหนุนทอง ↑' : macroBias === 'BEARISH' ? 'มหภาคกดดันทอง ↓' : 'มหภาคเป็นกลาง'}
               </span>
             )}
           </div>
@@ -290,9 +274,9 @@ export function App() {
                 }}
                 title={adr.status_th}
               >
-                <span className="text-muted">ADR</span>
+                <span className="text-muted">วิ่งแล้ว</span>
                 <strong className={adr.exhausted ? 'text-red' : 'text-green'}>{adr.used_pct}%</strong>
-                <span className="text-muted">(${adr.today_range_usd}/${adr.adr_usd})</span>
+                <span className="text-muted">ADR</span>
               </span>
             )}
           </div>
@@ -300,53 +284,22 @@ export function App() {
       </div>
 
       <main className="page-wrap">
-        {page === 'hq' && (
-          <GoldCommandDashboard
+        {page === 'today' && (
+          <TodayDashboardPage
             termData={termData}
             livePrice={quotes.XAUUSD?.price}
             liveQuote={quotes.XAUUSD}
-            theme={theme}
-            timeframe={timeframe}
-            onNavigate={(p) => setPage((p === 'studio' ? (isAdmin ? 'admin' : 'hq') : p) as PageKey)}
+            onNavigate={(p) => setPage((p === 'admin' && !isAdmin ? 'today' : p) as PageKey)}
           />
         )}
 
-        {page === 'oi' && (
-          <OiWallPage
-            market={termData?.market}
-            oiGex={termData?.oi_gex}
-            livePrice={quotes.XAUUSD?.price}
-            liveQuote={quotes.XAUUSD}
-            globalMacro={termData?.global_macro}
-            asiaRange={termData?.asia_range}
-            theme={theme}
-            timeframe={timeframe}
-            expiryMode={expiryMode}
-            onTimeframeChange={setTimeframe}
-            onExpiryChange={setExpiryMode}
-            onRefreshTerminal={() => loadTerminal()}
-          />
-        )}
-
-        {page === 'signals' && (
-          <PatternsSignalsPage
+        {page === 'chart' && (
+          <ChartZonesPage
             termData={termData}
             livePrice={quotes[symbol]?.price}
-            symbol={symbol}
-            timeframe={timeframe}
-            onTimeframeChange={setTimeframe}
-          />
-        )}
-
-        {page === 'analysis' && (
-          <GoldAnalysisPage
-            termData={termData}
-            livePrice={quotes[symbol]?.price}
-            liveQuote={quotes[symbol]}
             theme={theme}
             symbol={symbol}
             timeframe={timeframe}
-            initialSubtab={analysisSubtab}
             onSymbolChange={setSymbol}
             onTimeframeChange={setTimeframe}
           />
@@ -356,46 +309,50 @@ export function App() {
           <MarketComparePage
             symbol={symbol}
             termData={termData}
-            livePrice={quotes[symbol]?.price}
-            liveQuote={quotes[symbol]}
-            theme={theme}
+            isAdmin={isAdmin}
           />
         )}
 
-        {page === 'mcp' && (
-          <McpQuantPage
+        {page === 'tools' && (
+          <ToolsPortfolioPage
             symbol={symbol}
-            timeframe={timeframe}
-            termData={termData}
-            livePrice={quotes[symbol]?.price}
-          />
-        )}
-
-        {page === 'journal' && (
-          <JournalPage
             livePrice={quotes.XAUUSD?.price}
             onFirewallUpdated={() => loadTerminal(symbol, timeframe, expiryMode, true)}
-          />
-        )}
-
-        {page === 'hub' && (
-          <MemberHubPage
-            termData={termData}
-            livePrice={quotes[symbol]?.price}
-            onNavigate={(p, sub) => {
-              if (sub) setAnalysisSubtab(sub);
-              setPage(p);
-            }}
             onOpenVoice={() => setVoiceOpenSignal((v) => v + 1)}
           />
         )}
 
         {page === 'admin' && isAdmin && (
-          <AdminStudioPage termData={termData} livePrice={quotes.XAUUSD?.price} liveQuote={quotes.XAUUSD} />
+          <AdminStudioPage
+            termData={termData}
+            livePrice={quotes.XAUUSD?.price}
+            liveQuote={quotes.XAUUSD}
+            theme={theme}
+            symbol={symbol}
+            timeframe={timeframe}
+            expiryMode={expiryMode}
+            onTimeframeChange={setTimeframe}
+            onExpiryChange={setExpiryMode}
+            onRefreshTerminal={() => loadTerminal()}
+          />
         )}
       </main>
 
       <ComplianceFooter />
+
+      <nav className="mobile-bottom-nav" aria-label="เมนูมือถือ">
+        {navItems.map((item) => (
+          <button
+            key={item.id}
+            className={`mobile-nav-btn ${page === item.id ? 'active' : ''}`}
+            onClick={() => setPage(item.id)}
+          >
+            {item.icon}
+            <span>{item.shortLabel}</span>
+          </button>
+        ))}
+      </nav>
+
       <BossCopilotDrawer
         termData={termData}
         symbol={symbol}
