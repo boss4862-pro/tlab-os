@@ -9,8 +9,22 @@ services:
       - key: TLAB_API_SECRET
         generateValue: true
       - key: TLAB_MT5_TOKEN
-        value: tlab_mt5_bridge_secret_2026
+        generateValue: true
+      - key: TLAB_ADMIN_USERNAME
+        value: boss
+      - key: TLAB_ADMIN_PASSWORD
+        sync: false
+      - key: TLAB_ALLOWED_ORIGINS
+        value: https://boss4862-pro.github.io
+      - key: FRED_API_KEY
+        sync: false
+      - key: TLAB_APPS_SCRIPT_V308_URL
+        sync: false
+      - key: TLAB_APPS_SCRIPT_SECRET
+        sync: false
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: GEMINI_API_KEY
         sync: false

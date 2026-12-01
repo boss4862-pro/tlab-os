@@ -3,6 +3,8 @@ name: CI & Deploy TLaB OS to GitHub Pages
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   schedule:
     - cron: "0 */6 * * *"
   workflow_dispatch:
@@ -17,33 +19,42 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test-backend:
+  test-and-compliance:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt
-      - name: Verify deterministic calc & MCP server imports
-        run: |
-          PYTHONPATH=. python -c "
-          from backend.engines.calc_engine import calculate_position_size, calculate_kelly_ev
-          r = calculate_position_size(10000, 1.0, 150, 'XAUUSD')
-          assert r['recommended_lots'] == 0.07
-          assert len(r['signature']) == 16
-          import mcp_server.tlab_mcp_server as srv
-          print('Backend & MCP verified:', srv.mcp.name)
-          "
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Security, Privacy & TLAB Brand Compliance Gate
+        run: node scripts/check_compliance.mjs
+      - name: Install Python Backend & Test Dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Run Backend Auth, Role-Isolation, CME & Quant Pytest Suite
+        run: PYTHONPATH=. pytest -v tests/test_backend.py
+      - name: Verify MCP Server Imports
+        run: PYTHONPATH=. python -c "import mcp_server.tlab_mcp_server as srv; print('MCP verified:', srv.mcp.name)"
 
   build-pages:
-    needs: test-backend
+    needs: test-and-compliance
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Fetch live ForexFactory Economic Calendar for static build
         run: |
           curl -fsSL "https://nfs.faireconomy.media/ff_calendar_thisweek.json" -o frontend/public/calendar.json || echo "[]" > frontend/public/calendar.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Refresh live FRED Macro Snapshot (when FRED_API_KEY secret is set)
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: |
+          pip install -q httpx
+          python scripts/sync_tlab_feeds.py || true
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -61,6 +72,7 @@ jobs:
           path: frontend/dist
 
   deploy-pages:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

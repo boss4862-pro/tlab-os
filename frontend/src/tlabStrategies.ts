@@ -465,15 +465,15 @@ export function generateTlabCompliancePost(
 export async function pushPlanToAppsScript(pipeLine: string, meta?: Record<string, any>) {
   const cfg = getEcosystemConfig();
   if (!cfg.apps_script_url.trim()) {
-    return { ok: false, message: 'กรุณาใส่ Google Apps Script Web App URL (ของ TLAB v3.08) ในหน้า ตัวเชื่อม ก่อนครับ' };
+    return { ok: false, message: 'กรุณาใส่ Google Apps Script Web App URL (ของ Trading Bridge v3.08) ในหน้า Boss Admin ก่อนครับ' };
   }
   try {
     const payload = {
       secret: cfg.webhook_secret,
-      source: 'TLAB_OS_WEB',
+      source: 'TLAB_OS_ADMIN',
       event: 'PLAN_PUSH',
       pipe_line: pipeLine,
-      status: 'Pending', // Human-in-the-Loop Lock per GEMINI.md!
+      status: 'Pending',
       ...meta,
     };
     const r = await fetch(cfg.apps_script_url.trim(), {
@@ -484,7 +484,7 @@ export async function pushPlanToAppsScript(pipeLine: string, meta?: Record<strin
     const txt = await r.text();
     return {
       ok: r.ok,
-      message: r.ok ? `ส่งแผนเข้า Apps Script สำเร็จ (Status=Pending): ${txt.slice(0, 120)}` : `Apps Script HTTP ${r.status}: ${txt.slice(0, 120)}`,
+      message: r.ok ? `ส่งแผนเข้า Trading Bridge v3.08 สำเร็จ (Status=Pending): ${txt.slice(0, 120)}` : `Apps Script HTTP ${r.status}: ${txt.slice(0, 120)}`,
     };
   } catch (e: any) {
     return { ok: false, message: `เชื่อมต่อ Apps Script ไม่สำเร็จ: ${e.message}` };
@@ -496,12 +496,13 @@ export async function dispatchTlabCloudWorkflow(
   dryRun = true
 ) {
   const cfg = getEcosystemConfig();
-  if (!cfg.github_pat.trim()) {
-    return { ok: false, message: 'กรุณาใส่ Fine-Grained GitHub PAT (TLAB_CLOUD_PAT) ในหน้า ตัวเชื่อม ก่อนสั่ง Cloud Actions ครับ' };
+  const repoSlug = (cfg.cloud_repo || '').trim();
+  if (!cfg.github_pat.trim() || !repoSlug) {
+    return { ok: false, message: 'กรุณาระบุชื่อ Cloud Repo (owner/repo) และ GitHub PAT ในหน้า Boss Admin ก่อนสั่ง Cloud Actions ครับ' };
   }
   try {
     const r = await fetch(
-      'https://api.github.com/repos/boss4862-pro/tlab-cloud-automation/actions/workflows/antigravity-cloud-runner.yml/dispatches',
+      `https://api.github.com/repos/${repoSlug}/actions/workflows/antigravity-cloud-runner.yml/dispatches`,
       {
         method: 'POST',
         headers: {
@@ -520,7 +521,7 @@ export async function dispatchTlabCloudWorkflow(
       }
     );
     if (r.status === 204 || r.ok) {
-      return { ok: true, message: `สั่งรัน Cloud Workflow "${task}" (dry_run=${dryRun}) บน boss4862-pro/tlab-cloud-automation สำเร็จแล้ว!` };
+      return { ok: true, message: `สั่งรัน Cloud Workflow "${task}" (dry_run=${dryRun}) บน ${repoSlug} สำเร็จแล้ว` };
     }
     const err = await r.text();
     return { ok: false, message: `GitHub API HTTP ${r.status}: ${err.slice(0, 140)}` };

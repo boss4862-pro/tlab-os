@@ -1,7 +1,6 @@
 import sqlite3
 import json
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import Any
 from backend.config import DB_PATH
 
@@ -19,8 +18,22 @@ def init_db() -> None:
 
     cur.executescript(
         """
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT NOT NULL UNIQUE,
+            display_name TEXT NOT NULL,
+            email TEXT DEFAULT '',
+            role TEXT NOT NULL DEFAULT 'member',
+            tier TEXT NOT NULL DEFAULT 'free',
+            password_hash TEXT NOT NULL,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL,
+            last_login_at TEXT DEFAULT NULL
+        );
+
         CREATE TABLE IF NOT EXISTS journal_trades (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER DEFAULT 0,
             ticket TEXT,
             symbol TEXT NOT NULL,
             side TEXT NOT NULL,
@@ -43,13 +56,13 @@ def init_db() -> None:
 
         CREATE TABLE IF NOT EXISTS firewall_config (
             id INTEGER PRIMARY KEY CHECK (id = 1),
-            preset TEXT NOT NULL DEFAULT 'ftmo_100k',
-            account_balance REAL NOT NULL DEFAULT 100000,
+            preset TEXT NOT NULL DEFAULT 'tlab_v308_live',
+            account_balance REAL NOT NULL DEFAULT 10000,
             max_risk_per_trade_pct REAL NOT NULL DEFAULT 1.0,
-            daily_dd_limit_pct REAL NOT NULL DEFAULT 5.0,
-            max_dd_limit_pct REAL NOT NULL DEFAULT 10.0,
+            daily_dd_limit_pct REAL NOT NULL DEFAULT 3.0,
+            max_dd_limit_pct REAL NOT NULL DEFAULT 8.0,
             max_consecutive_losses INTEGER NOT NULL DEFAULT 3,
-            news_blackout_minutes INTEGER NOT NULL DEFAULT 5,
+            news_blackout_minutes INTEGER NOT NULL DEFAULT 15,
             max_gold_spread_points INTEGER NOT NULL DEFAULT 35,
             auto_lockout_minutes INTEGER NOT NULL DEFAULT 30,
             lockout_until TEXT DEFAULT NULL
@@ -57,15 +70,15 @@ def init_db() -> None:
 
         CREATE TABLE IF NOT EXISTS mt5_telemetry (
             id INTEGER PRIMARY KEY CHECK (id = 1),
-            account_id TEXT DEFAULT 'TLAB-MT5-DEMO',
-            broker TEXT DEFAULT 'ICMarkets / Exness Bridge',
-            balance REAL DEFAULT 100000,
-            equity REAL DEFAULT 101420,
-            day_start_equity REAL DEFAULT 100000,
-            peak_equity REAL DEFAULT 102100,
+            account_id TEXT DEFAULT 'TLAB-MT5-READONLY',
+            broker TEXT DEFAULT 'MT5 Read-Only Sync',
+            balance REAL DEFAULT 10000,
+            equity REAL DEFAULT 10000,
+            day_start_equity REAL DEFAULT 10000,
+            peak_equity REAL DEFAULT 10000,
             floating_pnl REAL DEFAULT 0,
             open_positions INTEGER DEFAULT 0,
-            gold_spread_points REAL DEFAULT 18,
+            gold_spread_points REAL DEFAULT 15,
             consecutive_losses INTEGER DEFAULT 0,
             connected INTEGER DEFAULT 0,
             last_heartbeat TEXT DEFAULT NULL
@@ -122,8 +135,19 @@ def init_db() -> None:
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS admin_snapshots (
+            key TEXT PRIMARY KEY,
+            payload_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
         """
     )
+
+    # Migration for older DBs missing user_id on journal_trades
+    cols = [r[1] for r in cur.execute("PRAGMA table_info(journal_trades)").fetchall()]
+    if "user_id" not in cols:
+        cur.execute("ALTER TABLE journal_trades ADD COLUMN user_id INTEGER DEFAULT 0")
 
     # Seed defaults if empty
     cur.execute("SELECT COUNT(*) FROM firewall_config")
@@ -134,7 +158,7 @@ def init_db() -> None:
                 id, preset, account_balance, max_risk_per_trade_pct,
                 daily_dd_limit_pct, max_dd_limit_pct, max_consecutive_losses,
                 news_blackout_minutes, max_gold_spread_points, auto_lockout_minutes
-            ) VALUES (1, 'ftmo_100k', 100000, 1.0, 5.0, 10.0, 3, 5, 35, 30)
+            ) VALUES (1, 'tlab_v308_live', 10000, 1.0, 3.0, 8.0, 3, 15, 35, 30)
             """
         )
 
@@ -146,16 +170,11 @@ def init_db() -> None:
     if cur.fetchone()[0] == 0:
         now = datetime.now(timezone.utc)
         seed_trades = [
-            ("TL-1001", "XAUUSD", "BUY", 0.50, 3542.0, 3566.0, 3530.0, 3566.0, 1200.0, 2.0, 600.0, "London", "Golden Zone FVG", 1, "Sweep SSL + Put Wall overlap", "mt5_sync", -14),
-            ("TL-1002", "XAUUSD", "BUY", 0.50, 3558.0, 3546.0, 3546.0, 3582.0, -600.0, -1.0, 600.0, "NY", "MSS Retrace", 1, "Clean SL, respected plan", "mt5_sync", -12),
-            ("TL-1003", "XAUUSD", "SELL", 0.45, 3618.0, 3590.0, 3630.0, 3590.0, 1260.0, 2.33, 540.0, "NY", "Call Wall Fade", 1, "Positive GEX pin at 3625 Call Wall", "mt5_sync", -10),
-            ("TL-1004", "EURUSD", "SELL", 1.20, 1.0840, 1.0790, 1.0865, 1.0790, 600.0, 2.0, 300.0, "London", "COT Divergence", 1, "Smart money net short", "mt5_sync", -9),
-            ("TL-1005", "XAUUSD", "BUY", 0.50, 3585.0, 3615.0, 3573.0, 3615.0, 1500.0, 2.5, 600.0, "NY", "Golden Zone FVG", 1, "Gamma Flip reclaim", "mt5_sync", -7),
-            ("TL-1006", "XAUUSD", "SELL", 0.50, 3620.0, 3632.0, 3632.0, 3596.0, -600.0, -1.0, 600.0, "Asia", "Channel Top", 1, "Stopped out on London expansion", "mt5_sync", -6),
-            ("TL-1007", "XAUUSD", "SELL", 1.80, 3634.0, 3656.0, 3656.0, 3600.0, -3960.0, -1.0, 3960.0, "NY", "Revenge Over-Lot", 0, "TILT: Over-lot 3.6x after loss, ignored Firewall!", "mt5_sync", -6),
-            ("TL-1008", "XAUUSD", "BUY", 0.50, 3605.0, 3638.0, 3593.0, 3638.0, 1650.0, 2.75, 600.0, "London", "4-Step MSS", 1, "Followed plan after Firewall cool-down", "mt5_sync", -4),
-            ("TL-1009", "BTCUSD", "BUY", 0.20, 58800.0, 60100.0, 58100.0, 60100.0, 260.0, 1.86, 140.0, "NY", "Negative GEX Break", 1, "Clean breakout momentum", "mt5_sync", -3),
-            ("TL-1010", "XAUUSD", "BUY", 0.50, 3612.0, 3644.0, 3600.0, 3644.0, 1600.0, 2.67, 600.0, "NY", "Golden Zone FVG", 1, "Put Wall + Bullish OB confluence", "mt5_sync", -1),
+            ("DEMO-1001", "XAUUSD", "BUY", 0.10, 3542.0, 3566.0, 3530.0, 3566.0, 240.0, 2.0, 120.0, "London", "Golden Zone FVG", 1, "ตัวอย่าง: Sweep SSL + Put Wall overlap", "demo_seed", -10),
+            ("DEMO-1002", "XAUUSD", "BUY", 0.10, 3558.0, 3546.0, 3546.0, 3582.0, -120.0, -1.0, 120.0, "NY", "MSS Retrace", 1, "ตัวอย่าง: โดน SL ตามแผนอย่างมีวินัย", "demo_seed", -8),
+            ("DEMO-1003", "XAUUSD", "SELL", 0.10, 3618.0, 3590.0, 3630.0, 3590.0, 280.0, 2.33, 120.0, "NY", "Call Wall Fade", 1, "ตัวอย่าง: Positive GEX pin ที่ Call Wall", "demo_seed", -5),
+            ("DEMO-1004", "XAUUSD", "SELL", 0.30, 3634.0, 3650.0, 3650.0, 3600.0, -480.0, -4.0, 120.0, "NY", "Revenge Over-Lot", 0, "ตัวอย่าง TILT: ออกล็อตเกินแผน 3 เท่าหลังแพ้", "demo_seed", -3),
+            ("DEMO-1005", "XAUUSD", "BUY", 0.10, 3605.0, 3638.0, 3593.0, 3638.0, 330.0, 2.75, 120.0, "London", "4-Step MSS", 1, "ตัวอย่าง: กลับเข้าแผนหลังพักคูลดาวน์", "demo_seed", -1),
         ]
         for row in seed_trades:
             days_ago = row[-1]
@@ -164,10 +183,10 @@ def init_db() -> None:
             cur.execute(
                 """
                 INSERT INTO journal_trades (
-                    ticket, symbol, side, lots, entry_price, exit_price, sl_price, tp_price,
+                    user_id, ticket, symbol, side, lots, entry_price, exit_price, sl_price, tp_price,
                     pnl, r_multiple, risk_usd, session, setup_tag, followed_plan, notes, source,
                     opened_at, closed_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (*row[:-1], t_open, t_close),
             )
@@ -183,7 +202,7 @@ def init_db() -> None:
                 "OI + SMC Golden Zone",
                 "BULLISH",
                 "แผนทองคำ NY Session: รอย่อเข้า Golden Zone เหนือ Gamma Flip",
-                "CFTC COT เจ้ามือยังถือซื้อสุทธิแข็งแกร่ง ขณะที่ CME Call Wall หนาด้านบน ทำให้การไล่ราคาเสี่ยงโดนย่อ แนะนำรอราคาถอยรับโซน Bullish FVG ซ้อน Put Wall แล้วค่อยหา MSS M5/M15 ยืนยัน",
+                "CFTC COT เจ้ามือยังถือซื้อสุทธิแข็งแกร่ง แนะนำรอราคาถอยรับโซน Bullish FVG แล้วค่อยหา MSS M5/M15 ยืนยัน (บทวิเคราะห์นี้จัดทำขึ้นเพื่อเป็นข้อมูลประกอบการตัดสินใจเท่านั้น ไม่ใช่คำแนะนำการลงทุน)",
                 "Golden Zone (FVG + Put Wall)",
                 "ปิด H1 ใต้ Gamma Flip",
                 "CME Call Wall (+2.5R)",
@@ -191,13 +210,13 @@ def init_db() -> None:
                 now_iso,
             ),
             (
-                "Quant Architect",
+                "TLaB Quant Desk",
                 "TLaB Quant",
                 "XAUUSD",
                 "Post-News Playbook",
                 "NEUTRAL",
                 "สถิติ CPI / NFP 24 ครั้งล่าสุด: 67% กวาด SL สองฝั่งใน 15 นาทีแรก",
-                "แนะนำเปิด News Blackout ±5 นาทีบน TLaB MT5 EA ก่อนตัวเลขออก รอให้ตลาดกวาดสภาพคล่องรอบแรกจบก่อนแล้วค่อยเทรดตาม Displacement แท่ง M15",
+                "แนะนำเปิด News Blackout ±15 นาทีก่อนตัวเลขออก รอให้ตลาดกวาดสภาพคล่องรอบแรกจบก่อนแล้วค่อยเทรดตาม Displacement แท่ง M15",
                 "หลังข่าวออก 15 นาที",
                 "High/Low แท่งข่าว",
                 "±1SD Implied Band",
@@ -257,3 +276,34 @@ def set_setting(key: str, value: str) -> None:
     )
     conn.commit()
     conn.close()
+
+
+def get_admin_snapshot(key: str) -> dict[str, Any] | None:
+    conn = get_conn()
+    row = conn.execute("SELECT payload_json, updated_at FROM admin_snapshots WHERE key = ?", (key,)).fetchone()
+    conn.close()
+    if not row:
+        return None
+    try:
+        data = json.loads(row["payload_json"])
+        if isinstance(data, dict):
+            data.setdefault("updated_at", row["updated_at"])
+        return data
+    except Exception:
+        return None
+
+
+def set_admin_snapshot(key: str, payload: dict[str, Any]) -> str:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    conn = get_conn()
+    conn.execute(
+        """
+        INSERT INTO admin_snapshots (key, payload_json, updated_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(key) DO UPDATE SET payload_json = excluded.payload_json, updated_at = excluded.updated_at
+        """,
+        (key, json.dumps(payload, ensure_ascii=False), now_iso),
+    )
+    conn.commit()
+    conn.close()
+    return now_iso

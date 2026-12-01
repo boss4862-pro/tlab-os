@@ -1,17 +1,29 @@
 import asyncio
 import json
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
+import httpx
+from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from backend.auth import (
+    bootstrap_admin_from_env,
+    create_access_token,
+    get_current_user_optional,
+    get_mt5_bridge_token,
+    has_admin_user,
+    hash_password,
+    require_admin,
+    require_auth,
+    verify_password,
+)
 from backend.config import BASE_DIR, settings
-from backend.database import get_conn, get_setting, init_db, set_setting
+from backend.connectors.cme_oi_gex import build_cme_oi_gex
+from backend.connectors.fred_macro import fetch_fred_macro
 from backend.connectors.market_data import (
     compute_cross_market,
     compute_gold_session_intel,
@@ -22,11 +34,17 @@ from backend.connectors.market_data import (
     fetch_global_macro_spot,
     fetch_live_quotes,
 )
-from backend.connectors.cme_oi_gex import build_cme_oi_gex
 from backend.connectors.telegram_notifier import get_telegram_credentials, send_telegram_alert
-from backend.engines.smc_engine import analyze_smc_and_confluence
-from backend.engines.calc_engine import calculate_kelly_ev, calculate_position_size, run_monte_carlo
+from backend.database import (
+    get_admin_snapshot,
+    get_conn,
+    get_setting,
+    init_db,
+    set_admin_snapshot,
+    set_setting,
+)
 from backend.engines.backtest_circuit import CIRCUIT_PRESETS, run_circuit_backtest
+from backend.engines.calc_engine import calculate_kelly_ev, calculate_position_size, run_monte_carlo
 from backend.engines.firewall_journal import (
     PROP_PRESETS,
     evaluate_pretrade_firewall,
@@ -34,28 +52,109 @@ from backend.engines.firewall_journal import (
     get_journal_analytics,
     import_mt5_report_text,
 )
+from backend.engines.smc_engine import analyze_smc_and_confluence
 from backend.engines.war_room import build_boss_war_room
 
 init_db()
+bootstrap_admin_from_env()
 
 app = FastAPI(
     title="Trade Like a Boss (TLaB OS) API",
     version=settings.version,
-    description="Institutional Gold & Multi-Market Decision, CME OI/GEX, Deterministic Quant, MT5 Risk Firewall & MCP Platform",
+    description="Member Gold & Macro Terminal + Protected Boss Admin Ops, Live FRED/CME, Deterministic Quant & Trading Bridge v3.08",
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
 # =========================================================
 # REQUEST MODELS
 # =========================================================
+class AuthLoginReq(BaseModel):
+    username: str
+    password: str
+
+
+class AuthRegisterReq(BaseModel):
+    username: str
+    password: str
+    display_name: str = ""
+    email: str = ""
+
+
+class AuthSetupAdminReq(BaseModel):
+    username: str = "boss"
+    password: str
+    display_name: str = "Boss Admin"
+
+
+class ChangePasswordReq(BaseModel):
+    current_password: str
+    new_password: str
+
+
+class AdminMemberCreateReq(BaseModel):
+    username: str
+    password: str
+    display_name: str = ""
+    email: str = ""
+    tier: str = "free"  # free | pro
+
+
+class AdminMemberUpdateReq(BaseModel):
+    display_name: str | None = None
+    tier: str | None = None
+    is_active: bool | None = None
+    new_password: str | None = None
+
+
+class AdminConfigSaveReq(BaseModel):
+    apps_script_v308_url: str | None = None
+    apps_script_webhook_secret: str | None = None
+    telegram_bot_token: str | None = None
+    telegram_chat_id: str | None = None
+    fred_api_key: str | None = None
+    gemini_api_key: str | None = None
+    mt5_bridge_token: str | None = None
+    private_links: list[dict[str, str]] | None = None
+
+
+class AdminSendPlanV308Req(BaseModel):
+    pipe_line: str
+    playbook: str = ""
+    regime: str = ""
+    spot_price: float = 0.0
+    notify_telegram: bool = True
+
+
+class CmeStrikeItem(BaseModel):
+    futures_strike: float
+    call_oi: int
+    put_oi: int
+    call_delta_oi: int = 0
+    put_delta_oi: int = 0
+    intraday_volume: int = 0
+
+
+class CmeSnapshotUploadReq(BaseModel):
+    source: str = "CME Daily Bulletin / XAUDaily"
+    as_of: str = ""
+    strikes: list[CmeStrikeItem]
+
+
+class AdminOpsSyncReq(BaseModel):
+    mt5_readonly: dict[str, Any] | None = None
+    content_queue: dict[str, Any] | None = None
+    youtube_studio: dict[str, Any] | None = None
+    line_oa: dict[str, Any] | None = None
+
+
 class CalcPositionReq(BaseModel):
     account_balance: float = 10000.0
     risk_pct: float = 1.0
@@ -102,7 +201,7 @@ class DeployAgentReq(BaseModel):
 
 
 class FirewallConfigReq(BaseModel):
-    preset: str = "ftmo_100k"
+    preset: str = "tlab_v308_live"
     account_balance: float | None = None
     max_risk_per_trade_pct: float | None = None
     daily_dd_limit_pct: float | None = None
@@ -128,8 +227,8 @@ class QueueMt5PlanReq(BaseModel):
 
 class Mt5HeartbeatReq(BaseModel):
     token: str
-    account_id: str = "TLAB-MT5"
-    broker: str = "MetaTrader 5"
+    account_id: str = "TLAB-MT5-READONLY"
+    broker: str = "MT5 Bridge"
     balance: float
     equity: float
     day_start_equity: float | None = None
@@ -156,7 +255,7 @@ class NewTradeReq(BaseModel):
 
 
 class CommunityPostReq(BaseModel):
-    author: str = "Boss Trader"
+    author: str = "Member"
     symbol: str = "XAUUSD"
     style_tag: str = "OI + SMC"
     bias: str = "BULLISH"
@@ -174,28 +273,352 @@ class IntegrationSaveReq(BaseModel):
 
 
 class TelegramTestReq(BaseModel):
-    message: str = "🔥 <b>Trade Like a Boss (TLaB OS)</b> เชื่อมต่อ Telegram สำเร็จแล้ว! พร้อมส่งแจ้งเตือน CME OI/GEX + Golden Zone + MT5 Firewall"
+    message: str = "Trade Like a Boss (TLaB OS) เชื่อมต่อ Telegram สำเร็จแล้ว"
 
 
 # =========================================================
-# HEALTH & LIVE TELEMETRY
+# AUTHENTICATION (BOSS ADMIN + MEMBER ROLES)
+# =========================================================
+@app.get("/api/auth/status")
+async def api_auth_status(user: dict[str, Any] | None = Depends(get_current_user_optional)) -> dict[str, Any]:
+    return {
+        "backend_online": True,
+        "needs_admin_setup": not has_admin_user(),
+        "authenticated": user is not None,
+        "user": user,
+    }
+
+
+@app.post("/api/auth/setup-admin")
+async def api_setup_admin(req: AuthSetupAdminReq) -> dict[str, Any]:
+    if has_admin_user():
+        raise HTTPException(status_code=409, detail="มีบัญชี Boss Admin อยู่แล้ว ไม่สามารถตั้งค่าซ้ำได้")
+    uname = req.username.strip().lower()
+    if len(uname) < 3 or len(req.password) < 8:
+        raise HTTPException(status_code=400, detail="ชื่อผู้ใช้ต้องอย่างน้อย 3 ตัวอักษร และรหัสผ่านต้องอย่างน้อย 8 ตัวอักษร")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    pw_hash = hash_password(req.password)
+    conn = get_conn()
+    cur = conn.execute(
+        """
+        INSERT INTO users (username, display_name, email, role, tier, password_hash, is_active, created_at, last_login_at)
+        VALUES (?, ?, '', 'admin', 'boss', ?, 1, ?, ?)
+        """,
+        (uname, req.display_name.strip() or "Boss Admin", pw_hash, now_iso, now_iso),
+    )
+    uid = cur.lastrowid
+    conn.commit()
+    conn.close()
+    user = {"id": uid, "username": uname, "display_name": req.display_name.strip() or "Boss Admin", "role": "admin", "tier": "boss"}
+    return {"ok": True, "access_token": create_access_token(user), "token_type": "bearer", "user": user}
+
+
+@app.post("/api/auth/register")
+async def api_register_member(req: AuthRegisterReq) -> dict[str, Any]:
+    uname = req.username.strip().lower()
+    if len(uname) < 3 or len(req.password) < 6:
+        raise HTTPException(status_code=400, detail="ชื่อผู้ใช้ต้องอย่างน้อย 3 ตัวอักษร และรหัสผ่านอย่างน้อย 6 ตัวอักษร")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    pw_hash = hash_password(req.password)
+    conn = get_conn()
+    exists = conn.execute("SELECT id FROM users WHERE username = ?", (uname,)).fetchone()
+    if exists:
+        conn.close()
+        raise HTTPException(status_code=409, detail="ชื่อผู้ใช้นี้มีในระบบแล้ว")
+    # Self-registration ALWAYS creates role='member', tier='free'
+    cur = conn.execute(
+        """
+        INSERT INTO users (username, display_name, email, role, tier, password_hash, is_active, created_at, last_login_at)
+        VALUES (?, ?, ?, 'member', 'free', ?, 1, ?, ?)
+        """,
+        (uname, req.display_name.strip() or uname, req.email.strip(), pw_hash, now_iso, now_iso),
+    )
+    uid = cur.lastrowid
+    conn.commit()
+    conn.close()
+    user = {"id": uid, "username": uname, "display_name": req.display_name.strip() or uname, "role": "member", "tier": "free"}
+    return {"ok": True, "access_token": create_access_token(user), "token_type": "bearer", "user": user}
+
+
+@app.post("/api/auth/login")
+async def api_login(req: AuthLoginReq) -> dict[str, Any]:
+    uname = req.username.strip().lower()
+    conn = get_conn()
+    row = conn.execute("SELECT * FROM users WHERE username = ?", (uname,)).fetchone()
+    if not row or not verify_password(req.password, row["password_hash"]):
+        conn.close()
+        raise HTTPException(status_code=401, detail="ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง")
+    if not row["is_active"]:
+        conn.close()
+        raise HTTPException(status_code=403, detail="บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อแอดมิน")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    conn.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (now_iso, row["id"]))
+    conn.commit()
+    conn.close()
+    user = {
+        "id": row["id"],
+        "username": row["username"],
+        "display_name": row["display_name"],
+        "email": row["email"],
+        "role": row["role"],
+        "tier": row["tier"],
+    }
+    return {"ok": True, "access_token": create_access_token(user), "token_type": "bearer", "user": user}
+
+
+@app.get("/api/auth/me")
+async def api_auth_me(user: dict[str, Any] = Depends(require_auth)) -> dict[str, Any]:
+    return {"user": user}
+
+
+@app.post("/api/auth/change-password")
+async def api_change_password(req: ChangePasswordReq, user: dict[str, Any] = Depends(require_auth)) -> dict[str, Any]:
+    if len(req.new_password) < 8:
+        raise HTTPException(status_code=400, detail="รหัสผ่านใหม่ต้องอย่างน้อย 8 ตัวอักษร")
+    conn = get_conn()
+    row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (user["id"],)).fetchone()
+    if not row or not verify_password(req.current_password, row["password_hash"]):
+        conn.close()
+        raise HTTPException(status_code=401, detail="รหัสผ่านเดิมไม่ถูกต้อง")
+    conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(req.new_password), user["id"]))
+    conn.commit()
+    conn.close()
+    return {"ok": True, "message": "เปลี่ยนรหัสผ่านเรียบร้อยแล้ว"}
+
+
+# =========================================================
+# BOSS-ONLY ADMIN BACK-OFFICE (/api/admin/*)
+# =========================================================
+@app.get("/api/admin/workspace")
+async def api_admin_workspace(admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    tg_token, tg_chat = get_telegram_credentials()
+    apps_url = get_setting("apps_script_v308_url", "") or settings.apps_script_v308_url
+    apps_secret = get_setting("apps_script_webhook_secret", "") or settings.apps_script_webhook_secret
+    fred_key = get_setting("fred_api_key", "") or settings.fred_api_key
+    gemini_key = get_setting("gemini_api_key", "") or settings.gemini_api_key
+    mt5_token = get_mt5_bridge_token()
+
+    raw_links = get_setting("admin_private_links", "[]")
+    try:
+        private_links = json.loads(raw_links)
+    except Exception:
+        private_links = []
+
+    conn = get_conn()
+    member_counts = {
+        "total": conn.execute("SELECT COUNT(*) FROM users WHERE role = 'member'").fetchone()[0],
+        "pro": conn.execute("SELECT COUNT(*) FROM users WHERE role = 'member' AND tier = 'pro' AND is_active = 1").fetchone()[0],
+        "active": conn.execute("SELECT COUNT(*) FROM users WHERE role = 'member' AND is_active = 1").fetchone()[0],
+    }
+    conn.close()
+
+    return {
+        "admin": admin["username"],
+        "integrations": {
+            "apps_script_v308_configured": bool(apps_url),
+            "apps_script_v308_masked": (apps_url[:36] + "..." + apps_url[-8:]) if len(apps_url) > 48 else apps_url,
+            "apps_script_secret_configured": bool(apps_secret),
+            "telegram_configured": bool(tg_token and tg_chat),
+            "telegram_chat_id": tg_chat,
+            "fred_configured": bool(fred_key),
+            "gemini_configured": bool(gemini_key),
+            "mt5_bridge_token_masked": (mt5_token[:10] + "..." + mt5_token[-4:]) if len(mt5_token) > 16 else "***",
+        },
+        "private_links": private_links,
+        "member_counts": member_counts,
+        "snapshots": {
+            "cme_oi": get_admin_snapshot("cme_oi_snapshot"),
+            "mt5_readonly": get_admin_snapshot("ops_mt5_readonly"),
+            "content_queue": get_admin_snapshot("ops_content_queue"),
+            "youtube_studio": get_admin_snapshot("ops_youtube_studio"),
+            "line_oa": get_admin_snapshot("ops_line_oa"),
+        },
+    }
+
+
+@app.post("/api/admin/config")
+async def api_admin_save_config(req: AdminConfigSaveReq, admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    if req.apps_script_v308_url is not None:
+        set_setting("apps_script_v308_url", req.apps_script_v308_url.strip())
+    if req.apps_script_webhook_secret is not None:
+        set_setting("apps_script_webhook_secret", req.apps_script_webhook_secret.strip())
+    if req.telegram_bot_token is not None and req.telegram_bot_token.strip():
+        set_setting("telegram_bot_token", req.telegram_bot_token.strip())
+    if req.telegram_chat_id is not None:
+        set_setting("telegram_chat_id", req.telegram_chat_id.strip())
+    if req.fred_api_key is not None and req.fred_api_key.strip():
+        set_setting("fred_api_key", req.fred_api_key.strip())
+    if req.gemini_api_key is not None and req.gemini_api_key.strip():
+        set_setting("gemini_api_key", req.gemini_api_key.strip())
+    if req.mt5_bridge_token is not None and req.mt5_bridge_token.strip():
+        set_setting("mt5_bridge_token", req.mt5_bridge_token.strip())
+    if req.private_links is not None:
+        clean_links = [
+            {"label": str(item.get("label", "")).strip(), "url": str(item.get("url", "")).strip()}
+            for item in req.private_links
+            if item.get("label") and item.get("url")
+        ]
+        set_setting("admin_private_links", json.dumps(clean_links, ensure_ascii=False))
+    return {"ok": True, "message": "บันทึกการตั้งค่าหลังบ้านลงฐานข้อมูลเซิร์ฟเวอร์เรียบร้อยแล้ว"}
+
+
+@app.post("/api/admin/send-plan-v308")
+async def api_admin_send_plan_v308(req: AdminSendPlanV308Req, admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    apps_url = get_setting("apps_script_v308_url", "") or settings.apps_script_v308_url
+    apps_secret = get_setting("apps_script_webhook_secret", "") or settings.apps_script_webhook_secret
+    if not apps_url:
+        raise HTTPException(status_code=400, detail="ยังไม่ได้ตั้งค่า Apps Script URL ของ Trading Bridge v3.08 ในหลังบ้าน")
+    payload = {
+        "secret": apps_secret,
+        "source": "TLaB_OS_Admin",
+        "status": "Pending",
+        "pipe_line": req.pipe_line,
+        "playbook": req.playbook,
+        "regime": req.regime,
+        "spot_price": req.spot_price,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+            r = await client.post(apps_url, json=payload)
+            ok = 200 <= r.status_code < 300
+            body_preview = r.text[:160]
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"เชื่อมต่อ Apps Script v3.08 ไม่สำเร็จ: {exc}")
+
+    if ok and req.notify_telegram:
+        await send_telegram_alert(
+            f"<b>TLaB OS Admin → Trading Bridge v3.08</b>\n"
+            f"Playbook: {req.playbook or 'Manual'} | Spot: {req.spot_price}\n"
+            f"<code>{req.pipe_line[:140]}</code>"
+        )
+    return {"ok": ok, "status_code": r.status_code, "message": f"ส่งเข้า Trading Bridge v3.08 แล้ว ({r.status_code}): {body_preview}"}
+
+
+@app.post("/api/admin/cme-snapshot")
+async def api_admin_cme_snapshot(req: CmeSnapshotUploadReq, admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    if len(req.strikes) < 3:
+        raise HTTPException(status_code=400, detail="ต้องมีข้อมูลอย่างน้อย 3 Strike เพื่อคำนวณกำแพง OI/GEX")
+    payload = {
+        "source": req.source,
+        "as_of": req.as_of or datetime.now(timezone.utc).isoformat(),
+        "strikes": [s.model_dump() for s in req.strikes],
+    }
+    ts = set_admin_snapshot("cme_oi_snapshot", payload)
+    return {"ok": True, "strikes_count": len(req.strikes), "updated_at": ts}
+
+
+@app.post("/api/admin/ops-sync")
+async def api_admin_ops_sync(req: AdminOpsSyncReq, admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    updated = []
+    if req.mt5_readonly is not None:
+        # Strip any accidental sensitive keys like login/password
+        safe_mt5 = {k: v for k, v in req.mt5_readonly.items() if k.lower() not in ("login", "password", "account_login", "investor_password")}
+        set_admin_snapshot("ops_mt5_readonly", safe_mt5)
+        updated.append("mt5_readonly")
+    if req.content_queue is not None:
+        set_admin_snapshot("ops_content_queue", req.content_queue)
+        updated.append("content_queue")
+    if req.youtube_studio is not None:
+        set_admin_snapshot("ops_youtube_studio", req.youtube_studio)
+        updated.append("youtube_studio")
+    if req.line_oa is not None:
+        set_admin_snapshot("ops_line_oa", req.line_oa)
+        updated.append("line_oa")
+    return {"ok": True, "updated": updated}
+
+
+@app.get("/api/admin/members")
+async def api_admin_list_members(admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    conn = get_conn()
+    rows = [
+        dict(r)
+        for r in conn.execute(
+            "SELECT id, username, display_name, email, role, tier, is_active, created_at, last_login_at FROM users ORDER BY id DESC"
+        ).fetchall()
+    ]
+    conn.close()
+    return {"members": rows}
+
+
+@app.post("/api/admin/members")
+async def api_admin_create_member(req: AdminMemberCreateReq, admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    uname = req.username.strip().lower()
+    if len(uname) < 3 or len(req.password) < 6:
+        raise HTTPException(status_code=400, detail="ชื่อผู้ใช้ต้องอย่างน้อย 3 ตัวอักษร และรหัสผ่านอย่างน้อย 6 ตัวอักษร")
+    tier = req.tier if req.tier in ("free", "pro") else "free"
+    now_iso = datetime.now(timezone.utc).isoformat()
+    conn = get_conn()
+    if conn.execute("SELECT id FROM users WHERE username = ?", (uname,)).fetchone():
+        conn.close()
+        raise HTTPException(status_code=409, detail="ชื่อผู้ใช้นี้มีอยู่แล้ว")
+    cur = conn.execute(
+        """
+        INSERT INTO users (username, display_name, email, role, tier, password_hash, is_active, created_at)
+        VALUES (?, ?, ?, 'member', ?, ?, 1, ?)
+        """,
+        (uname, req.display_name.strip() or uname, req.email.strip(), tier, hash_password(req.password), now_iso),
+    )
+    uid = cur.lastrowid
+    conn.commit()
+    conn.close()
+    return {"ok": True, "id": uid, "username": uname, "tier": tier}
+
+
+@app.patch("/api/admin/members/{user_id}")
+async def api_admin_update_member(user_id: int, req: AdminMemberUpdateReq, admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    conn = get_conn()
+    row = conn.execute("SELECT id, role FROM users WHERE id = ?", (user_id,)).fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="ไม่พบสมาชิกนี้")
+    if req.display_name is not None:
+        conn.execute("UPDATE users SET display_name = ? WHERE id = ?", (req.display_name.strip(), user_id))
+    if req.tier is not None and req.tier in ("free", "pro", "boss"):
+        conn.execute("UPDATE users SET tier = ? WHERE id = ?", (req.tier, user_id))
+    if req.is_active is not None and row["role"] != "admin":
+        conn.execute("UPDATE users SET is_active = ? WHERE id = ?", (1 if req.is_active else 0, user_id))
+    if req.new_password is not None and len(req.new_password) >= 6:
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(req.new_password), user_id))
+    conn.commit()
+    conn.close()
+    return {"ok": True, "updated_id": user_id}
+
+
+@app.delete("/api/admin/members/{user_id}")
+async def api_admin_delete_member(user_id: int, admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    conn = get_conn()
+    row = conn.execute("SELECT role FROM users WHERE id = ?", (user_id,)).fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="ไม่พบสมาชิกนี้")
+    if row["role"] == "admin":
+        conn.close()
+        raise HTTPException(status_code=400, detail="ไม่สามารถลบบัญชี Boss Admin ได้")
+    conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+    conn.commit()
+    conn.close()
+    return {"ok": True, "deleted_id": user_id}
+
+
+# =========================================================
+# HEALTH & LIVE TELEMETRY (PUBLIC SAFE — ZERO SECRETS)
 # =========================================================
 @app.get("/api/health")
 async def health() -> dict[str, Any]:
     quotes = await fetch_live_quotes()
-    tg_token, tg_chat = get_telegram_credentials()
-    fw = get_firewall_state()
+    fred = await fetch_fred_macro()
+    cme_snap = get_admin_snapshot("cme_oi_snapshot")
     return {
         "status": "ok",
         "app": settings.app_name,
         "version": settings.version,
+        "auth_enabled": True,
         "connectors": {
-            "swissquote_bbo": quotes["XAUUSD"]["source"],
+            "spot_feed": quotes["XAUUSD"]["source"],
             "cftc_cot": "Official Socrata API (Live)",
             "forexfactory_calendar": "Official JSON Feed (Live)",
-            "cme_oi_gex": "Black-Scholes Live-Anchored" + (" + CME Key" if settings.cme_api_key else ""),
-            "telegram_bot": "Configured" if (tg_token and tg_chat) else "Ready (Add Token)",
-            "mt5_ea_bridge": "Connected" if fw["telemetry"]["connected"] else "Ready (Waiting EA Heartbeat)",
+            "fred_macro": fred["source"],
+            "cme_oi_gex": "CME Snapshot (Real)" if cme_snap else "Spot-Anchored Estimated Model",
             "mcp_server": "Active (4 Tool Domains: intel, calc, backtest, guard)",
         },
         "quotes": quotes,
@@ -205,6 +628,11 @@ async def health() -> dict[str, Any]:
 @app.get("/api/quotes")
 async def api_quotes() -> dict[str, Any]:
     return await fetch_live_quotes()
+
+
+@app.get("/api/macro/fred")
+async def api_macro_fred() -> dict[str, Any]:
+    return await fetch_fred_macro()
 
 
 # =========================================================
@@ -222,15 +650,15 @@ async def api_terminal(
     sym = symbol.upper().replace("/", "")
     tf = timeframe.upper()
 
-    market, cot, calendar, vol_clock, global_macro = await asyncio.gather(
+    market, cot, calendar, vol_clock, global_macro, fred = await asyncio.gather(
         fetch_candles(sym, tf, limit=160),
         fetch_cftc_cot(),
         fetch_economic_calendar(),
         compute_thai_volatility_clock(sym),
         fetch_global_macro_spot(),
+        fetch_fred_macro(),
     )
 
-    # Apply optional user MT5 broker offset cleanly on a copy so cache stays untouched
     if sym == "XAUUSD" and abs(broker_offset) > 1e-6:
         candles = [
             {
@@ -251,10 +679,21 @@ async def api_terminal(
     recent_ranges = [c["high"] - c["low"] for c in candles[-14:]]
     atr_est = sum(recent_ranges) / max(1, len(recent_ranges))
 
-    # Always compute exact Real Basis = COMEX:GC1! - Spot_Adjusted
     futures_gc = global_macro.get("futures_gc")
     real_basis = round(futures_gc - spot_adjusted, 2) if (sym == "XAUUSD" and futures_gc) else global_macro.get("real_basis")
-    gm_payload = {**global_macro, "real_basis": real_basis} if real_basis is not None else global_macro
+    gm_payload = {**global_macro}
+    if real_basis is not None:
+        gm_payload["real_basis"] = real_basis
+
+    # Overlay genuine FRED Real Yield (DFII10) & Fed Rate when live/snapshot exists
+    fred_series = fred.get("series", {})
+    if fred_series.get("real_yield_10y", {}).get("value") is not None:
+        gm_payload["real_yield_10y"] = fred_series["real_yield_10y"]["value"]
+        gm_payload["real_yield_source"] = f"FRED DFII10 ({fred_series['real_yield_10y']['date']})"
+        gm_payload["real_yield_is_live"] = True
+    else:
+        gm_payload["real_yield_source"] = "Estimated (US10Y - 2.3%)"
+        gm_payload["real_yield_is_live"] = False
 
     oi_gex = build_cme_oi_gex(spot_adjusted, atr_est, expiry_mode=expiry_mode, real_basis_override=real_basis) if sym == "XAUUSD" else None
     session_intel = compute_gold_session_intel(candles)
@@ -275,6 +714,7 @@ async def api_terminal(
         "market": market,
         "oi_gex": oi_gex,
         "global_macro": gm_payload,
+        "fred_macro": fred,
         "killzone": session_intel["killzone"],
         "adr": session_intel["adr"],
         "asia_range": session_intel["asia_range"],
@@ -288,16 +728,18 @@ async def api_terminal(
 
 @app.get("/api/macro")
 async def api_macro(symbol: str = Query("XAUUSD")) -> dict[str, Any]:
-    cross, cot, calendar, vol_clock, global_macro = await asyncio.gather(
+    cross, cot, calendar, vol_clock, global_macro, fred = await asyncio.gather(
         compute_cross_market(),
         fetch_cftc_cot(),
         fetch_economic_calendar(),
         compute_thai_volatility_clock(symbol.upper()),
         fetch_global_macro_spot(),
+        fetch_fred_macro(),
     )
     return {
         "cross_market": cross,
         "global_macro": global_macro,
+        "fred_macro": fred,
         "cot": cot,
         "calendar": calendar,
         "vol_clock": vol_clock,
@@ -338,7 +780,7 @@ async def api_calc_mc(req: MonteCarloReq) -> dict[str, Any]:
 
 
 # =========================================================
-# VISUAL STRATEGY CIRCUIT BACKTESTER & 24/7 AGENTS
+# VISUAL STRATEGY CIRCUIT BACKTESTER & AGENTS
 # =========================================================
 @app.get("/api/backtest/presets")
 async def api_bt_presets() -> dict[str, Any]:
@@ -372,7 +814,7 @@ async def api_list_agents() -> dict[str, Any]:
 
 
 @app.post("/api/agents/deploy")
-async def api_deploy_agent(req: DeployAgentReq) -> dict[str, Any]:
+async def api_deploy_agent(req: DeployAgentReq, admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     now_iso = datetime.now(timezone.utc).isoformat()
     conn = get_conn()
     cur = conn.execute(
@@ -400,7 +842,7 @@ async def api_deploy_agent(req: DeployAgentReq) -> dict[str, Any]:
     tg_res = None
     if req.telegram_enabled:
         tg_res = await send_telegram_alert(
-            f"🤖 <b>TLaB 24/7 Agent Deployed</b>\n"
+            f"<b>TLaB 24/7 Agent Deployed</b>\n"
             f"ชื่อ: {req.name}\nสินทรัพย์: {req.symbol} ({req.timeframe})\n"
             f"WR: {req.win_rate}% · PF: {req.profit_factor}"
         )
@@ -408,7 +850,7 @@ async def api_deploy_agent(req: DeployAgentReq) -> dict[str, Any]:
 
 
 @app.delete("/api/agents/{agent_id}")
-async def api_delete_agent(agent_id: int) -> dict[str, Any]:
+async def api_delete_agent(agent_id: int, admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     conn = get_conn()
     conn.execute("DELETE FROM deployed_agents WHERE id = ?", (agent_id,))
     conn.commit()
@@ -425,7 +867,7 @@ async def api_get_firewall() -> dict[str, Any]:
 
 
 @app.post("/api/firewall/config")
-async def api_update_firewall(req: FirewallConfigReq) -> dict[str, Any]:
+async def api_update_firewall(req: FirewallConfigReq, user: dict[str, Any] = Depends(require_auth)) -> dict[str, Any]:
     preset_defaults = PROP_PRESETS.get(req.preset, PROP_PRESETS["ftmo_100k"])
     conn = get_conn()
     bal = req.account_balance if req.account_balance is not None else preset_defaults["account_balance"]
@@ -460,7 +902,7 @@ async def api_update_firewall(req: FirewallConfigReq) -> dict[str, Any]:
 
 
 @app.post("/api/mt5/queue-plan")
-async def api_queue_mt5_plan(req: QueueMt5PlanReq) -> dict[str, Any]:
+async def api_queue_mt5_plan(req: QueueMt5PlanReq, admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     cal = await fetch_economic_calendar()
     quotes = await fetch_live_quotes()
     spread = quotes.get(req.symbol.upper(), {}).get("spread_points", 18.0)
@@ -504,9 +946,8 @@ async def api_queue_mt5_plan(req: QueueMt5PlanReq) -> dict[str, Any]:
 
     tg_res = None
     if req.notify_telegram:
-        emoji = "✅" if fw["approved"] else "⛔"
         tg_res = await send_telegram_alert(
-            f"{emoji} <b>TLaB MT5 Plan #{plan_id} ({status})</b>\n"
+            f"<b>TLaB MT5 Plan #{plan_id} ({status})</b>\n"
             f"{req.order_type} <b>{req.symbol}</b> · {req.lots} Lots\n"
             f"Entry: {req.entry_price} | SL: {req.sl_price} | TP1: {req.tp1_price}\n"
             f"Firewall: {fw['reason']}"
@@ -517,7 +958,7 @@ async def api_queue_mt5_plan(req: QueueMt5PlanReq) -> dict[str, Any]:
 
 @app.post("/api/mt5/heartbeat")
 async def api_mt5_heartbeat(req: Mt5HeartbeatReq) -> dict[str, Any]:
-    expected = get_setting("mt5_bridge_token", settings.mt5_bridge_token)
+    expected = get_mt5_bridge_token()
     if req.token != expected:
         raise HTTPException(status_code=401, detail="Invalid MT5 bridge token")
     now_iso = datetime.now(timezone.utc).isoformat()
@@ -548,7 +989,7 @@ async def api_mt5_heartbeat(req: Mt5HeartbeatReq) -> dict[str, Any]:
 
 @app.post("/api/mt5/ack-plan/{plan_id}")
 async def api_mt5_ack_plan(plan_id: int, token: str = Query(...), status: str = Query("EXECUTED")) -> dict[str, Any]:
-    expected = get_setting("mt5_bridge_token", settings.mt5_bridge_token)
+    expected = get_mt5_bridge_token()
     if token != expected:
         raise HTTPException(status_code=401, detail="Invalid MT5 bridge token")
     conn = get_conn()
@@ -567,18 +1008,19 @@ async def api_journal(symbol: str = Query("ALL"), days: int = Query(90)) -> dict
 
 
 @app.post("/api/journal/trade")
-async def api_add_trade(req: NewTradeReq) -> dict[str, Any]:
+async def api_add_trade(req: NewTradeReq, user: dict[str, Any] = Depends(require_auth)) -> dict[str, Any]:
     now_iso = datetime.now(timezone.utc).isoformat()
     r_mult = round(req.pnl / max(1.0, req.risk_usd), 2)
     conn = get_conn()
     cur = conn.execute(
         """
         INSERT INTO journal_trades (
-            ticket, symbol, side, lots, entry_price, exit_price, sl_price, tp_price,
+            user_id, ticket, symbol, side, lots, entry_price, exit_price, sl_price, tp_price,
             pnl, r_multiple, risk_usd, session, setup_tag, followed_plan, notes, source, opened_at, closed_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?, ?)
         """,
         (
+            user["id"],
             f"MAN-{int(datetime.now().timestamp())%100000}",
             req.symbol.upper(),
             req.side.upper(),
@@ -605,32 +1047,38 @@ async def api_add_trade(req: NewTradeReq) -> dict[str, Any]:
 
 
 @app.post("/api/journal/import-mt5")
-async def api_import_mt5(file: UploadFile = File(...)) -> dict[str, Any]:
+async def api_import_mt5(file: UploadFile = File(...), user: dict[str, Any] = Depends(require_auth)) -> dict[str, Any]:
     raw = await file.read()
     text = raw.decode("utf-8", errors="ignore")
     return import_mt5_report_text(text)
 
 
 @app.delete("/api/journal/trade/{trade_id}")
-async def api_delete_trade(trade_id: int) -> dict[str, Any]:
+async def api_delete_trade(trade_id: int, user: dict[str, Any] = Depends(require_auth)) -> dict[str, Any]:
     conn = get_conn()
-    conn.execute("DELETE FROM journal_trades WHERE id = ?", (trade_id,))
+    if user["role"] == "admin":
+        conn.execute("DELETE FROM journal_trades WHERE id = ?", (trade_id,))
+    else:
+        conn.execute("DELETE FROM journal_trades WHERE id = ? AND (user_id = ? OR user_id = 0)", (trade_id, user["id"]))
     conn.commit()
     conn.close()
     return {"ok": True, "deleted_id": trade_id}
 
 
 @app.post("/api/journal/reset")
-async def api_reset_journal() -> dict[str, Any]:
+async def api_reset_journal(user: dict[str, Any] = Depends(require_auth)) -> dict[str, Any]:
     conn = get_conn()
-    conn.execute("DELETE FROM journal_trades")
+    if user["role"] == "admin":
+        conn.execute("DELETE FROM journal_trades")
+    else:
+        conn.execute("DELETE FROM journal_trades WHERE user_id = ? OR source = 'demo_seed'", (user["id"],))
     conn.commit()
     conn.close()
     return {"ok": True, "message": "ล้างประวัติตัวอย่างเรียบร้อย พร้อมบันทึกพอร์ตจริงแล้ว"}
 
 
 # =========================================================
-# BOSS DESK COMMUNITY STRATEGY BOARD
+# COMMUNITY STRATEGY BOARD (MEMBER AUTH FOR POSTING)
 # =========================================================
 @app.get("/api/community")
 async def api_community(symbol: str = Query("ALL")) -> dict[str, Any]:
@@ -644,20 +1092,22 @@ async def api_community(symbol: str = Query("ALL")) -> dict[str, Any]:
 
 
 @app.post("/api/community")
-async def api_create_post(req: CommunityPostReq) -> dict[str, Any]:
+async def api_create_post(req: CommunityPostReq, user: dict[str, Any] = Depends(require_auth)) -> dict[str, Any]:
     if len(req.title.strip()) < 4 or len(req.body.strip()) < 8:
-        raise HTTPException(status_code=400, detail="หัวข้อและเนื้อหาต้องชัดเจน (ระบบ Moderation กันโพสต์ขยะ)")
+        raise HTTPException(status_code=400, detail="หัวข้อและเนื้อหาต้องชัดเจน")
     now_iso = datetime.now(timezone.utc).isoformat()
+    badge = "Boss Official" if user["role"] == "admin" else ("Pro Member" if user["tier"] == "pro" else "Member")
     conn = get_conn()
     cur = conn.execute(
         """
         INSERT INTO community_posts (
             author, role_badge, symbol, style_tag, bias, title, body,
             entry_zone, invalidation, target_zone, likes, created_at
-        ) VALUES (?, 'Member', ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
         """,
         (
-            req.author.strip() or "Boss Trader",
+            user["display_name"] or req.author.strip() or "Member",
+            badge,
             req.symbol.upper(),
             req.style_tag,
             req.bias.upper(),
@@ -686,15 +1136,14 @@ async def api_like_post(post_id: int) -> dict[str, Any]:
 
 
 # =========================================================
-# INTEGRATIONS & MCP CONNECTOR HUB
+# LEGACY INTEGRATIONS ENDPOINTS (ADMIN ONLY)
 # =========================================================
 @app.get("/api/integrations")
-async def api_get_integrations() -> dict[str, Any]:
+async def api_get_integrations(admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     tg_token, tg_chat = get_telegram_credentials()
-    mt5_token = get_setting("mt5_bridge_token", settings.mt5_bridge_token)
+    mt5_token = get_mt5_bridge_token()
     mcp_path = str(BASE_DIR / "mcp_server" / "tlab_mcp_server.py")
     venv_py = str(BASE_DIR / ".venv" / "bin" / "python")
-
     return {
         "telegram": {
             "configured": bool(tg_token and tg_chat),
@@ -702,9 +1151,9 @@ async def api_get_integrations() -> dict[str, Any]:
             "bot_token_masked": (tg_token[:8] + "..." + tg_token[-4:]) if len(tg_token) > 12 else "",
         },
         "mt5_bridge": {
-            "endpoint_heartbeat": "http://localhost:8000/api/mt5/heartbeat",
+            "endpoint_heartbeat": "/api/mt5/heartbeat",
             "token": mt5_token,
-            "ea_file": str(BASE_DIR / "mt5_ea" / "TLaB_OS_Bridge_EA.mq5"),
+            "production_pipe": "Trading Bridge v3.08 (Apps Script + VPS EA v3.08)",
         },
         "mcp_hub": {
             "server_script": mcp_path,
@@ -717,23 +1166,13 @@ async def api_get_integrations() -> dict[str, Any]:
                     }
                 }
             },
-            "tools": [
-                {"name": "tlab_get_market_confluence", "domain": "tlab-intel", "desc": "ดึง Confluence Score 0-100, Boss Gate, SMC OB/FVG, Channel, MSS 4-Step"},
-                {"name": "tlab_get_cme_oi_gex", "domain": "tlab-intel", "desc": "ดึงกำแพง CME Call/Put OI, Gamma Flip, Max Pain, ±1SD และ Dealer Regime"},
-                {"name": "tlab_get_cftc_cot_and_news", "domain": "tlab-intel", "desc": "ดึงข้อมูล CFTC COT เจ้า vs เม่า และปฏิทินข่าวแรง + Gold Post-News Playbook"},
-                {"name": "tlab_calculate_position_size", "domain": "tlab-calc", "desc": "คำนวณ Exact Lot Size, Margin และ Risk แบบ Deterministic พร้อม HMAC Signature"},
-                {"name": "tlab_run_monte_carlo", "domain": "tlab-calc", "desc": "จำลอง Monte Carlo 500–2,000 รอบ คำนวณ Median Equity และโอกาสชน Drawdown"},
-                {"name": "tlab_run_strategy_circuit", "domain": "tlab-backtest", "desc": "แปลงกฎภาษาไทย/อังกฤษเป็น Strategy Circuit แล้วรัน Backtest บนข้อมูลจริง"},
-                {"name": "tlab_check_mt5_firewall", "domain": "tlab-guard", "desc": "ตรวจ 5 ด่าน Risk Firewall & Prop-Firm Guardian ก่อนส่งออเดอร์เข้า MT5 EA"},
-                {"name": "tlab_analyze_journal_tilt", "domain": "tlab-guard", "desc": "วิเคราะห์ Journal หา Over-lot / Revenge Trade และคำนวณเงินที่ประหยัดได้"},
-            ],
         },
     }
 
 
 @app.post("/api/integrations/save")
-async def api_save_integrations(req: IntegrationSaveReq) -> dict[str, Any]:
-    if req.telegram_bot_token is not None:
+async def api_save_integrations(req: IntegrationSaveReq, admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    if req.telegram_bot_token is not None and req.telegram_bot_token.strip():
         set_setting("telegram_bot_token", req.telegram_bot_token.strip())
     if req.telegram_chat_id is not None:
         set_setting("telegram_chat_id", req.telegram_chat_id.strip())
@@ -743,7 +1182,7 @@ async def api_save_integrations(req: IntegrationSaveReq) -> dict[str, Any]:
 
 
 @app.post("/api/integrations/telegram-test")
-async def api_telegram_test(req: TelegramTestReq) -> dict[str, Any]:
+async def api_telegram_test(req: TelegramTestReq, admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     return await send_telegram_alert(req.message)
 
 

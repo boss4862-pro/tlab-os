@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { MessageCircle, Send, X } from 'lucide-react';
 import { apiGet, apiPost } from '../api';
 import { getEcosystemConfig } from '../cloudFallback';
-import { askBossAiSmart } from '../kuytradeAnalytics';
+import { askBossAiSmart } from '../tlabAnalytics';
 
 interface Props {
   termData: any;

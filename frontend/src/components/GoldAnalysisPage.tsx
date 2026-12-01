@@ -10,7 +10,8 @@ import {
 } from 'lightweight-charts';
 import { apiPost } from '../api';
 import { getActiveFirewallConfig } from '../cloudFallback';
-import { computeVolumeProfile } from '../kuytradeAnalytics';
+import { computeVolumeProfile } from '../tlabAnalytics';
+import { useAuth } from '../auth';
 import { buildTlabV308Strategies, pushPlanToAppsScript } from '../tlabStrategies';
 
 interface Props {
@@ -131,6 +132,7 @@ export const GoldAnalysisPage: React.FC<Props> = ({
   onSymbolChange,
   onTimeframeChange,
 }) => {
+  const { isAdmin } = useAuth();
   const [subtab, setSubtab] = useState(initialSubtab);
   const [patFilter, setPatFilter] = useState<'all' | 'reversal' | 'continuation' | 'bilateral' | 'live'>('all');
   const [overlays, setOverlays] = useState({
@@ -616,22 +618,24 @@ export const GoldAnalysisPage: React.FC<Props> = ({
                   </div>
                 </div>
 
-                <div className="wrap" style={{ gap: 6, marginTop: 2 }}>
-                  <button
-                    className="pill active"
-                    style={{ fontSize: 11.5 }}
-                    onClick={() => copyPipeLine(pb.v308_pipe_line, pb.code)}
-                  >
-                    คัดลอกแถว v3.08 ({pb.code === 'PB_SWITCH' ? 'SWITCH|' : 'PLAN|'})
-                  </button>
-                  <button
-                    className="pill"
-                    style={{ fontSize: 11.5 }}
-                    onClick={() => pushPlaybookToSheet(pb)}
-                  >
-                    ส่งเข้า Apps Script (EA v3.08)
-                  </button>
-                </div>
+                {isAdmin && (
+                  <div className="wrap" style={{ gap: 6, marginTop: 2 }}>
+                    <button
+                      className="pill active"
+                      style={{ fontSize: 11.5 }}
+                      onClick={() => copyPipeLine(pb.v308_pipe_line, pb.code)}
+                    >
+                      คัดลอกแถว v3.08 ({pb.code === 'PB_SWITCH' ? 'SWITCH|' : 'PLAN|'})
+                    </button>
+                    <button
+                      className="pill"
+                      style={{ fontSize: 11.5 }}
+                      onClick={() => pushPlaybookToSheet(pb)}
+                    >
+                      ส่งเข้า Trading Bridge v3.08
+                    </button>
+                  </div>
+                )}
               </div>
               );
             })}

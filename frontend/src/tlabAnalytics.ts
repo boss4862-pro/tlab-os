@@ -1,7 +1,7 @@
-// KuyTrade-Grade Institutional Trading Analysis Engines for TLaB OS
+// TLaB Institutional Institutional Trading Analysis Engines for TLaB OS
 // - 4 Thai-Time Data-Driven Sessions (08:00 / 13:00 / 18:30 / 21:00 ICT)
 // - Live Order Flow Volume Profile (POC / VAH / VAL / Absorption Zones) from real candles
-// - Transparent Bar-by-Bar Plan Result Scorecard (TLaB-Result 1.0 / kt-result 1.0 rules)
+// - Transparent Bar-by-Bar Plan Result Scorecard (TLaB-Result 1.0 rules)
 // - Live Spot Price Alerts Manager (localStorage + Web Audio chime + Telegram)
 // - 12-Asset Global Market Board (CORS-simple text/plain) + 8 Major Central Banks + 5-Step AI Insights
 
@@ -191,7 +191,7 @@ export function computeVolumeProfile(candles: any[], binCount = 24): VolumeProfi
 }
 
 // =========================================================
-// 3. TRANSPARENT BAR-BY-BAR PLAN SCORECARD (TLaB-Result 1.0 / kt-result 1.0)
+// 3. TRANSPARENT BAR-BY-BAR PLAN SCORECARD (TLaB-Result 1.0)
 // =========================================================
 export interface PlanEvalRow {
   sessionLabel: string;
@@ -227,7 +227,7 @@ export function evaluatePlanScorecard(candles: any[], atrNow: number) {
     const tp1 = +(side === 'BUY' ? entry + slDist * 1.2 : entry - slDist * 1.2).toFixed(2);
     const tp2 = +(side === 'BUY' ? entry + slDist * 2.2 : entry - slDist * 2.2).toFixed(2);
 
-    // Simulate kt-result 1.0 rules: touch entry, equal split TP1/TP2, same-bar SL-first, entry bar skips TP
+    // Simulate TLaB-Result 1.0 rules: touch entry, equal split TP1/TP2, same-bar SL-first, entry bar skips TP
     let filled = false;
     let tp1Hit = false;
     let outcome: PlanEvalRow['outcome'] = 'NO_FILL';
@@ -254,7 +254,7 @@ export function evaluatePlanScorecard(candles: any[], atrNow: number) {
       const hitTp1 = side === 'BUY' ? bar.high >= tp1 : bar.low <= tp1;
       const hitTp2 = side === 'BUY' ? bar.high >= tp2 : bar.low <= tp2;
 
-      // Same-bar SL-first rule (kt-result 1.0)
+      // Same-bar SL-first rule (TLaB-Result 1.0)
       if (hitSl) {
         if (tp1Hit) {
           outcome = 'TP1_PARTIAL';
@@ -389,7 +389,7 @@ export const MAJOR_CENTRAL_BANKS = [
 ];
 
 // =========================================================
-// 5. KUYTRADE-STYLE 5-STEP EVIDENCE-BASED AI INSIGHTS BUILDER
+// 5. TLAB INSTITUTIONAL 5-STEP EVIDENCE-BASED AI INSIGHTS BUILDER
 // =========================================================
 export interface FiveStepInsightCard {
   id: string;
