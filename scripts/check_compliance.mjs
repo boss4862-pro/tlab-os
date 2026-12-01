@@ -46,6 +46,28 @@ for (const f of SCAN_FILES) {
   if (fs.existsSync(full)) files.push(full);
 }
 
+const MEMBER_PUBLIC_FILES = [
+  'frontend/src/App.tsx',
+  'frontend/src/components/TodayDashboardPage.tsx',
+  'frontend/src/components/ChartZonesPage.tsx',
+  'frontend/src/components/MarketComparePage.tsx',
+  'frontend/src/components/ToolsPortfolioPage.tsx',
+  'frontend/src/components/ThaiGoldConverter.tsx',
+  'frontend/src/components/MorningBriefCard.tsx',
+  'frontend/src/components/ComplianceFooter.tsx',
+];
+
+const MEMBER_CME_OI_FORBIDDEN = [
+  { label: 'Member UI CME/OI Leak (Call Wall)', re: /\bCall\s+Wall\b/i },
+  { label: 'Member UI CME/OI Leak (Put Wall)', re: /\bPut\s+Wall\b/i },
+  { label: 'Member UI CME/OI Leak (Max Pain)', re: /\bMax\s+Pain\b/i },
+  { label: 'Member UI CME/OI Leak (Gamma Flip)', re: /\bGamma\s+Flip\b/i },
+  { label: 'Member UI CME/OI Leak (CME OI)', re: /\bCME\s+(?:Options?\s+)?OI\b/i },
+  { label: 'Member UI CME/OI Leak (GLD Options)', re: /\bGLD\s+Options?\b/i },
+  { label: 'Member UI CME/OI Leak (Put/Call Ratio)', re: /Put\s*\/\s*Call\s+Ratio/i },
+  { label: 'Member UI CME/OI Leak (กำแพง OI)', re: /กำแพง\s*OI/i },
+];
+
 const violations = [];
 let foundDisclaimer = false;
 
@@ -63,6 +85,15 @@ for (const full of files) {
         violations.push(`${rel}:${idx + 1} [${rule.label}] -> ${line.trim().slice(0, 100)}`);
       }
     });
+  }
+  if (MEMBER_PUBLIC_FILES.includes(rel)) {
+    for (const rule of MEMBER_CME_OI_FORBIDDEN) {
+      lines.forEach((line, idx) => {
+        if (rule.re.test(line)) {
+          violations.push(`${rel}:${idx + 1} [${rule.label}] -> ${line.trim().slice(0, 100)}`);
+        }
+      });
+    }
   }
 }
 

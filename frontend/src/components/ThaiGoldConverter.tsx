@@ -11,11 +11,10 @@ export const ThaiGoldConverter: React.FC<Props> = ({ termData, livePrice, liveQu
   const spotNow = Number(livePrice || termData?.market?.price || 3625);
   const usdthbLive = Number(liveQuote?.usdthb || termData?.global_macro?.usdthb || 33.85);
   const thaiGold = liveQuote?.thai_gold ?? termData?.global_macro?.thai_gold;
-  const oi = termData?.oi_gex;
-  const futuresGc = liveQuote?.futures_gc ?? termData?.global_macro?.futures_gc;
-  const liveBasis = futuresGc ? +(Number(futuresGc) - spotNow).toFixed(2) : Number(oi?.basis_offset || 22);
-  const callSpot = oi ? +(oi.call_wall.futures_strike - liveBasis).toFixed(0) : Math.round(spotNow + 30);
-  const putSpot = oi ? +(oi.put_wall.futures_strike - liveBasis).toFixed(0) : Math.round(spotNow - 30);
+  const smc = termData?.smc;
+  const atr = Number(smc?.atr14 || 20);
+  const resistanceSpot = Math.round(Number(smc?.bsl?.[0]?.price || spotNow + atr * 1.5));
+  const supportSpot = Math.round(Number(smc?.ssl?.[0]?.price || spotNow - atr * 1.5));
 
   const [targetSpot, setTargetSpot] = useState(() => spotNow.toFixed(0));
   const [targetThb, setTargetThb] = useState(() => usdthbLive.toFixed(2));
@@ -32,20 +31,20 @@ export const ThaiGoldConverter: React.FC<Props> = ({ termData, livePrice, liveQu
     <div className="card-tint stack-sm">
       <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <strong style={{ fontSize: 15 }}>เครื่องคำนวณเป้าราคาทองคำแท่งไทย 96.5% (World-to-Baht Live Converter)</strong>
+          <strong style={{ fontSize: 15 }}>เครื่องคำนวณเป้าราคาทองคำแท่งไทย 96.5% (แปลง Spot → บาท)</strong>
           <div className="text-muted" style={{ fontSize: 11.5 }}>
-            คำนวณตรงจาก Spot สด ({spotNow.toFixed(2)}) + ค่าเงินบาท ({usdthbLive}) + พรีเมียมสมาคมค้าทองคำจริง ({thaiCalc.premium >= 0 ? `+${thaiCalc.premium}` : thaiCalc.premium} บ.)
+            คำนวณจากราคาโลกสด (${spotNow.toFixed(2)}) + ค่าเงินบาท ({usdthbLive}) + ส่วนต่างสมาคมค้าทองคำจริง ({thaiCalc.premium >= 0 ? `+${thaiCalc.premium}` : thaiCalc.premium} บ.)
           </div>
         </div>
         <div className="wrap mono" style={{ gap: 5 }}>
-          <button className="pill" style={{ fontSize: 11 }} onClick={() => setTargetSpot(String(putSpot))}>
-            จำลองแตะ Put Wall ({putSpot})
+          <button className="pill" style={{ fontSize: 11 }} onClick={() => setTargetSpot(String(supportSpot))}>
+            จำลองแตะแนวรับ ({supportSpot})
           </button>
           <button className="pill active" style={{ fontSize: 11 }} onClick={() => setTargetSpot(spotNow.toFixed(0))}>
-            Spot ปัจจุบัน ({spotNow.toFixed(0)})
+            ราคาโลกตอนนี้ ({spotNow.toFixed(0)})
           </button>
-          <button className="pill" style={{ fontSize: 11 }} onClick={() => setTargetSpot(String(callSpot))}>
-            จำลองแตะ Call Wall ({callSpot})
+          <button className="pill" style={{ fontSize: 11 }} onClick={() => setTargetSpot(String(resistanceSpot))}>
+            จำลองแตะแนวต้าน ({resistanceSpot})
           </button>
         </div>
       </div>

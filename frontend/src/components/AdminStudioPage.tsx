@@ -1,6 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  BarChart3,
+  Compass,
+  Copy,
+  Cpu,
   ExternalLink,
   KeyRound,
   Lock,
@@ -21,6 +25,8 @@ import {
   generateTlabCompliancePost,
   pushPlanToAppsScript,
 } from '../tlabStrategies';
+import { OiWallPage } from './OiWallPage';
+import { McpQuantPage } from './McpQuantPage';
 
 const FORBIDDEN_LIVE_SCAN = [
   'การันตี',
@@ -39,13 +45,31 @@ interface Props {
   termData: any;
   livePrice?: number;
   liveQuote?: any;
+  theme: 'light' | 'dark';
+  symbol: string;
+  timeframe: string;
+  expiryMode: string;
+  onTimeframeChange: (tf: string) => void;
+  onExpiryChange: (exp: string) => void;
+  onRefreshTerminal?: () => void;
 }
 
-type AdminSubTab = 'ops' | 'content' | 'trading' | 'members';
+type AdminSubTab = 'oi_desk' | 'trading' | 'quant_mcp' | 'ops' | 'content' | 'members';
 
-export const AdminStudioPage: React.FC<Props> = ({ termData, livePrice, liveQuote }) => {
+export const AdminStudioPage: React.FC<Props> = ({
+  termData,
+  livePrice,
+  liveQuote,
+  theme,
+  symbol,
+  timeframe,
+  expiryMode,
+  onTimeframeChange,
+  onExpiryChange,
+  onRefreshTerminal,
+}) => {
   const { isAdmin, backendOnline, openAuthModal, updateBackendUrl } = useAuth();
-  const [subtab, setSubtab] = useState<AdminSubTab>('ops');
+  const [subtab, setSubtab] = useState<AdminSubTab>('oi_desk');
   const [cfg, setCfg] = useState(() => getEcosystemConfig());
   const [backendUrlInput, setBackendUrlInput] = useState(() => getConfiguredBackendUrl());
   const [tgToken, setTgToken] = useState('');
@@ -193,10 +217,10 @@ export const AdminStudioPage: React.FC<Props> = ({ termData, livePrice, liveQuot
     setTimeout(() => setSavedMsg(''), 3500);
   };
 
-  const handlePushTopPlan = async () => {
-    const activePb = suite?.playbooks.find((p) => p.active_now) || suite?.playbooks[0];
+  const handlePushTopPlan = async (targetPb?: any) => {
+    const activePb = targetPb || suite?.playbooks.find((p) => p.active_now) || suite?.playbooks[0];
     if (!activePb) return;
-    setWebhookStatus('กำลังส่งแผน v3.08 เข้า Trading Bridge (Status=Pending)...');
+    setWebhookStatus(`กำลังส่งแผน ${activePb.code} v3.08 เข้า Trading Bridge (Status=Pending)...`);
     if (backendOnline) {
       try {
         const res = await apiPost('/api/admin/send-plan-v308', {
@@ -206,7 +230,7 @@ export const AdminStudioPage: React.FC<Props> = ({ termData, livePrice, liveQuot
           spot_price: Number(livePrice || termData?.market?.price || 0),
           notify_telegram: true,
         });
-        setWebhookStatus(res.message || 'ส่งเข้า Trading Bridge v3.08 สำเร็จ');
+        setWebhookStatus(res.message || `ส่ง ${activePb.code} เข้า Trading Bridge v3.08 สำเร็จ`);
       } catch (e: any) {
         setWebhookStatus(`ส่งไม่สำเร็จ: ${e.message}`);
       }
@@ -335,19 +359,56 @@ export const AdminStudioPage: React.FC<Props> = ({ termData, livePrice, liveQuot
       </div>
 
       <div className="subtab-bar">
-        <button className={`subtab-btn ${subtab === 'ops' ? 'active' : ''}`} onClick={() => setSubtab('ops')}>
-          ศูนย์ลิงก์ส่วนตัว &amp; ตัวเชื่อมระบบ
-        </button>
-        <button className={`subtab-btn ${subtab === 'content' ? 'active' : ''}`} onClick={() => setSubtab('content')}>
-          คอนเทนต์ &amp; Compliance Studio
+        <button className={`subtab-btn ${subtab === 'oi_desk' ? 'active' : ''}`} onClick={() => setSubtab('oi_desk')}>
+          <BarChart3 size={13} /> Options OI &amp; GEX (เฉพาะบอส)
         </button>
         <button className={`subtab-btn ${subtab === 'trading' ? 'active' : ''}`} onClick={() => setSubtab('trading')}>
-          Trading Bridge v3.08 &amp; CME/MT5 Sync
+          <Compass size={13} /> กลยุทธ์ v3.08 &amp; Bridge
+        </button>
+        <button className={`subtab-btn ${subtab === 'quant_mcp' ? 'active' : ''}`} onClick={() => setSubtab('quant_mcp')}>
+          <Cpu size={13} /> Backtest &amp; MCP Hub
+        </button>
+        <button className={`subtab-btn ${subtab === 'ops' ? 'active' : ''}`} onClick={() => setSubtab('ops')}>
+          ศูนย์ลิงก์ส่วนตัว &amp; Server
+        </button>
+        <button className={`subtab-btn ${subtab === 'content' ? 'active' : ''}`} onClick={() => setSubtab('content')}>
+          คอนเทนต์ &amp; Compliance
         </button>
         <button className={`subtab-btn ${subtab === 'members' ? 'active' : ''}`} onClick={() => setSubtab('members')}>
           <Users size={13} /> จัดการสมาชิก ({members.filter((m) => m.role === 'member').length})
         </button>
       </div>
+
+      {subtab === 'oi_desk' && (
+        <div className="stack-md">
+          <div className="card-soft" style={{ fontSize: 12, borderColor: 'var(--gold)' }}>
+            <strong>พื้นที่ส่วนตัวบอสเท่านั้น:</strong> ข้อมูล Options OI / Gamma Exposure (GEX) ถูกแยกไว้เฉพาะหน้า Boss Admin เพื่อปฏิบัติตามข้อกำหนดด้านลิขสิทธิ์ข้อมูล — หน้าสมาชิกแสดงเฉพาะ Order Flow Volume Profile และโซนสภาพคล่อง
+          </div>
+          <OiWallPage
+            market={termData?.market}
+            oiGex={termData?.oi_gex}
+            livePrice={livePrice}
+            liveQuote={liveQuote}
+            globalMacro={termData?.global_macro}
+            asiaRange={termData?.asia_range}
+            theme={theme}
+            timeframe={timeframe}
+            expiryMode={expiryMode}
+            onTimeframeChange={onTimeframeChange}
+            onExpiryChange={onExpiryChange}
+            onRefreshTerminal={onRefreshTerminal}
+          />
+        </div>
+      )}
+
+      {subtab === 'quant_mcp' && (
+        <McpQuantPage
+          symbol={symbol}
+          timeframe={timeframe}
+          termData={termData}
+          livePrice={livePrice}
+        />
+      )}
 
       {subtab === 'ops' && (
         <div className="grid-2">
@@ -545,72 +606,180 @@ export const AdminStudioPage: React.FC<Props> = ({ termData, livePrice, liveQuot
       )}
 
       {subtab === 'trading' && (
-        <div className="grid-2">
-          <div className="card stack-md">
-            <div>
-              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Trading Bridge v3.08 (ท่อเดียวกับ VPS EA)</h2>
-              <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
-                ส่งแผน PLAN| เข้าท่อ Google Apps Script v3.08 เส้นเดียว (Status=Pending) — ไม่รัน EA ซ้ำซ้อน
-              </p>
+        <div className="stack-md">
+          {suite && (
+            <div className="card stack-md">
+              <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
+                <div>
+                  <div className="wrap" style={{ gap: 6, marginBottom: 6 }}>
+                    <span className="tag tag-gold mono">{suite.regime}</span>
+                    <span className="tag tag-muted mono">SPOT {Number(livePrice || termData?.market?.price || 0).toFixed(2)}</span>
+                    <span className="tag tag-muted mono">H1 ATR ${suite.h1_atr}</span>
+                    <span className="tag tag-muted mono">ADX {suite.adx_h1}</span>
+                    <span className={`tag ${suite.anti_chase_blocked ? 'tag-red' : 'tag-green'} mono`}>
+                      Anti-Chase (2.6×ATR): {suite.anti_chase_blocked ? 'BLOCKED' : 'CLEAR'}
+                    </span>
+                  </div>
+                  <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>{suite.regime_label_th}</h2>
+                  <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>{suite.regime_advice_th}</p>
+                </div>
+                <div className="mono" style={{ minWidth: 210 }}>
+                  <div className="row-between" style={{ fontSize: 11.5, marginBottom: 4 }}>
+                    <span className="text-green" style={{ fontWeight: 700 }}>BULL {suite.bull_weight_pct}%</span>
+                    <span className="text-muted">Invalid {suite.invalidation_price}</span>
+                    <span className="text-red" style={{ fontWeight: 700 }}>BEAR {suite.bear_weight_pct}%</span>
+                  </div>
+                  <div className="progress-track">
+                    <div className="progress-fill" style={{ width: `${suite.bull_weight_pct}%`, background: 'var(--green)' }} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid-2">
+                {suite.playbooks.map((pb) => {
+                  const isBuy = pb.side === 'Buy';
+                  const entryMid = (pb.zone_low + pb.zone_high) / 2;
+                  const slDist = Math.max(2, Math.abs(entryMid - pb.sl));
+                  const riskUsd = Math.round(100 * pb.risk_mult);
+                  const lotEst = Math.max(0.01, +(riskUsd / (slDist * 100)).toFixed(2));
+                  return (
+                    <div
+                      key={pb.code}
+                      className="card-soft stack-sm"
+                      style={{
+                        padding: 14,
+                        borderColor: pb.active_now ? 'var(--gold)' : 'var(--border)',
+                      }}
+                    >
+                      <div className="row-between" style={{ flexWrap: 'wrap', gap: 6 }}>
+                        <div className="wrap" style={{ gap: 5 }}>
+                          <span className={`tag ${pb.active_now ? 'tag-gold' : 'tag-muted'} mono`}>
+                            {pb.active_now ? '● ACTIVE NOW' : 'STANDBY'}
+                          </span>
+                          <span className="tag tag-blue mono">{pb.code}</span>
+                          <span className={`tag ${isBuy ? 'tag-green' : 'tag-red'} mono`}>
+                            {pb.side.toUpperCase()} · {pb.confirm_mode}
+                          </span>
+                        </div>
+                        <span className="mono text-gold" style={{ fontSize: 11.5, fontWeight: 700 }}>
+                          {lotEst} Lots (Risk ${riskUsd} · {pb.risk_mult}×)
+                        </span>
+                      </div>
+
+                      <div>
+                        <strong style={{ fontSize: 14 }}>{pb.name_th}</strong>
+                        <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>{pb.rationale_th}</p>
+                      </div>
+
+                      <div className="grid-4 mono" style={{ fontSize: 11.5 }}>
+                        <div className="card-soft" style={{ padding: '7px 9px' }}>
+                          <div className="text-muted" style={{ fontSize: 10 }}>Spot Zone</div>
+                          <strong>{pb.zone_low}–{pb.zone_high}</strong>
+                        </div>
+                        <div className="card-soft" style={{ padding: '7px 9px' }}>
+                          <div className="text-muted" style={{ fontSize: 10 }}>Stop Loss</div>
+                          <strong className="text-red">{pb.sl}</strong>
+                        </div>
+                        <div className="card-soft" style={{ padding: '7px 9px' }}>
+                          <div className="text-muted" style={{ fontSize: 10 }}>TP1 ({pb.rr_tp1}R)</div>
+                          <strong className="text-green">{pb.tp1}</strong>
+                        </div>
+                        <div className="card-soft" style={{ padding: '7px 9px' }}>
+                          <div className="text-muted" style={{ fontSize: 10 }}>TP2 / TP3</div>
+                          <strong className="text-green">{pb.tp2} / {pb.tp3}</strong>
+                        </div>
+                      </div>
+
+                      <div className="wrap" style={{ gap: 8 }}>
+                        <button
+                          className="btn btn-gold"
+                          style={{ padding: '6px 12px', fontSize: 12 }}
+                          onClick={() => copyText(pb.code, pb.v308_pipe_line)}
+                        >
+                          <Copy size={12} /> {copiedKey === pb.code ? 'คัดลอก PLAN| แล้ว' : 'คัดลอกแถว v3.08 (PLAN|)'}
+                        </button>
+                        <button
+                          className="btn btn-outline"
+                          style={{ padding: '6px 12px', fontSize: 12 }}
+                          onClick={() => handlePushTopPlan(pb)}
+                        >
+                          <Send size={12} /> ส่งเข้า Trading Bridge v3.08
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {webhookStatus && <div className="card-soft" style={{ fontSize: 12, borderColor: 'var(--gold)' }}>{webhookStatus}</div>}
+            </div>
+          )}
+
+          <div className="grid-2">
+            <div className="card stack-md">
+              <div>
+                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Trading Bridge v3.08 &amp; MT5 Read-Only</h2>
+                <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
+                  ส่งแผน PLAN| เข้าท่อ Google Apps Script v3.08 เส้นเดียว (Status=Pending) — ไม่รัน EA ซ้ำซ้อน
+                </p>
+              </div>
+
+              {mt5Snap ? (
+                <div className="grid-3 mono" style={{ fontSize: 12 }}>
+                  <div className="card-soft"><div className="text-muted" style={{ fontSize: 10 }}>Balance</div><strong>${mt5Snap.balance}</strong></div>
+                  <div className="card-soft"><div className="text-muted" style={{ fontSize: 10 }}>Equity</div><strong>${mt5Snap.equity}</strong></div>
+                  <div className="card-soft"><div className="text-muted" style={{ fontSize: 10 }}>Floating P/L</div><strong>${mt5Snap.floating_pnl ?? 0}</strong></div>
+                </div>
+              ) : (
+                <div className="card-soft text-muted" style={{ fontSize: 12 }}>
+                  <Activity size={13} /> ยังไม่มีข้อมูล MT5 Read-Only Sync — รัน <code>scripts/push_local_tlab_sync.py</code> บนเครื่องบอสเพื่อซิงก์ยอดพอร์ตแบบ Read-Only (ไม่ส่งเลขบัญชี/รหัสผ่าน)
+                </div>
+              )}
+
+              <div className="wrap" style={{ gap: 8 }}>
+                <button className="btn btn-gold" onClick={() => handlePushTopPlan()}>
+                  <Send size={14} /> ส่งแผน Active v3.08 เข้า Trading Bridge (Pending)
+                </button>
+              </div>
+
+              <div className="card-soft stack-sm">
+                <strong style={{ fontSize: 13 }}>สั่งรัน Cloud Automation Workflows (Dry-Run Safe)</strong>
+                <div className="wrap" style={{ gap: 6 }}>
+                  {[
+                    { id: 'verify_cloud', label: '00 Verify Cloud' },
+                    { id: 'morning_analysis_dry', label: '01 Morning Analysis' },
+                    { id: 'morning_newsbrief_dry', label: '02 BOSS BRIEF' },
+                    { id: 'trend_radar', label: '07 Trend Radar' },
+                    { id: 'weekly_retro', label: '06 Weekly Retro' },
+                  ].map((w) => (
+                    <button key={w.id} className="pill" disabled={cloudBusy} onClick={() => handleCloudDispatch(w.id as any)}>
+                      <Play size={11} /> {w.label}
+                    </button>
+                  ))}
+                </div>
+                {cloudStatus && <div className="mono" style={{ fontSize: 11.5 }}>{cloudStatus}</div>}
+              </div>
             </div>
 
-            {mt5Snap ? (
-              <div className="grid-3 mono" style={{ fontSize: 12 }}>
-                <div className="card-soft"><div className="text-muted" style={{ fontSize: 10 }}>Balance</div><strong>${mt5Snap.balance}</strong></div>
-                <div className="card-soft"><div className="text-muted" style={{ fontSize: 10 }}>Equity</div><strong>${mt5Snap.equity}</strong></div>
-                <div className="card-soft"><div className="text-muted" style={{ fontSize: 10 }}>Floating P/L</div><strong>${mt5Snap.floating_pnl ?? 0}</strong></div>
+            <div className="card stack-md">
+              <div>
+                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>อัปโหลดข้อมูล CME Options OI จริง (เฉพาะ Boss Desk)</h2>
+                <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
+                  วาง JSON จาก CME Daily Bulletin / XAUDaily เพื่อใช้วิเคราะห์ส่วนตัวในแท็บ Options OI &amp; GEX
+                </p>
               </div>
-            ) : (
-              <div className="card-soft text-muted" style={{ fontSize: 12 }}>
-                <Activity size={13} /> ยังไม่มีข้อมูล MT5 Read-Only Sync — รัน <code>scripts/push_local_tlab_sync.py</code> บนเครื่องบอสเพื่อซิงก์ยอดพอร์ตแบบ Read-Only (ไม่ส่งเลขบัญชี/รหัสผ่าน)
-              </div>
-            )}
-
-            <div className="wrap" style={{ gap: 8 }}>
-              <button className="btn btn-gold" onClick={handlePushTopPlan}>
-                <Send size={14} /> ส่งแผน Active v3.08 เข้า Trading Bridge (Pending)
+              <textarea
+                className="input mono"
+                rows={9}
+                placeholder={'{\n  "source": "CME Daily Bulletin",\n  "as_of": "2026-12-01",\n  "strikes": [\n    {"futures_strike": 3600, "call_oi": 2400, "put_oi": 6100},\n    {"futures_strike": 3650, "call_oi": 5200, "put_oi": 4800},\n    {"futures_strike": 3700, "call_oi": 7900, "put_oi": 1900}\n  ]\n}'}
+                value={cmeJsonInput}
+                onChange={(e) => setCmeJsonInput(e.target.value)}
+                style={{ fontSize: 11.5 }}
+              />
+              <button className="btn btn-gold" onClick={handleUploadCmeSnapshot}>
+                <Upload size={14} /> อัปเดต CME OI Snapshot เข้าระบบ
               </button>
+              {cmeUploadMsg && <div className="card-soft" style={{ fontSize: 12 }}>{cmeUploadMsg}</div>}
             </div>
-            {webhookStatus && <div className="card-soft" style={{ fontSize: 12, borderColor: 'var(--gold)' }}>{webhookStatus}</div>}
-
-            <div className="card-soft stack-sm">
-              <strong style={{ fontSize: 13 }}>สั่งรัน Cloud Automation Workflows (Dry-Run Safe)</strong>
-              <div className="wrap" style={{ gap: 6 }}>
-                {[
-                  { id: 'verify_cloud', label: '00 Verify Cloud' },
-                  { id: 'morning_analysis_dry', label: '01 Morning Analysis' },
-                  { id: 'morning_newsbrief_dry', label: '02 BOSS BRIEF' },
-                  { id: 'trend_radar', label: '07 Trend Radar' },
-                  { id: 'weekly_retro', label: '06 Weekly Retro' },
-                ].map((w) => (
-                  <button key={w.id} className="pill" disabled={cloudBusy} onClick={() => handleCloudDispatch(w.id as any)}>
-                    <Play size={11} /> {w.label}
-                  </button>
-                ))}
-              </div>
-              {cloudStatus && <div className="mono" style={{ fontSize: 11.5 }}>{cloudStatus}</div>}
-            </div>
-          </div>
-
-          <div className="card stack-md">
-            <div>
-              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>อัปโหลดข้อมูล CME Options OI จริง (แทนโมเดลจำลอง)</h2>
-              <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
-                วาง JSON จาก CME Daily Bulletin / XAUDaily เพื่อเปลี่ยนป้ายหน้ากราฟจาก <code>MODEL EST.</code> เป็น <code>CME SNAPSHOT</code> จริงทั้งระบบ
-              </p>
-            </div>
-            <textarea
-              className="input mono"
-              rows={9}
-              placeholder={'{\n  "source": "CME Daily Bulletin",\n  "as_of": "2026-12-01",\n  "strikes": [\n    {"futures_strike": 3600, "call_oi": 2400, "put_oi": 6100},\n    {"futures_strike": 3650, "call_oi": 5200, "put_oi": 4800},\n    {"futures_strike": 3700, "call_oi": 7900, "put_oi": 1900}\n  ]\n}'}
-              value={cmeJsonInput}
-              onChange={(e) => setCmeJsonInput(e.target.value)}
-              style={{ fontSize: 11.5 }}
-            />
-            <button className="btn btn-gold" onClick={handleUploadCmeSnapshot}>
-              <Upload size={14} /> อัปเดต CME OI Snapshot เข้าระบบ
-            </button>
-            {cmeUploadMsg && <div className="card-soft" style={{ fontSize: 12 }}>{cmeUploadMsg}</div>}
           </div>
         </div>
       )}
