@@ -10,6 +10,7 @@ import {
 interface Props {
   market: any;
   oiGex: any;
+  livePrice?: number;
   theme: 'light' | 'dark';
   timeframe: string;
   expiryMode: string;
@@ -20,6 +21,7 @@ interface Props {
 export const OiWallPage: React.FC<Props> = ({
   market,
   oiGex,
+  livePrice,
   theme,
   timeframe,
   expiryMode,
@@ -27,6 +29,8 @@ export const OiWallPage: React.FC<Props> = ({
   onExpiryChange,
 }) => {
   const chartRef = useRef<HTMLDivElement | null>(null);
+  const seriesRef = useRef<any>(null);
+  const lastCandleRef = useRef<any>(null);
   const [barMode, setBarMode] = useState<'live' | 'eod' | 'gex' | 'vol'>('live');
 
   useEffect(() => {
@@ -59,15 +63,16 @@ export const OiWallPage: React.FC<Props> = ({
       wickDownColor: '#ef4444',
     });
 
-    cs.setData(
-      market.candles.map((c: any) => ({
-        time: c.time as UTCTimestamp,
-        open: c.open,
-        high: c.high,
-        low: c.low,
-        close: c.close,
-      }))
-    );
+    const formatted = market.candles.map((c: any) => ({
+      time: c.time as UTCTimestamp,
+      open: c.open,
+      high: c.high,
+      low: c.low,
+      close: c.close,
+    }));
+    cs.setData(formatted);
+    seriesRef.current = cs;
+    lastCandleRef.current = { ...formatted[formatted.length - 1] };
 
     if (oiGex) {
       cs.createPriceLine({
@@ -120,10 +125,26 @@ export const OiWallPage: React.FC<Props> = ({
     });
     ro.observe(el);
     return () => {
+      seriesRef.current = null;
       ro.disconnect();
       chart.remove();
     };
   }, [market, oiGex, theme]);
+
+  // Real-time tick-by-tick candle update without recreating the chart
+  useEffect(() => {
+    if (!livePrice || !seriesRef.current || !lastCandleRef.current) return;
+    const bar = { ...lastCandleRef.current };
+    bar.close = livePrice;
+    bar.high = Math.max(bar.high, livePrice);
+    bar.low = Math.min(bar.low, livePrice);
+    lastCandleRef.current = bar;
+    try {
+      seriesRef.current.update(bar);
+    } catch {
+      // ignore if chart unmounted
+    }
+  }, [livePrice]);
 
   if (!oiGex) {
     return <div className="card text-muted">กำลังโหลดข้อมูลกำแพง CME Gold Options OI &amp; GEX...</div>;
@@ -145,6 +166,8 @@ export const OiWallPage: React.FC<Props> = ({
     })
     .join(' ');
 
+  const spotNow = livePrice || oiGex.spot_price;
+
   return (
     <div className="stack-md">
       {/* Main Chart + Right Overlaid CME OI Wall Panel (Exact image_10.png!) */}
@@ -154,6 +177,10 @@ export const OiWallPage: React.FC<Props> = ({
             <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
               กราฟ CFD กับกำแพง OI &amp; GEX
             </h1>
+            <span className="tag tag-green mono">
+              <span className="dot" style={{ background: 'var(--green)' }} />
+              XAUUSD {spotNow.toFixed(2)}
+            </span>
             <span className="tag tag-muted mono">{expiryMode.toUpperCase()} · {timeframe}</span>
             <span className={`tag ${oiGex.dealer_regime === 'POSITIVE_GAMMA' ? 'tag-green' : 'tag-red'}`}>
               {oiGex.dealer_regime === 'POSITIVE_GAMMA' ? 'Positive GEX (คุมกรอบ)' : 'Negative GEX (เร่งเทรนด์)'}
@@ -427,7 +454,7 @@ export const OiWallPage: React.FC<Props> = ({
                           zIndex: 4,
                         }}
                       >
-                        ราคา {oiGex.spot_price.toFixed(0)}
+                        ราคา {spotNow.toFixed(2)}
                       </span>
                     )}
 

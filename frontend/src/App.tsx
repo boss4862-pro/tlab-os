@@ -156,6 +156,7 @@ export function App() {
           <OiWallPage
             market={termData?.market}
             oiGex={termData?.oi_gex}
+            livePrice={quotes.XAUUSD?.price}
             theme={theme}
             timeframe={timeframe}
             expiryMode={expiryMode}
@@ -167,6 +168,7 @@ export function App() {
         {page === 'analysis' && (
           <GoldAnalysisPage
             termData={termData}
+            livePrice={quotes[symbol]?.price}
             theme={theme}
             symbol={symbol}
             timeframe={timeframe}

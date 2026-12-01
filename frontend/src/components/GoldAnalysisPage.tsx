@@ -12,6 +12,7 @@ import { apiPost } from '../api';
 
 interface Props {
   termData: any;
+  livePrice?: number;
   theme: 'light' | 'dark';
   symbol: string;
   timeframe: string;
@@ -116,6 +117,7 @@ function PatternSvg({ nameEn, category }: { nameEn: string; category: string }) 
 
 export const GoldAnalysisPage: React.FC<Props> = ({
   termData,
+  livePrice,
   theme,
   symbol,
   timeframe,
@@ -138,6 +140,8 @@ export const GoldAnalysisPage: React.FC<Props> = ({
   const [queueResp, setQueueResp] = useState<any>(null);
 
   const mainChartRef = useRef<HTMLDivElement | null>(null);
+  const mainSeriesRef = useRef<any>(null);
+  const mainLastBarRef = useRef<any>(null);
   const rsiChartRef = useRef<HTMLDivElement | null>(null);
   const macdChartRef = useRef<HTMLDivElement | null>(null);
 
@@ -175,15 +179,16 @@ export const GoldAnalysisPage: React.FC<Props> = ({
       wickUpColor: '#10b981',
       wickDownColor: '#ef4444',
     });
-    cs.setData(
-      termData.market.candles.map((c: any) => ({
-        time: c.time as UTCTimestamp,
-        open: c.open,
-        high: c.high,
-        low: c.low,
-        close: c.close,
-      }))
-    );
+    const formatted = termData.market.candles.map((c: any) => ({
+      time: c.time as UTCTimestamp,
+      open: c.open,
+      high: c.high,
+      low: c.low,
+      close: c.close,
+    }));
+    cs.setData(formatted);
+    mainSeriesRef.current = cs;
+    mainLastBarRef.current = { ...formatted[formatted.length - 1] };
 
     if (overlays.ema && termData.smc?.series) {
       const e20 = chart.addSeries(LineSeries, { color: '#d97706', lineWidth: 1, title: 'EMA20' });
@@ -248,12 +253,28 @@ export const GoldAnalysisPage: React.FC<Props> = ({
     ro.observe(el);
 
     return () => {
+      mainSeriesRef.current = null;
       ro.disconnect();
       chart.remove();
       rsiChart.remove();
       macdChart.remove();
     };
   }, [subtab, termData, theme, overlays]);
+
+  // Real-time tick update on technical chart
+  useEffect(() => {
+    if (!livePrice || !mainSeriesRef.current || !mainLastBarRef.current) return;
+    const bar = { ...mainLastBarRef.current };
+    bar.close = livePrice;
+    bar.high = Math.max(bar.high, livePrice);
+    bar.low = Math.min(bar.low, livePrice);
+    mainLastBarRef.current = bar;
+    try {
+      mainSeriesRef.current.update(bar);
+    } catch {
+      // ignore
+    }
+  }, [livePrice]);
 
   if (!termData) {
     return <div className="card text-muted">กำลังวิเคราะห์โครงสร้างตลาดสด...</div>;
@@ -473,7 +494,9 @@ export const GoldAnalysisPage: React.FC<Props> = ({
                 <strong style={{ fontSize: 17 }}>
                   {symbol} · {symbol === 'XAUUSD' ? 'ทองคำ' : symbol}
                 </strong>
-                <span className="mono" style={{ fontSize: 18, fontWeight: 800 }}>{market.price}</span>
+                <span className="mono" style={{ fontSize: 18, fontWeight: 800 }}>
+                  {(livePrice || market.price).toFixed(symbol === 'EURUSD' ? 5 : 2)}
+                </span>
                 <span className={`tag ${market.change_24h_pct >= 0 ? 'tag-green' : 'tag-red'} mono`}>
                   {market.change_24h_pct >= 0 ? '+' : ''}{market.change_24h_pct}% 24 ชม.
                 </span>
