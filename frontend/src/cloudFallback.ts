@@ -590,7 +590,7 @@ function calcMacdHist(closes: number[]): number[] {
   return line.map((v, i) => +(v - sig[i]).toFixed(3));
 }
 
-function buildOiGex(spot: number, atrH1: number, expiryMode: string, realBasisOverride?: number | null) {
+function buildOiGex(spot: number, atrH1: number, expiryMode: string, realBasisOverride?: number | null, realSnap?: any) {
   const hasRealBasis = typeof realBasisOverride === 'number' && Number.isFinite(realBasisOverride);
   const basis = hasRealBasis ? +realBasisOverride.toFixed(2) : +(spot * 0.0062).toFixed(2);
   const fut = +(spot + basis).toFixed(2);
@@ -599,29 +599,68 @@ function buildOiGex(spot: number, atrH1: number, expiryMode: string, realBasisOv
   const iv = +(dailyVol * Math.sqrt(252) * 100).toFixed(2);
   const oneSd = +(spot * (iv / 100) * Math.sqrt(1 / 252)).toFixed(2);
 
-  const strikes = [];
-  for (let s = -6; s <= 6; s++) {
-    const fk = center + s * 25;
-    // Exact Futures -> Spot conversion: Spot_Level = CME_Strike - Real_Live_Basis
-    const cfd = +(fk - basis).toFixed(2);
-    const dist = fk - fut;
-    const boost = fk % 100 === 0 ? 1.65 : fk % 50 === 0 ? 1.28 : 0.85;
-    const decay = Math.exp(-((dist / Math.max(60, oneSd * 2.1)) ** 2));
-    const mult = expiryMode === '0dte' ? 0.38 : expiryMode === 'weekly' ? 0.65 : 1.0;
-    const call_oi = Math.round(3200 * boost * decay * (dist > 0 ? 1.45 : 0.42) * mult);
-    const put_oi = Math.round(3100 * boost * decay * (dist < 0 ? 1.42 : 0.44) * mult);
-    const net_gex_m = +(((call_oi - put_oi) / 1000) * 1.35 * decay).toFixed(2);
-    strikes.push({
-      futures_strike: fk,
-      cfd_price: cfd,
-      call_oi,
-      put_oi,
-      call_delta_oi: Math.round(call_oi * (dist >= 0 ? 0.11 : 0.04)),
-      put_delta_oi: Math.round(put_oi * (dist <= 0 ? 0.12 : 0.03)),
-      intraday_volume: Math.round((call_oi + put_oi) * 0.24),
-      net_gex_m,
-    });
-  }
+  // Priority 1: Use REAL Exchange Options OI Snapshot (Nasdaq GLD Options -> Spot XAU/USD or Admin CME Bulletin)
+  const modeStrikes = realSnap?.strikes_by_mode?.[expiryMode];
+  const rawRealStrikes: any[] =
+    Array.isArray(modeStrikes) && modeStrikes.length >= 3
+      ? modeStrikes
+      : Array.isArray(realSnap?.strikes) && realSnap.strikes.length >= 3
+        ? realSnap.strikes
+        : [];
+
+  const isReal = rawRealStrikes.length >= 3;
+  const strikes = isReal
+    ? rawRealStrikes
+        .map((row: any) => {
+          const fk = Number(row.futures_strike);
+          const cfd = row.spot_strike ? +Number(row.spot_strike).toFixed(2) : +(fk - basis).toFixed(2);
+          const call_oi = Math.round(Number(row.call_oi || 0));
+          const put_oi = Math.round(Number(row.put_oi || 0));
+          const call_delta_oi = Math.round(Number(row.call_delta_oi || 0));
+          const put_delta_oi = Math.round(Number(row.put_delta_oi || 0));
+          const dist = Math.abs(cfd - spot);
+          const decay = Math.exp(-((dist / Math.max(45, oneSd * 2.0)) ** 2));
+          const net_gex_m = +(((call_oi - put_oi) / 1000) * 1.4 * decay).toFixed(2);
+          return {
+            gld_strike: row.gld_strike ?? null,
+            futures_strike: fk,
+            cfd_price: cfd,
+            call_oi,
+            put_oi,
+            call_delta_oi,
+            put_delta_oi,
+            intraday_volume: Math.round(Number(row.intraday_volume || call_delta_oi + put_delta_oi)),
+            net_gex_m,
+          };
+        })
+        .sort((a, b) => a.cfd_price - b.cfd_price)
+    : (() => {
+        const list = [];
+        for (let s = -6; s <= 6; s++) {
+          const fk = center + s * 25;
+          const cfd = +(fk - basis).toFixed(2);
+          const dist = fk - fut;
+          const boost = fk % 100 === 0 ? 1.65 : fk % 50 === 0 ? 1.28 : 0.85;
+          const decay = Math.exp(-((dist / Math.max(60, oneSd * 2.1)) ** 2));
+          const mult = expiryMode === '0dte' ? 0.38 : expiryMode === 'weekly' ? 0.65 : 1.0;
+          const call_oi = Math.round(3200 * boost * decay * (dist > 0 ? 1.45 : 0.42) * mult);
+          const put_oi = Math.round(3100 * boost * decay * (dist < 0 ? 1.42 : 0.44) * mult);
+          const net_gex_m = +(((call_oi - put_oi) / 1000) * 1.35 * decay).toFixed(2);
+          list.push({
+            gld_strike: null,
+            futures_strike: fk,
+            cfd_price: cfd,
+            call_oi,
+            put_oi,
+            call_delta_oi: Math.round(call_oi * (dist >= 0 ? 0.11 : 0.04)),
+            put_delta_oi: Math.round(put_oi * (dist <= 0 ? 0.12 : 0.03)),
+            intraday_volume: Math.round((call_oi + put_oi) * 0.24),
+            net_gex_m,
+          });
+        }
+        return list;
+      })();
+
   const above = strikes.filter((x) => x.cfd_price >= spot);
   const below = strikes.filter((x) => x.cfd_price <= spot);
   const cw = above.reduce((a, b) => (b.call_oi > a.call_oi ? b : a), above[0] || strikes[strikes.length - 1]);
@@ -633,15 +672,29 @@ function buildOiGex(spot: number, atrH1: number, expiryMode: string, realBasisOv
       break;
     }
   }
+  // Real Max Pain from strike payout curve
+  const maxPainRow = strikes.reduce((best, cand) => {
+    const pain = (k: number) =>
+      strikes.reduce((acc, s) => acc + Math.max(0, k - s.cfd_price) * s.call_oi + Math.max(0, s.cfd_price - k) * s.put_oi, 0);
+    return pain(cand.cfd_price) < pain(best.cfd_price) ? cand : best;
+  }, strikes[Math.floor(strikes.length / 2)]);
+
   const netCall = strikes.reduce((a, s) => a + s.call_delta_oi, 0);
   const netPut = strikes.reduce((a, s) => a + s.put_delta_oi, 0);
+  const totalCallOi = strikes.reduce((a, s) => a + s.call_oi, 0);
+  const totalPutOi = strikes.reduce((a, s) => a + s.put_oi, 0);
+  const pcr = realSnap?.put_call_ratio ?? +(totalPutOi / Math.max(1, totalCallOi)).toFixed(2);
   const regime = spot >= flip ? 'POSITIVE_GAMMA' : 'NEGATIVE_GAMMA';
+  const badge = isReal ? (realSnap?.data_badge || 'LIVE GLD OPTIONS OI') : 'MODEL EST.';
 
   return {
-    mode: 'spot_anchored_estimated_model',
-    is_estimated: true,
-    data_badge: 'MODEL EST.',
-    data_source: 'Spot-Anchored Black-Scholes Model (Estimated — Upload CME Snapshot in Admin for Live OI)',
+    mode: isReal ? 'real_options_oi' : 'spot_anchored_estimated_model',
+    is_estimated: !isReal,
+    data_badge: badge,
+    data_source: isReal ? (realSnap?.source || 'Nasdaq GLD Real Exchange Options OI') : 'Spot-Anchored Black-Scholes Model (Estimated)',
+    snapshot_as_of: realSnap?.as_of || realSnap?.updated_at || null,
+    put_call_ratio: pcr,
+    gld_last: realSnap?.gld_last ?? null,
     expiry_mode: expiryMode,
     spot_price: +spot.toFixed(2),
     futures_equiv: fut,
@@ -651,17 +704,55 @@ function buildOiGex(spot: number, atrH1: number, expiryMode: string, realBasisOv
     one_sd_move: oneSd,
     upper_1sd: +(spot + oneSd).toFixed(2),
     lower_1sd: +(spot - oneSd).toFixed(2),
-    call_wall: { futures_strike: cw.futures_strike, cfd_price: cw.cfd_price, zone_low: +(cw.cfd_price - 8).toFixed(2), zone_high: +(cw.cfd_price + 8).toFixed(2), contracts: cw.call_oi },
-    put_wall: { futures_strike: pw.futures_strike, cfd_price: pw.cfd_price, zone_low: +(pw.cfd_price - 8).toFixed(2), zone_high: +(pw.cfd_price + 8).toFixed(2), contracts: pw.put_oi },
-    max_pain: { futures_strike: center, cfd_price: +(center - basis).toFixed(2) },
+    call_wall: { gld_strike: cw.gld_strike, futures_strike: cw.futures_strike, cfd_price: cw.cfd_price, zone_low: +(cw.cfd_price - 8).toFixed(2), zone_high: +(cw.cfd_price + 8).toFixed(2), contracts: cw.call_oi },
+    put_wall: { gld_strike: pw.gld_strike, futures_strike: pw.futures_strike, cfd_price: pw.cfd_price, zone_low: +(pw.cfd_price - 8).toFixed(2), zone_high: +(pw.cfd_price + 8).toFixed(2), contracts: pw.put_oi },
+    max_pain: { gld_strike: maxPainRow.gld_strike, futures_strike: maxPainRow.futures_strike, cfd_price: maxPainRow.cfd_price },
     gamma_flip_cfd: flip,
     dealer_regime: regime,
     net_call_delta: netCall,
     net_put_delta: netPut,
     max_activity_strike: cw.futures_strike,
-    summary_th: `[โมเดลประมาณการ] หัก Basis จริง ${basis >= 0 ? '-' : '+'}${Math.abs(basis).toFixed(2)} จาก COMEX GC → โซนต้าน Call ${cw.cfd_price.toFixed(2)} (GC ${cw.futures_strike}) · โซนรับ Put ${pw.cfd_price.toFixed(2)} (GC ${pw.futures_strike}) · ${regime === 'POSITIVE_GAMMA' ? 'Positive GEX (เด้งตามกรอบ)' : 'Negative GEX (ระวัง Breakout แรง)'}`,
+    summary_th: isReal
+      ? `[${badge}] โซนต้าน Call ${cw.cfd_price.toFixed(2)} (${cw.gld_strike ? `GLD ${cw.gld_strike}` : `GC ${cw.futures_strike}`} · ${cw.call_oi.toLocaleString()} สัญญา) · โซนรับ Put ${pw.cfd_price.toFixed(2)} (${pw.gld_strike ? `GLD ${pw.gld_strike}` : `GC ${pw.futures_strike}`} · ${pw.put_oi.toLocaleString()} สัญญา) · PCR ${pcr} · ${regime === 'POSITIVE_GAMMA' ? 'Positive GEX (เด้งตามกรอบ)' : 'Negative GEX (ระวัง Breakout แรง)'}`
+      : `[โมเดลประมาณการ] หัก Basis จริง ${basis >= 0 ? '-' : '+'}${Math.abs(basis).toFixed(2)} → โซนต้าน Call ${cw.cfd_price.toFixed(2)} · โซนรับ Put ${pw.cfd_price.toFixed(2)}`,
     strikes,
   };
+}
+
+let cachedOptionsSnap: any = null;
+export async function fetchRealOptionsSnapshotBrowser(): Promise<any> {
+  if (cachedOptionsSnap) return cachedOptionsSnap;
+  try {
+    const r = await fetch('./cme_snapshot.json');
+    if (r.ok) {
+      const data = await r.json();
+      if (data && Array.isArray(data.strikes) && data.strikes.length >= 3) {
+        cachedOptionsSnap = data;
+        return data;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+let cachedMorningIntel: any = null;
+export async function fetchMorningIntelBrowser(): Promise<any> {
+  if (cachedMorningIntel) return cachedMorningIntel;
+  try {
+    const r = await fetch('./morning_intel.json');
+    if (r.ok) {
+      const data = await r.json();
+      if (data && (data.has_morning_brief || data.xaudaily)) {
+        cachedMorningIntel = data;
+        return data;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
 }
 
 let cachedFredSnap: any = null;
@@ -1229,7 +1320,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const sym = (q.get('symbol') || 'XAUUSD').toUpperCase();
     const tf = (q.get('timeframe') || 'M15').toUpperCase();
     const exp = q.get('expiry_mode') || 'all';
-    const [spotDetail, { candles, source }, cal, mtfVotes, fredSnap] = await Promise.all([
+    const [spotDetail, { candles, source }, cal, mtfVotes, fredSnap, optionsSnap, morningIntel] = await Promise.all([
       fetchRealSpotXauDetailed(1000),
       fetchLiveCandlesBrowser(sym, tf, 180),
       fetchRealCalendarBrowser(),
@@ -1247,6 +1338,8 @@ export async function handleCloudFallback(method: string, path: string, body?: a
         })
       ),
       fetchFredSnapshotBrowser(),
+      fetchRealOptionsSnapshotBrowser(),
+      fetchMorningIntelBrowser(),
     ]);
     if (spotDetail && fredSnap?.series?.real_yield_10y?.value !== undefined) {
       (spotDetail as any).real_yield_10y = fredSnap.series.real_yield_10y.value;
@@ -1271,7 +1364,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
       sym === 'XAUUSD' && spotDetail?.futures_gc
         ? +(spotDetail.futures_gc - last).toFixed(2)
         : (spotDetail?.real_basis ?? null);
-    const oiGex = sym === 'XAUUSD' ? buildOiGex(last, atr, exp, liveRealBasis) : null;
+    const oiGex = sym === 'XAUUSD' ? buildOiGex(last, atr, exp, liveRealBasis, optionsSnap) : null;
     const sessionIntel = computeGoldSessionIntelBrowser(candles);
     const trend = e20[n - 1] >= e50[n - 1] ? 'BULLISH' : 'BEARISH';
 
@@ -1416,6 +1509,8 @@ export async function handleCloudFallback(method: string, path: string, body?: a
       killzone: sessionIntel.killzone,
       adr: sessionIntel.adr,
       asia_range: sessionIntel.asia_range,
+      morning_intel: morningIntel,
+      fred_macro: fredSnap,
       next_high_impact: cal.next_high_impact,
       in_news_blackout: cal.in_news_blackout,
       mtf_votes: mtfVotes,
