@@ -570,6 +570,24 @@ async def api_import_mt5(file: UploadFile = File(...)) -> dict[str, Any]:
     return import_mt5_report_text(text)
 
 
+@app.delete("/api/journal/trade/{trade_id}")
+async def api_delete_trade(trade_id: int) -> dict[str, Any]:
+    conn = get_conn()
+    conn.execute("DELETE FROM journal_trades WHERE id = ?", (trade_id,))
+    conn.commit()
+    conn.close()
+    return {"ok": True, "deleted_id": trade_id}
+
+
+@app.post("/api/journal/reset")
+async def api_reset_journal() -> dict[str, Any]:
+    conn = get_conn()
+    conn.execute("DELETE FROM journal_trades")
+    conn.commit()
+    conn.close()
+    return {"ok": True, "message": "ล้างประวัติตัวอย่างเรียบร้อย พร้อมบันทึกพอร์ตจริงแล้ว"}
+
+
 # =========================================================
 # BOSS DESK COMMUNITY STRATEGY BOARD
 # =========================================================

@@ -1,4 +1,4 @@
-import { fetchRealSpotXau, getCachedXauBasis, handleCloudFallback } from './cloudFallback';
+import { fetchRealSpotXau, getCachedXauBasis, handleCloudFallback, parseMt5FileBrowser } from './cloudFallback';
 
 function getApiBase(): string {
   try {
@@ -14,9 +14,7 @@ const isGithubPages = typeof window !== 'undefined' && window.location.hostname.
 
 export async function apiGet<T = any>(path: string): Promise<T> {
   const base = getApiBase();
-  if (isGithubPages && !base) {
-    return handleCloudFallback('GET', path);
-  }
+  if (isGithubPages && !base) return handleCloudFallback('GET', path);
   try {
     const res = await fetch(`${base}${path}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -30,9 +28,7 @@ export async function apiGet<T = any>(path: string): Promise<T> {
 
 export async function apiPost<T = any>(path: string, body?: any): Promise<T> {
   const base = getApiBase();
-  if (isGithubPages && !base) {
-    return handleCloudFallback('POST', path, body);
-  }
+  if (isGithubPages && !base) return handleCloudFallback('POST', path, body);
   try {
     const res = await fetch(`${base}${path}`, {
       method: 'POST',
@@ -46,22 +42,39 @@ export async function apiPost<T = any>(path: string, body?: any): Promise<T> {
   }
 }
 
+export async function apiDelete<T = any>(path: string): Promise<T> {
+  const base = getApiBase();
+  if (isGithubPages && !base) return handleCloudFallback('DELETE', path);
+  try {
+    const res = await fetch(`${base}${path}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  } catch {
+    return handleCloudFallback('DELETE', path);
+  }
+}
+
 export async function apiUploadFile<T = any>(path: string, file: File): Promise<T> {
   const base = getApiBase();
   if (isGithubPages && !base) {
-    return { imported: 0, message: 'โหมด GitHub Pages: กรุณาเชื่อม Backend URL (Render/Railway) เพื่ออัปโหลดไฟล์ MT5 เข้าระบบ SQLite' } as T;
+    const text = await file.text();
+    return parseMt5FileBrowser(text) as T;
   }
-  const form = new FormData();
-  form.append('file', file);
-  const res = await fetch(`${base}${path}`, { method: 'POST', body: form });
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-  return res.json();
+  try {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetch(`${base}${path}`, { method: 'POST', body: form });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  } catch {
+    const text = await file.text();
+    return parseMt5FileBrowser(text) as T;
+  }
 }
 
 export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => void): () => void {
   const base = getApiBase();
 
-  // On GitHub Pages without a custom backend: connect DIRECTLY to Binance Vision Real-Time WebSocket + gold-api.com XAU Spot calibration!
   if (isGithubPages && !base) {
     let closed = false;
     let ws: WebSocket | null = null;
@@ -80,8 +93,7 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
             const open24 = Number(d.o || px);
             const chg = +(((px - open24) / Math.max(1e-6, open24)) * 100).toFixed(2);
             if (d.s === 'PAXGUSDT') {
-              const spotPrice = +(px + getCachedXauBasis()).toFixed(2);
-              latest.XAUUSD = { price: spotPrice, change_24h_pct: chg, spread_points: 18, source: 'Real-Time XAU/USD Stream' };
+              latest.XAUUSD = { price: +(px + getCachedXauBasis()).toFixed(2), change_24h_pct: chg, spread_points: 18, source: 'Real-Time XAU/USD Stream' };
             } else if (d.s === 'BTCUSDT') {
               latest.BTCUSD = { price: +px.toFixed(2), change_24h_pct: chg, spread_points: 10 };
             } else if (d.s === 'EURUSDT') {
@@ -100,7 +112,6 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
       }
     };
 
-    // Refresh true XAU/USD spot calibration every 15s
     const spotTimer = setInterval(() => {
       fetchRealSpotXau().then((spot) => {
         if (spot) {
@@ -118,7 +129,6 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
     };
   }
 
-  // Full-Stack Backend WebSocket
   const targetHost = base ? base.replace(/^https?:\/\//, '') : window.location.host;
   const proto = (base ? base.startsWith('https') : window.location.protocol === 'https:') ? 'wss:' : 'ws:';
   const wsUrl = `${proto}//${targetHost}/ws/live`;

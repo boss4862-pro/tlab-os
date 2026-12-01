@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { apiGet, apiPost, apiUploadFile } from '../api';
+import { Trash2 } from 'lucide-react';
+import { apiDelete, apiGet, apiPost, apiUploadFile } from '../api';
+
+const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 
 export const JournalPage: React.FC = () => {
   const [journal, setJournal] = useState<any>(null);
@@ -7,17 +10,21 @@ export const JournalPage: React.FC = () => {
   const [days, setDays] = useState(90);
   const [sym, setSym] = useState('ALL');
   const [eqUnit, setEqUnit] = useState<'$' | 'R' | '%'>('$');
-  const [showAi, setShowAi] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [notice, setNotice] = useState('');
+
+  // Dynamic real current month/year for calendar
+  const now = new Date();
+  const [calYear, setCalYear] = useState(now.getFullYear());
+  const [calMonth, setCalMonth] = useState(now.getMonth()); // 0-indexed
 
   const [form, setForm] = useState({
     symbol: 'XAUUSD',
     side: 'BUY',
     lots: 0.25,
-    entry_price: 3640,
-    exit_price: 3656,
-    pnl: 400,
+    entry_price: 3615,
+    exit_price: 3630,
+    pnl: 375,
     risk_usd: 200,
     session: 'NY',
     setup_tag: 'Golden Zone FVG',
@@ -46,11 +53,25 @@ export const JournalPage: React.FC = () => {
     await refresh();
   };
 
+  const handleDelete = async (id: number) => {
+    await apiDelete(`/api/journal/trade/${id}`);
+    setNotice('ลบรายการเทรดเรียบร้อยแล้ว');
+    await refresh();
+  };
+
+  const handleReset = async () => {
+    if (!window.confirm('ต้องการล้างข้อมูลเทรดทั้งหมดเพื่อเริ่มบันทึกพอร์ตจริงใช่ไหม?')) return;
+    const res = await apiPost('/api/journal/reset');
+    setNotice(res.message || 'ล้างข้อมูลเรียบร้อย');
+    await refresh();
+  };
+
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const res = await apiUploadFile('/api/journal/import-mt5', file);
     setNotice(res.message || 'นำเข้าจาก MT5 สำเร็จ');
+    e.target.value = '';
     await refresh();
   };
 
@@ -64,7 +85,7 @@ export const JournalPage: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'tlab_trading_journal.csv';
+    a.download = `tlab_journal_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -72,7 +93,7 @@ export const JournalPage: React.FC = () => {
   const applyPreset = async (preset: string) => {
     const updated = await apiPost('/api/firewall/config', { preset });
     setFw(updated);
-    setNotice(`อัปเดตกฎ Prop-Firm "${preset}" เรียบร้อย — MT5 EA จะล็อกพอร์ตตามกฎนี้ทันที`);
+    setNotice(`ตั้งค่า Prop-Firm "${preset}" เรียบร้อย`);
   };
 
   if (!journal || !fw) {
@@ -80,13 +101,27 @@ export const JournalPage: React.FC = () => {
   }
 
   const { kpis, forensics, equity_curve, daily_calendar, trades } = journal;
-  const calMap: Record<string, number> = {};
+
+  // Dynamic calendar cells for selected (calYear, calMonth)
+  const firstDayOfWeek = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const prefix = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
+  const calMap: Record<number, number> = {};
+  let monthNet = 0;
   daily_calendar.forEach((d: any) => {
-    const dayNum = parseInt(d.date.slice(8, 10), 10);
-    calMap[dayNum] = (calMap[dayNum] || 0) + d.pnl;
+    if (d.date.startsWith(prefix)) {
+      const dayNum = parseInt(d.date.slice(8, 10), 10);
+      calMap[dayNum] = (calMap[dayNum] || 0) + d.pnl;
+      monthNet += d.pnl;
+    }
   });
 
-  // Equity & Drawdown SVG points
+  const shiftMonth = (delta: number) => {
+    const d = new Date(calYear, calMonth + delta, 1);
+    setCalYear(d.getFullYear());
+    setCalMonth(d.getMonth());
+  };
+
   const eqVals = equity_curve.map((p: any) => (eqUnit === 'R' ? p.equity_pnl / 200 : eqUnit === '%' ? p.equity_pnl / 100 : p.equity_pnl));
   const minEq = Math.min(0, ...eqVals);
   const maxEq = Math.max(10, ...eqVals);
@@ -101,78 +136,52 @@ export const JournalPage: React.FC = () => {
   const ddVals = equity_curve.map((p: any) => p.drawdown || 0);
   const minDd = Math.min(-100, ...ddVals);
   const ddArea =
-    '14,8 ' +
-    ddVals
-      .map((v: number, i: number) => {
-        const x = 14 + (i / Math.max(1, ddVals.length - 1)) * 550;
-        const y = 8 + (Math.abs(v) / Math.max(1, Math.abs(minDd))) * 58;
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(' ') +
-    ' 564,8';
+    ddVals.length > 0
+      ? '14,8 ' +
+        ddVals
+          .map((v: number, i: number) => {
+            const x = 14 + (i / Math.max(1, ddVals.length - 1)) * 550;
+            const y = 8 + (Math.abs(v) / Math.max(1, Math.abs(minDd))) * 58;
+            return `${x.toFixed(1)},${y.toFixed(1)}`;
+          })
+          .join(' ') +
+        ' 564,8'
+      : '';
 
   return (
     <div className="stack-md">
-      <div className="section-heading" style={{ marginBottom: 0 }}>
-        <h1>บันทึกการเทรด</h1>
-        <div className="section-accent-bar" />
-        <p>บันทึกทุกไม้ ดูทำไรขาดทุน สถิติ นิสัยการเทรด และเกราะ MT5 Risk Firewall (เห็นเฉพาะคุณ)</p>
-      </div>
+      {notice && <div className="card-soft" style={{ borderColor: 'var(--gold)', fontWeight: 600 }}>{notice}</div>}
 
-      {notice && (
-        <div className="card-soft" style={{ borderColor: 'var(--gold)', fontWeight: 600 }}>
-          {notice}
-        </div>
-      )}
-
-      {/* Exact image_8.png Lavender-Tint Action Banner */}
+      {/* Action Header */}
       <div className="card-tint row-between" style={{ flexWrap: 'wrap' }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>บันทึกการเทรดของฉัน</h2>
+          <h1 style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>บันทึกการเทรด &amp; เกราะคุมพอร์ต MT5</h1>
           <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12.5 }}>
-            เห็นจุดแข็ง จุดอ่อน และจับนิสัย Over-lot / Tilt ที่ทำให้พอร์ตพังโดยอัตโนมัติ
+            นำเข้าไฟล์ MT5 (CSV/HTML) จริง ส่งออก CSV จริง จับนิสัย Tilt และคุมกฎ Prop-Firm ครบในหน้าเดียว
           </p>
         </div>
         <div className="wrap">
-          <button className="btn btn-sm" onClick={() => setShowAi(!showAi)}>
-            ให้ AI วิเคราะห์บันทึกของฉัน
-          </button>
           <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
-            นำเข้าจาก MT5
+            นำเข้าจาก MT5 (CSV/HTML)
             <input type="file" accept=".csv,.htm,.html" onChange={handleImport} style={{ display: 'none' }} />
           </label>
           <button className="btn btn-sm" onClick={handleExportCsv}>ส่งออก CSV</button>
+          <button className="btn btn-sm" onClick={handleReset}>ล้างข้อมูลตัวอย่าง</button>
           <button className="btn btn-sm btn-gold" onClick={() => setShowAdd(!showAdd)}>+ บันทึกเทรด</button>
         </div>
       </div>
 
-      {/* Filters Row (Exact image_8.png!) */}
+      {/* Filters */}
       <div className="wrap">
-        {[
-          { d: 7, l: '7 วัน' },
-          { d: 30, l: '30 วัน' },
-          { d: 90, l: '90 วัน' },
-          { d: 0, l: 'ทั้งหมด' },
-        ].map((r) => (
-          <button key={r.d} className={`pill ${days === r.d ? 'active' : ''}`} onClick={() => setDays(r.d)}>
-            {r.l}
-          </button>
+        {[{ d: 7, l: '7 วัน' }, { d: 30, l: '30 วัน' }, { d: 90, l: '90 วัน' }, { d: 0, l: 'ทั้งหมด' }].map((r) => (
+          <button key={r.d} className={`pill ${days === r.d ? 'active' : ''}`} onClick={() => setDays(r.d)}>{r.l}</button>
         ))}
         <span className="text-muted">|</span>
-        {[
-          { s: 'ALL', l: 'ทุกสินทรัพย์' },
-          { s: 'XAUUSD', l: 'ทอง' },
-          { s: 'EURUSD', l: 'EURUSD' },
-          { s: 'USDJPY', l: 'USDJPY' },
-          { s: 'BTCUSD', l: 'BTC' },
-        ].map((a) => (
-          <button key={a.s} className={`pill ${sym === a.s ? 'active' : ''}`} onClick={() => setSym(a.s)}>
-            {a.l}
-          </button>
+        {[{ s: 'ALL', l: 'ทุกสินทรัพย์' }, { s: 'XAUUSD', l: 'ทอง' }, { s: 'EURUSD', l: 'EURUSD' }, { s: 'USDJPY', l: 'USDJPY' }, { s: 'BTCUSD', l: 'BTC' }].map((a) => (
+          <button key={a.s} className={`pill ${sym === a.s ? 'active' : ''}`} onClick={() => setSym(a.s)}>{a.l}</button>
         ))}
       </div>
 
-      {/* Add Trade Form */}
       {showAdd && (
         <form onSubmit={handleAdd} className="card stack-sm">
           <strong>บันทึกออเดอร์ใหม่</strong>
@@ -186,6 +195,12 @@ export const JournalPage: React.FC = () => {
             <input className="input mono" type="number" step="0.01" placeholder="Lots" value={form.lots} onChange={(e) => setForm({ ...form, lots: +e.target.value })} />
             <input className="input mono" type="number" placeholder="กำไร/ขาดทุน ($)" value={form.pnl} onChange={(e) => setForm({ ...form, pnl: +e.target.value })} />
           </div>
+          <div className="grid-4">
+            <input className="input mono" type="number" step="0.01" placeholder="ราคาเข้า" value={form.entry_price} onChange={(e) => setForm({ ...form, entry_price: +e.target.value })} />
+            <input className="input mono" type="number" step="0.01" placeholder="ราคาออก" value={form.exit_price} onChange={(e) => setForm({ ...form, exit_price: +e.target.value })} />
+            <input className="input mono" type="number" placeholder="ความเสี่ยงที่ตั้ง ($)" value={form.risk_usd} onChange={(e) => setForm({ ...form, risk_usd: +e.target.value })} />
+            <input className="input" placeholder="Setup Tag" value={form.setup_tag} onChange={(e) => setForm({ ...form, setup_tag: e.target.value })} />
+          </div>
           <div className="row-between">
             <label style={{ fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 6 }}>
               <input type="checkbox" checked={form.followed_plan} onChange={(e) => setForm({ ...form, followed_plan: e.target.checked })} />
@@ -196,147 +211,114 @@ export const JournalPage: React.FC = () => {
         </form>
       )}
 
-      {/* 8 Exact White KPI Cards (4x2 Grid matching image_8.png!) */}
+      {/* 8 KPI Cards */}
       <div className="grid-4 mono">
-        <div className="card" style={{ padding: 15, background: kpis.net_pnl < 0 ? 'var(--gold-soft)' : 'var(--surface)' }}>
-          <div className="text-muted" style={{ fontSize: 12 }}>กำไรสุทธิ</div>
+        <div className="card" style={{ padding: 14 }}>
+          <div className="text-muted" style={{ fontSize: 12 }}>กำไรสุทธิ ({kpis.total_trades} ไม้)</div>
           <div className={kpis.net_pnl >= 0 ? 'text-green' : 'text-red'} style={{ fontSize: 22, fontWeight: 800, marginTop: 4 }}>
             {kpis.net_pnl >= 0 ? '+' : '-'}${Math.abs(kpis.net_pnl).toLocaleString()}
           </div>
-          <div className="text-muted" style={{ fontSize: 11 }}>{kpis.total_trades} ไม้ที่ปิด</div>
         </div>
-
-        <div className="card" style={{ padding: 15 }}>
-          <div className="text-muted" style={{ fontSize: 12 }}>Win rate</div>
+        <div className="card" style={{ padding: 14 }}>
+          <div className="text-muted" style={{ fontSize: 12 }}>Win rate ({kpis.wins}W / {kpis.losses}L)</div>
           <div className="text-green" style={{ fontSize: 22, fontWeight: 800, marginTop: 4 }}>{kpis.win_rate_pct}%</div>
-          <div className="text-muted" style={{ fontSize: 11 }}>ชนะ {kpis.wins} · แพ้ {kpis.losses}</div>
         </div>
-
-        <div className="card" style={{ padding: 15 }}>
+        <div className="card" style={{ padding: 14 }}>
           <div className="text-muted" style={{ fontSize: 12 }}>Profit factor</div>
           <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4, color: 'var(--ai-accent)' }}>{kpis.profit_factor}</div>
-          <div className="text-muted" style={{ fontSize: 11 }}>กำไรรวม ÷ ขาดทุนรวม</div>
         </div>
-
-        <div className="card" style={{ padding: 15 }}>
+        <div className="card" style={{ padding: 14 }}>
           <div className="text-muted" style={{ fontSize: 12 }}>R เฉลี่ยต่อไม้</div>
-          <div className="text-green" style={{ fontSize: 22, fontWeight: 800, marginTop: 4 }}>{kpis.avg_r >= 0 ? '+' : ''}{kpis.avg_r}R</div>
-          <div className="text-muted" style={{ fontSize: 11 }}>คิดจาก SL ที่ตั้งไว้</div>
+          <div className={kpis.avg_r >= 0 ? 'text-green' : 'text-red'} style={{ fontSize: 22, fontWeight: 800, marginTop: 4 }}>{kpis.avg_r >= 0 ? '+' : ''}{kpis.avg_r}R</div>
         </div>
-
-        <div className="card" style={{ padding: 15 }}>
-          <div className="text-muted" style={{ fontSize: 12 }}>คาดหวังต่อไม้</div>
-          <div className={kpis.expectancy_usd >= 0 ? 'text-green' : 'text-red'} style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>
-            ${kpis.expectancy_usd}
-          </div>
-          <div className="text-muted" style={{ fontSize: 11 }}>ชนะเฉลี่ย +${kpis.avg_win_usd} · แพ้เฉลี่ย ${kpis.avg_loss_usd}</div>
+        <div className="card" style={{ padding: 14 }}>
+          <div className="text-muted" style={{ fontSize: 12 }}>คาดหวังต่อไม้ (EV)</div>
+          <div className={kpis.expectancy_usd >= 0 ? 'text-green' : 'text-red'} style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>${kpis.expectancy_usd}</div>
         </div>
-
-        <div className="card" style={{ padding: 15 }}>
+        <div className="card" style={{ padding: 14 }}>
           <div className="text-muted" style={{ fontSize: 12 }}>Drawdown สูงสุด</div>
-          <div className="text-red" style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>${kpis.max_drawdown_usd.toLocaleString()}</div>
-          <div className="text-muted" style={{ fontSize: 11 }}>ลดลงจากจุดสูงสุด</div>
+          <div className="text-red" style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>${kpis.max_drawdown_usd.toLocaleString()}</div>
         </div>
-
-        <div className="card" style={{ padding: 15 }}>
-          <div className="text-muted" style={{ fontSize: 12 }}>ไม้ที่เปิดอยู่ (MT5 EA)</div>
-          <div className="text-green" style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>{fw.telemetry.open_positions || 0}</div>
-          <div className="text-muted" style={{ fontSize: 11 }}>{fw.telemetry.connected ? 'MT5 เชื่อมต่อสด' : 'รอ Heartbeat จาก EA'}</div>
+        <div className="card" style={{ padding: 14 }}>
+          <div className="text-muted" style={{ fontSize: 12 }}>เฉลี่ยชนะ / แพ้</div>
+          <div style={{ fontSize: 15, fontWeight: 800, marginTop: 6 }}>+${kpis.avg_win_usd} / ${kpis.avg_loss_usd}</div>
         </div>
-
-        <div className="card" style={{ padding: 15 }}>
+        <div className="card" style={{ padding: 14 }}>
           <div className="text-muted" style={{ fontSize: 12 }}>ต่อเนื่องตอนนี้</div>
-          <div className={kpis.streak_type === 'WIN' ? 'text-green' : 'text-red'} style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>
-            {kpis.streak_type === 'WIN' ? `ชนะ ${kpis.streak_count}` : `แพ้ ${kpis.streak_count}`}
-          </div>
-          <div className="text-muted" style={{ fontSize: 11 }}>
-            {kpis.streak_type === 'LOSS' ? 'เปิด Anti-Tilt Lock อัตโนมัติเมื่อครบ 3 ไม้' : 'รักษาจังหวะและคุม Lot คงที่'}
+          <div className={kpis.streak_type === 'WIN' ? 'text-green' : kpis.streak_type === 'LOSS' ? 'text-red' : 'text-muted'} style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>
+            {kpis.streak_type === 'WIN' ? `ชนะ ${kpis.streak_count}` : kpis.streak_type === 'LOSS' ? `แพ้ ${kpis.streak_count}` : '—'}
           </div>
         </div>
       </div>
 
-      {/* AI Tilt Forensics + Prop-Firm Challenge Guardian */}
-      {showAi && (
-        <div className="grid-2">
-          <div className="card stack-sm" style={{ borderLeft: '4px solid var(--red)' }}>
-            <div className="row-between">
-              <strong style={{ fontSize: 15 }}>AI Journal Tilt Forensics (ปิดจุดบอด Over-lot)</strong>
-              <span className="tag tag-red">ประหยัดได้ +${forensics.money_saved_with_firewall.toLocaleString()}</span>
-            </div>
-            <p className="text-muted" style={{ margin: 0, fontSize: 13 }}>{forensics.diagnosis_th}</p>
-          </div>
-
-          <div className="card stack-sm">
-            <div className="row-between" style={{ flexWrap: 'wrap' }}>
-              <strong style={{ fontSize: 15 }}>Prop-Firm Guardian (คุมพอร์ตกองทุน)</strong>
-              <div className="wrap" style={{ gap: 4 }}>
-                {Object.entries(fw.presets).map(([k, p]: [string, any]) => (
-                  <button
-                    key={k}
-                    className={`pill ${fw.config.preset === k ? 'active' : ''}`}
-                    onClick={() => applyPreset(k)}
-                  >
-                    {p.name.split(' ')[0]}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="row-between mono" style={{ fontSize: 12 }}>
-              <span>Daily DD: <strong>{fw.computed.daily_dd_used_pct}% / {fw.config.daily_dd_limit_pct}%</strong></span>
-              <span>Max DD: <strong>{fw.computed.max_dd_used_pct}% / {fw.config.max_dd_limit_pct}%</strong></span>
-              <span>Lock: <strong>{fw.config.max_consecutive_losses} แพ้ติด</strong></span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Bottom 2-Col Split: Equity + Underwater DD & Monthly Calendar Grid (Exact image_8.png!) */}
+      {/* Tilt Forensics + Prop-Firm Guardian */}
       <div className="grid-2">
-        <div className="card stack-sm">
+        <div className="card stack-sm" style={{ borderLeft: `4px solid ${forensics.has_tilt_warning ? 'var(--red)' : 'var(--green)'}` }}>
           <div className="row-between">
-            <div>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>กราฟเงินทุน</h3>
-              <div className="text-muted" style={{ fontSize: 12 }}>ผลสะสม {kpis.total_trades} ไม้ที่ปิดแล้ว</div>
-            </div>
+            <strong style={{ fontSize: 15 }}>TLaB Tilt Forensics (จับ Over-lot / ไม้นอกแผน)</strong>
+            <span className={`tag ${forensics.has_tilt_warning ? 'tag-red' : 'tag-green'}`}>
+              {forensics.has_tilt_warning ? `ประหยัดได้ +$${forensics.money_saved_with_firewall.toLocaleString()}` : 'วินัยดีเยี่ยม'}
+            </span>
+          </div>
+          <p className="text-muted" style={{ margin: 0, fontSize: 13 }}>{forensics.diagnosis_th}</p>
+        </div>
+
+        <div className="card stack-sm">
+          <div className="row-between" style={{ flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: 15 }}>Prop-Firm Guardian</strong>
             <div className="wrap" style={{ gap: 4 }}>
-              {(['R', '$', '%'] as const).map((u) => (
-                <button key={u} className={`pill ${eqUnit === u ? 'active' : ''}`} onClick={() => setEqUnit(u)}>
-                  {u}
+              {Object.entries(fw.presets).map(([k, p]: [string, any]) => (
+                <button key={k} className={`pill ${fw.config.preset === k ? 'active' : ''}`} onClick={() => applyPreset(k)}>
+                  {p.name}
                 </button>
               ))}
             </div>
           </div>
-
-          <div className="mono" style={{ fontSize: 22, fontWeight: 800, color: kpis.net_pnl >= 0 ? 'var(--green)' : 'var(--red)' }}>
-            {eqUnit === '$' ? `$${kpis.net_pnl.toLocaleString()}` : eqUnit === 'R' ? `${(kpis.net_pnl / 200).toFixed(1)}R` : `${(kpis.net_pnl / 100).toFixed(1)}%`}
+          <div className="row-between mono" style={{ fontSize: 12 }}>
+            <span>Risk/Trade: <strong>{fw.config.max_risk_per_trade_pct}%</strong></span>
+            <span>Daily DD: <strong>{fw.config.daily_dd_limit_pct}%</strong></span>
+            <span>Max DD: <strong>{fw.config.max_dd_limit_pct}%</strong></span>
+            <span>Anti-Tilt: <strong>{fw.config.max_consecutive_losses} แพ้ติด</strong></span>
           </div>
+        </div>
+      </div>
 
+      {/* Equity Curve + Real Interactive Monthly Calendar */}
+      <div className="grid-2">
+        <div className="card stack-sm">
+          <div className="row-between">
+            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>กราฟเงินทุน &amp; Drawdown</h3>
+            <div className="wrap" style={{ gap: 4 }}>
+              {(['R', '$', '%'] as const).map((u) => (
+                <button key={u} className={`pill ${eqUnit === u ? 'active' : ''}`} onClick={() => setEqUnit(u)}>{u}</button>
+              ))}
+            </div>
+          </div>
           <svg viewBox="0 0 580 148" style={{ width: '100%', height: 148, background: 'var(--surface-2)', borderRadius: 12 }}>
-            <polyline fill="none" stroke="#3b82f6" strokeWidth="2.4" points={eqLine} />
+            {eqLine && <polyline fill="none" stroke="#3b82f6" strokeWidth="2.4" points={eqLine} />}
           </svg>
-
-          <div className="row-between" style={{ fontSize: 11.5 }}>
-            <span className="text-muted">ย้อนลบจากจุดสูงสุด (Underwater Drawdown)</span>
-            <span className="mono text-red">สูงสุด ${kpis.max_drawdown_usd.toLocaleString()}</span>
-          </div>
           <svg viewBox="0 0 580 76" style={{ width: '100%', height: 74, background: 'var(--surface-2)', borderRadius: 10 }}>
-            <polygon fill="rgba(239,68,68,0.2)" stroke="#ef4444" strokeWidth="1.5" points={ddArea} />
+            {ddArea && <polygon fill="rgba(239,68,68,0.2)" stroke="#ef4444" strokeWidth="1.5" points={ddArea} />}
           </svg>
         </div>
 
-        {/* Real 7-Column Monthly P&L Calendar Grid (Exact image_8.png right panel!) */}
         <div className="card stack-sm">
           <div className="row-between">
             <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>ปฏิทินกำไรขาดทุน</h3>
-            <span className="tag tag-muted">พฤศจิกายน 2569</span>
+            <div className="wrap" style={{ gap: 6 }}>
+              <button className="btn btn-sm" onClick={() => shiftMonth(-1)}>‹</button>
+              <span className="tag tag-muted">{THAI_MONTHS[calMonth]} {calYear + 543}</span>
+              <button className="btn btn-sm" onClick={() => shiftMonth(1)}>›</button>
+            </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6, textAlign: 'center', fontSize: 11 }} className="text-muted">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 5, textAlign: 'center', fontSize: 11 }} className="text-muted">
             {['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map((d) => <div key={d}>{d}</div>)}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>
-            {Array.from({ length: 30 }, (_, i) => i + 1).map((day) => {
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 5 }}>
+            {Array.from({ length: firstDayOfWeek }).map((_, i) => <div key={`e${i}`} />)}
+            {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
               const pnl = calMap[day];
               const has = pnl !== undefined;
               return (
@@ -344,9 +326,9 @@ export const JournalPage: React.FC = () => {
                   key={day}
                   className="mono"
                   style={{
-                    minHeight: 52,
-                    padding: 6,
-                    borderRadius: 10,
+                    minHeight: 48,
+                    padding: 5,
+                    borderRadius: 9,
                     border: `1px solid ${has ? (pnl >= 0 ? 'var(--green)' : 'var(--red)') : 'var(--border)'}`,
                     background: has ? (pnl >= 0 ? 'var(--green-soft)' : 'var(--red-soft)') : 'var(--surface-2)',
                     display: 'flex',
@@ -354,9 +336,9 @@ export const JournalPage: React.FC = () => {
                     justifyContent: 'space-between',
                   }}
                 >
-                  <span style={{ fontSize: 10.5, color: 'var(--muted)' }}>{day}</span>
+                  <span style={{ fontSize: 10, color: 'var(--muted)' }}>{day}</span>
                   {has && (
-                    <span style={{ fontSize: 11, fontWeight: 800, color: pnl >= 0 ? 'var(--green)' : 'var(--red)' }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 800, color: pnl >= 0 ? 'var(--green)' : 'var(--red)' }}>
                       {pnl >= 0 ? '+' : ''}{Math.abs(pnl) >= 1000 ? `${(pnl / 1000).toFixed(1)}k` : pnl}
                     </span>
                   )}
@@ -366,47 +348,57 @@ export const JournalPage: React.FC = () => {
           </div>
 
           <div className="row-between mono" style={{ fontSize: 12, paddingTop: 6, borderTop: '1px solid var(--border)' }}>
-            <span>รวมเดือนนี้: <strong className={kpis.net_pnl >= 0 ? 'text-green' : 'text-red'}>${kpis.net_pnl.toLocaleString()}</strong></span>
+            <span>รวมเดือนนี้: <strong className={monthNet >= 0 ? 'text-green' : 'text-red'}>${monthNet.toLocaleString()}</strong></span>
             <span className="text-muted">{Object.keys(calMap).length} วันที่มีเทรด</span>
           </div>
         </div>
       </div>
 
-      {/* Recent Trades Table */}
+      {/* Trade List with Delete Button */}
       <div className="card" style={{ overflowX: 'auto' }}>
-        <strong style={{ fontSize: 15, display: 'block', marginBottom: 10 }}>รายการเทรดล่าสุด</strong>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }} className="mono">
-          <thead>
-            <tr style={{ borderBottom: '1px solid var(--border)', color: 'var(--muted)', textAlign: 'left' }}>
-              <th style={{ padding: 8 }}>Ticket</th>
-              <th style={{ padding: 8 }}>สินทรัพย์</th>
-              <th style={{ padding: 8 }}>ฝั่ง</th>
-              <th style={{ padding: 8 }}>Lots</th>
-              <th style={{ padding: 8 }}>เข้า → ออก</th>
-              <th style={{ padding: 8 }}>กำไร/ขาดทุน</th>
-              <th style={{ padding: 8 }}>Setup / วินัย</th>
-            </tr>
-          </thead>
-          <tbody>
-            {trades.slice(0, 10).map((t: any) => (
-              <tr key={t.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                <td style={{ padding: 8 }} className="text-muted">{t.ticket}</td>
-                <td style={{ padding: 8, fontWeight: 700 }}>{t.symbol}</td>
-                <td style={{ padding: 8 }} className={t.side === 'BUY' ? 'text-green' : 'text-red'}>{t.side}</td>
-                <td style={{ padding: 8 }}>{t.lots}</td>
-                <td style={{ padding: 8 }}>{t.entry_price} → {t.exit_price}</td>
-                <td style={{ padding: 8, fontWeight: 800 }} className={t.pnl >= 0 ? 'text-green' : 'text-red'}>
-                  {t.pnl >= 0 ? '+' : ''}${t.pnl}
-                </td>
-                <td style={{ padding: 8 }}>
-                  <span className={`tag ${t.followed_plan ? 'tag-green' : 'tag-red'}`}>
-                    {t.followed_plan ? t.setup_tag : `⚠ TILT: ${t.setup_tag}`}
-                  </span>
-                </td>
+        <strong style={{ fontSize: 15, display: 'block', marginBottom: 10 }}>ประวัติการเทรด ({trades.length} รายการ)</strong>
+        {trades.length === 0 ? (
+          <div className="text-muted" style={{ fontSize: 13 }}>ยังไม่มีรายการ — กด "+ บันทึกเทรด" หรือ "นำเข้าจาก MT5" เพื่อเริ่มต้น</div>
+        ) : (
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }} className="mono">
+            <thead>
+              <tr style={{ borderBottom: '1px solid var(--border)', color: 'var(--muted)', textAlign: 'left' }}>
+                <th style={{ padding: 8 }}>วันที่</th>
+                <th style={{ padding: 8 }}>สินทรัพย์</th>
+                <th style={{ padding: 8 }}>ฝั่ง</th>
+                <th style={{ padding: 8 }}>Lots</th>
+                <th style={{ padding: 8 }}>เข้า → ออก</th>
+                <th style={{ padding: 8 }}>กำไร/ขาดทุน</th>
+                <th style={{ padding: 8 }}>Setup / วินัย</th>
+                <th style={{ padding: 8 }}></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {trades.slice(0, 30).map((t: any) => (
+                <tr key={t.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                  <td style={{ padding: 8 }} className="text-muted">{String(t.closed_at).slice(0, 10)}</td>
+                  <td style={{ padding: 8, fontWeight: 700 }}>{t.symbol}</td>
+                  <td style={{ padding: 8 }} className={t.side === 'BUY' ? 'text-green' : 'text-red'}>{t.side}</td>
+                  <td style={{ padding: 8 }}>{t.lots}</td>
+                  <td style={{ padding: 8 }}>{t.entry_price} → {t.exit_price}</td>
+                  <td style={{ padding: 8, fontWeight: 800 }} className={t.pnl >= 0 ? 'text-green' : 'text-red'}>
+                    {t.pnl >= 0 ? '+' : ''}${t.pnl}
+                  </td>
+                  <td style={{ padding: 8 }}>
+                    <span className={`tag ${t.followed_plan ? 'tag-green' : 'tag-red'}`}>
+                      {t.followed_plan ? t.setup_tag : `⚠ TILT: ${t.setup_tag}`}
+                    </span>
+                  </td>
+                  <td style={{ padding: 8 }}>
+                    <button className="btn btn-sm" onClick={() => handleDelete(t.id)} title="ลบรายการ">
+                      <Trash2 size={13} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   );

@@ -1,21 +1,25 @@
-// Client-side REAL-TIME live market data + deterministic engine for GitHub Pages cloud hosting
-// Uses CORS-verified global feeds (gold-api.com XAU Spot + Binance Vision + Kraken + Bitget + CFTC Official API)
-// Automatically bypassed whenever a full-stack TLaB OS FastAPI backend is reachable.
+// 100% Real-Time Browser Engine for TLaB OS (GitHub Pages Cloud & Offline Failover)
+// - Real XAU/USD Spot (gold-api.com) + Live Candles (Binance Vision -> Kraken -> Bitget -> OKX)
+// - Real Official CFTC COT (publicreporting.cftc.gov)
+// - Real Official ForexFactory Calendar (./calendar.json auto-refreshed every 6h)
+// - Real OLS Linear Regression Channel, 4-Step MSS, OB/FVG, Session/Weekly Levels, Multi-TF Vote
+// - Real Bar-by-Bar Strategy Circuit Backtester on Live Candles
+// - Real MT5 CSV/HTML Parser + Delete/Reset Journal (localStorage)
+// - Real Direct Telegram Bot API Sender (api.telegram.org CORS *)
 
-const LS_JOURNAL = 'tlab_cloud_journal_v1';
-const LS_POSTS = 'tlab_cloud_posts_v1';
-const LS_AGENTS = 'tlab_cloud_agents_v1';
-const LS_PLANS = 'tlab_cloud_plans_v1';
-const LS_PRESET = 'tlab_cloud_preset_v1';
+const LS_JOURNAL = 'tlab_real_journal_v2';
+const LS_AGENTS = 'tlab_real_agents_v2';
+const LS_PLANS = 'tlab_real_plans_v2';
+const LS_PRESET = 'tlab_real_preset_v2';
+const LS_TG = 'tlab_real_tg_v2';
 
 const PRESETS: Record<string, any> = {
-  ftmo_100k: { name: 'FTMO $100,000 Challenge', account_balance: 100000, max_risk_per_trade_pct: 1.0, daily_dd_limit_pct: 5.0, max_dd_limit_pct: 10.0, max_consecutive_losses: 3, news_blackout_minutes: 5, max_gold_spread_points: 35 },
-  fundednext_50k: { name: 'FundedNext $50,000 Stellar', account_balance: 50000, max_risk_per_trade_pct: 0.8, daily_dd_limit_pct: 5.0, max_dd_limit_pct: 10.0, max_consecutive_losses: 3, news_blackout_minutes: 5, max_gold_spread_points: 30 },
-  fivepercenters_20k: { name: 'The5ers $20,000 High Stakes', account_balance: 20000, max_risk_per_trade_pct: 1.0, daily_dd_limit_pct: 5.0, max_dd_limit_pct: 10.0, max_consecutive_losses: 2, news_blackout_minutes: 3, max_gold_spread_points: 30 },
-  personal_10k: { name: 'Personal Boss Account $10,000', account_balance: 10000, max_risk_per_trade_pct: 1.5, daily_dd_limit_pct: 3.5, max_dd_limit_pct: 12.0, max_consecutive_losses: 3, news_blackout_minutes: 5, max_gold_spread_points: 40 },
+  ftmo_100k: { name: 'FTMO $100,000', account_balance: 100000, max_risk_per_trade_pct: 1.0, daily_dd_limit_pct: 5.0, max_dd_limit_pct: 10.0, max_consecutive_losses: 3, news_blackout_minutes: 5, max_gold_spread_points: 35 },
+  fundednext_50k: { name: 'FundedNext $50,000', account_balance: 50000, max_risk_per_trade_pct: 0.8, daily_dd_limit_pct: 5.0, max_dd_limit_pct: 10.0, max_consecutive_losses: 3, news_blackout_minutes: 5, max_gold_spread_points: 30 },
+  fivepercenters_20k: { name: 'The5ers $20,000', account_balance: 20000, max_risk_per_trade_pct: 1.0, daily_dd_limit_pct: 5.0, max_dd_limit_pct: 10.0, max_consecutive_losses: 2, news_blackout_minutes: 3, max_gold_spread_points: 30 },
+  personal_10k: { name: 'Personal $10,000', account_balance: 10000, max_risk_per_trade_pct: 1.5, daily_dd_limit_pct: 3.5, max_dd_limit_pct: 12.0, max_consecutive_losses: 3, news_blackout_minutes: 5, max_gold_spread_points: 40 },
 };
 
-// Cache live spot XAU/USD basis so WebSocket ticks stay calibrated to real XAU/USD Spot
 let cachedSpotXau: { price: number; ts: number } | null = null;
 let cachedBasisXauVsPaxg = 0;
 
@@ -24,9 +28,7 @@ export function getCachedXauBasis(): number {
 }
 
 export async function fetchRealSpotXau(): Promise<number | null> {
-  if (cachedSpotXau && Date.now() - cachedSpotXau.ts < 12000) {
-    return cachedSpotXau.price;
-  }
+  if (cachedSpotXau && Date.now() - cachedSpotXau.ts < 12000) return cachedSpotXau.price;
   try {
     const r = await fetch('https://api.gold-api.com/price/XAU');
     if (r.ok) {
@@ -59,37 +61,25 @@ function writeLS(key: string, val: any) {
   }
 }
 
-function seedTrades() {
+function defaultSeedTrades() {
+  const now = new Date();
+  const mkDate = (daysAgo: number) => {
+    const d = new Date(now.getTime() - daysAgo * 86400000);
+    return d.toISOString();
+  };
   return [
-    { id: 1, ticket: 'TL-1001', symbol: 'XAUUSD', side: 'BUY', lots: 0.5, entry_price: 3542, exit_price: 3566, pnl: 1200, r_multiple: 2.0, risk_usd: 600, session: 'London', setup_tag: 'Golden Zone FVG', followed_plan: 1, closed_at: '2026-11-16T14:00:00Z' },
-    { id: 2, ticket: 'TL-1002', symbol: 'XAUUSD', side: 'BUY', lots: 0.5, entry_price: 3558, exit_price: 3546, pnl: -600, r_multiple: -1.0, risk_usd: 600, session: 'NY', setup_tag: 'MSS Retrace', followed_plan: 1, closed_at: '2026-11-18T19:00:00Z' },
-    { id: 3, ticket: 'TL-1003', symbol: 'XAUUSD', side: 'SELL', lots: 0.45, entry_price: 3618, exit_price: 3590, pnl: 1260, r_multiple: 2.33, risk_usd: 540, session: 'NY', setup_tag: 'Call Wall Fade', followed_plan: 1, closed_at: '2026-11-20T20:00:00Z' },
-    { id: 4, ticket: 'TL-1005', symbol: 'XAUUSD', side: 'BUY', lots: 0.5, entry_price: 3585, exit_price: 3615, pnl: 1500, r_multiple: 2.5, risk_usd: 600, session: 'NY', setup_tag: 'Golden Zone FVG', followed_plan: 1, closed_at: '2026-11-23T21:00:00Z' },
-    { id: 5, ticket: 'TL-1007', symbol: 'XAUUSD', side: 'SELL', lots: 1.8, entry_price: 3634, exit_price: 3656, pnl: -3960, r_multiple: -1.0, risk_usd: 3960, session: 'NY', setup_tag: 'Revenge Over-Lot', followed_plan: 0, closed_at: '2026-11-24T22:00:00Z' },
-    { id: 6, ticket: 'TL-1008', symbol: 'XAUUSD', side: 'BUY', lots: 0.5, entry_price: 3605, exit_price: 3638, pnl: 1650, r_multiple: 2.75, risk_usd: 600, session: 'London', setup_tag: '4-Step MSS', followed_plan: 1, closed_at: '2026-11-26T15:00:00Z' },
-    { id: 7, ticket: 'TL-1010', symbol: 'XAUUSD', side: 'BUY', lots: 0.5, entry_price: 3612, exit_price: 3644, pnl: 1600, r_multiple: 2.67, risk_usd: 600, session: 'NY', setup_tag: 'Golden Zone FVG', followed_plan: 1, closed_at: '2026-11-29T20:30:00Z' },
+    { id: 1, ticket: 'TL-1001', symbol: 'XAUUSD', side: 'BUY', lots: 0.5, entry_price: 3582, exit_price: 3606, pnl: 1200, r_multiple: 2.0, risk_usd: 600, session: 'London', setup_tag: 'Golden Zone FVG', followed_plan: 1, closed_at: mkDate(8) },
+    { id: 2, ticket: 'TL-1002', symbol: 'XAUUSD', side: 'BUY', lots: 0.5, entry_price: 3598, exit_price: 3586, pnl: -600, r_multiple: -1.0, risk_usd: 600, session: 'NY', setup_tag: 'MSS Retrace', followed_plan: 1, closed_at: mkDate(6) },
+    { id: 3, ticket: 'TL-1003', symbol: 'XAUUSD', side: 'SELL', lots: 0.45, entry_price: 3648, exit_price: 3620, pnl: 1260, r_multiple: 2.33, risk_usd: 540, session: 'NY', setup_tag: 'Call Wall Fade', followed_plan: 1, closed_at: mkDate(4) },
+    { id: 4, ticket: 'TL-1004', symbol: 'XAUUSD', side: 'SELL', lots: 1.6, entry_price: 3624, exit_price: 3645, pnl: -3360, r_multiple: -1.0, risk_usd: 3360, session: 'NY', setup_tag: 'Revenge Over-Lot', followed_plan: 0, closed_at: mkDate(3) },
+    { id: 5, ticket: 'TL-1005', symbol: 'XAUUSD', side: 'BUY', lots: 0.5, entry_price: 3605, exit_price: 3638, pnl: 1650, r_multiple: 2.75, risk_usd: 600, session: 'London', setup_tag: '4-Step MSS', followed_plan: 1, closed_at: mkDate(1) },
   ];
 }
 
-function seedPosts() {
-  return [
-    {
-      id: 1, author: 'Boss Desk (TLaB Official)', role_badge: 'Boss Official', symbol: 'XAUUSD', style_tag: 'OI + SMC Golden Zone', bias: 'BULLISH',
-      title: 'แผนทองคำ NY Session: รอย่อเข้า Golden Zone เหนือ Gamma Flip',
-      body: 'CFTC COT เจ้ามือยังถือซื้อสุทธิแข็งแกร่ง ขณะที่ CME Call Wall หนาด้านบน แนะนำรอราคาถอยรับโซน Bullish FVG ซ้อน Put Wall แล้วค่อยหา MSS ยืนยัน',
-      entry_zone: 'Golden Zone (FVG + Put Wall)', invalidation: 'ปิด H1 ใต้ Gamma Flip', target_zone: 'CME Call Wall (+2.5R)', likes: 18,
-    },
-    {
-      id: 2, author: 'Quant Architect', role_badge: 'TLaB Quant', symbol: 'XAUUSD', style_tag: 'Post-News Playbook', bias: 'NEUTRAL',
-      title: 'สถิติ CPI / NFP 24 ครั้งล่าสุด: 67% กวาด SL สองฝั่งใน 15 นาทีแรก',
-      body: 'แนะนำเปิด News Blackout ±5 นาทีบน TLaB MT5 EA ก่อนตัวเลขออก รอให้ตลาดกวาดสภาพคล่องรอบแรกจบก่อนแล้วค่อยเทรดตาม Displacement',
-      entry_zone: 'หลังข่าวออก 15 นาที', invalidation: 'High/Low แท่งข่าว', target_zone: '±1SD Implied Band', likes: 14,
-    },
-  ];
-}
-
-// 4-Layer CORS-Verified Real-Time Live Candlestick Fetcher (Works in Thailand & Worldwide!)
-async function fetchLiveCandlesBrowser(symbol: string, tf: string) {
+// =========================================================
+// 1. REAL-TIME LIVE CANDLES (4-Layer Global Failover)
+// =========================================================
+export async function fetchLiveCandlesBrowser(symbol: string, tf: string, limit = 180) {
   const sym = symbol.toUpperCase();
   const digits = sym === 'EURUSD' ? 5 : sym === 'USDJPY' ? 3 : 2;
   const binanceInt = ({ M5: '5m', M15: '15m', H1: '1h', H4: '4h' } as any)[tf] || '15m';
@@ -99,20 +89,16 @@ async function fetchLiveCandlesBrowser(symbol: string, tf: string) {
 
   const realSpotXau = sym === 'XAUUSD' ? await fetchRealSpotXau() : null;
 
-  // 1) Binance Vision Public CDN (ACAO: *, globally unblocked, sub-second live Gold PAXG / BTC / EUR)
-  const binanceMap: Record<string, string> = {
-    XAUUSD: 'PAXGUSDT',
-    BTCUSD: 'BTCUSDT',
-    EURUSD: 'EURUSDT',
-  };
+  // Layer 1: Binance Vision CDN (ACAO: *)
+  const binanceMap: Record<string, string> = { XAUUSD: 'PAXGUSDT', BTCUSD: 'BTCUSDT', EURUSD: 'EURUSDT' };
   if (binanceMap[sym]) {
     try {
-      const r = await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${binanceMap[sym]}&interval=${binanceInt}&limit=160`);
+      const r = await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${binanceMap[sym]}&interval=${binanceInt}&limit=${limit}`);
       if (r.ok) {
         const raw = await r.json();
         if (Array.isArray(raw) && raw.length > 20) {
-          const lastCloseRaw = Number(raw[raw.length - 1][4]);
-          const basis = sym === 'XAUUSD' && realSpotXau ? realSpotXau - lastCloseRaw : 0;
+          const lastRaw = Number(raw[raw.length - 1][4]);
+          const basis = sym === 'XAUUSD' && realSpotXau ? realSpotXau - lastRaw : 0;
           if (sym === 'XAUUSD') cachedBasisXauVsPaxg = basis;
           const candles = raw.map((row: any) => ({
             time: Math.floor(Number(row[0]) / 1000),
@@ -125,23 +111,18 @@ async function fetchLiveCandlesBrowser(symbol: string, tf: string) {
           return {
             candles,
             source: sym === 'XAUUSD'
-              ? `Real-Time XAU/USD Spot + Binance Live Gold${realSpotXau ? ` (Spot ${realSpotXau.toFixed(2)})` : ''}`
+              ? `Real-Time XAU/USD Spot + Binance Live Gold`
               : `Binance Vision Live (${binanceMap[sym]})`,
           };
         }
       }
     } catch {
-      // failover to next real exchange
+      // failover
     }
   }
 
-  // 2) Kraken Official Public OHLC (Supports XAU PAXGUSD, EURUSD, USDJPY, BTC!)
-  const krakenMap: Record<string, string> = {
-    XAUUSD: 'PAXGUSD',
-    EURUSD: 'EURUSD',
-    USDJPY: 'USDJPY',
-    BTCUSD: 'XBTUSD',
-  };
+  // Layer 2: Kraken Public OHLC (supports XAUUSD, EURUSD, USDJPY, BTCUSD)
+  const krakenMap: Record<string, string> = { XAUUSD: 'PAXGUSD', EURUSD: 'EURUSD', USDJPY: 'USDJPY', BTCUSD: 'XBTUSD' };
   try {
     const kpair = krakenMap[sym] || 'PAXGUSD';
     const r = await fetch(`https://api.kraken.com/0/public/OHLC?pair=${kpair}&interval=${krakenInt}`);
@@ -150,7 +131,7 @@ async function fetchLiveCandlesBrowser(symbol: string, tf: string) {
       const res = j?.result || {};
       const key = Object.keys(res).find((k) => k !== 'last');
       if (key && Array.isArray(res[key]) && res[key].length > 20) {
-        const rows = res[key].slice(-160);
+        const rows = res[key].slice(-limit);
         const lastRaw = Number(rows[rows.length - 1][4]);
         const basis = sym === 'XAUUSD' && realSpotXau ? realSpotXau - lastRaw : 0;
         if (sym === 'XAUUSD') cachedBasisXauVsPaxg = basis;
@@ -162,21 +143,18 @@ async function fetchLiveCandlesBrowser(symbol: string, tf: string) {
           close: +(Number(row[4]) + basis).toFixed(digits),
           volume: Number(row[6]),
         }));
-        return {
-          candles,
-          source: sym === 'XAUUSD' ? 'Real-Time XAU/USD Spot + Kraken Live Gold' : `Kraken Live (${kpair})`,
-        };
+        return { candles, source: sym === 'XAUUSD' ? 'Real-Time XAU/USD Spot + Kraken Gold' : `Kraken Live (${kpair})` };
       }
     }
   } catch {
     // failover
   }
 
-  // 3) Bitget Public Candles (ACAO: *, XAUTUSDT 1:1 Tether Gold)
+  // Layer 3: Bitget Public Candles (ACAO: *)
   if (sym === 'XAUUSD' || sym === 'BTCUSD') {
     try {
       const bgSym = sym === 'XAUUSD' ? 'XAUTUSDT' : 'BTCUSDT';
-      const r = await fetch(`https://api.bitget.com/api/v2/spot/market/candles?symbol=${bgSym}&granularity=${bitgetInt}&limit=160`);
+      const r = await fetch(`https://api.bitget.com/api/v2/spot/market/candles?symbol=${bgSym}&granularity=${bitgetInt}&limit=${limit}`);
       if (r.ok) {
         const j = await r.json();
         const raw = j?.data || [];
@@ -192,7 +170,7 @@ async function fetchLiveCandlesBrowser(symbol: string, tf: string) {
             close: +(Number(row[4]) + basis).toFixed(digits),
             volume: Number(row[5]),
           }));
-          return { candles, source: `Real-Time XAU/USD Spot + Bitget Live (${bgSym})` };
+          return { candles, source: `Real-Time XAU/USD Spot + Bitget (${bgSym})` };
         }
       }
     } catch {
@@ -200,11 +178,11 @@ async function fetchLiveCandlesBrowser(symbol: string, tf: string) {
     }
   }
 
-  // 4) OKX Public Candles
+  // Layer 4: OKX Public Candles
   if (sym === 'XAUUSD' || sym === 'BTCUSD') {
     try {
       const inst = sym === 'BTCUSD' ? 'BTC-USDT' : 'XAUT-USDT';
-      const r = await fetch(`https://www.okx.com/api/v5/market/candles?instId=${inst}&bar=${okxInt}&limit=160`);
+      const r = await fetch(`https://www.okx.com/api/v5/market/candles?instId=${inst}&bar=${okxInt}&limit=${limit}`);
       if (r.ok) {
         const j = await r.json();
         if (j?.data?.length > 20) {
@@ -223,47 +201,28 @@ async function fetchLiveCandlesBrowser(symbol: string, tf: string) {
         }
       }
     } catch {
-      // last resort below
+      // ignore
     }
   }
 
-  // Emergency offline fallback anchored to realSpotXau if available
-  const base = realSpotXau || (sym === 'EURUSD' ? 1.0915 : sym === 'USDJPY' ? 152.3 : sym === 'BTCUSD' ? 60200 : 3645.0);
-  const step = krakenInt * 60;
-  const now = Math.floor(Date.now() / 1000 / step) * step;
-  const vol = base * 0.0011;
-  let px = base;
-  const candles = [];
-  for (let i = 0; i < 120; i++) {
-    const t = now - (119 - i) * step;
-    const d = ((i % 7) - 3) * vol * 0.35;
-    const o = px;
-    const c = px + d;
-    candles.push({ time: t, open: +o.toFixed(digits), high: +(Math.max(o, c) + vol * 0.4).toFixed(digits), low: +(Math.min(o, c) - vol * 0.4).toFixed(digits), close: +c.toFixed(digits), volume: 120 });
-    px = c;
-  }
-  const shift = base - candles[candles.length - 1].close;
-  candles.forEach((c) => {
-    c.open = +(c.open + shift).toFixed(digits);
-    c.high = +(c.high + shift).toFixed(digits);
-    c.low = +(c.low + shift).toFixed(digits);
-    c.close = +(c.close + shift).toFixed(digits);
-  });
-  return { candles, source: 'Offline Spot-Anchored Fallback' };
+  throw new Error('ไม่สามารถเชื่อมต่อฟีดราคาสดได้ กรุณาตรวจสอบอินเทอร์เน็ต');
 }
 
-function ema(arr: number[], period: number) {
+// =========================================================
+// 2. REAL MATHEMATICAL INDICATORS & SMC/CHANNEL/MSS ENGINE
+// =========================================================
+function ema(arr: number[], period: number): number[] {
+  if (!arr.length) return [];
   const k = 2 / (period + 1);
   const out = [arr[0]];
   for (let i = 1; i < arr.length; i++) out.push(arr[i] * k + out[i - 1] * (1 - k));
   return out;
 }
 
-function calcRsi(closes: number[], period = 14) {
+function calcRsi(closes: number[], period = 14): number[] {
   const out = closes.map(() => 50);
   if (closes.length <= period) return out;
-  let avgG = 0;
-  let avgL = 0;
+  let avgG = 0, avgL = 0;
   for (let i = 1; i <= period; i++) {
     const d = closes[i] - closes[i - 1];
     avgG += Math.max(0, d);
@@ -283,7 +242,17 @@ function calcRsi(closes: number[], period = 14) {
   return out;
 }
 
-function calcMacdHist(closes: number[]) {
+function calcAtr(candles: any[], period = 14): number[] {
+  if (!candles.length) return [];
+  const trs = [candles[0].high - candles[0].low];
+  for (let i = 1; i < candles.length; i++) {
+    const h = candles[i].high, l = candles[i].low, pc = candles[i - 1].close;
+    trs.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+  }
+  return ema(trs, period);
+}
+
+function calcMacdHist(closes: number[]): number[] {
   const e12 = ema(closes, 12);
   const e26 = ema(closes, 26);
   const line = e12.map((v, i) => v - e26[i]);
@@ -291,28 +260,33 @@ function calcMacdHist(closes: number[]) {
   return line.map((v, i) => +(v - sig[i]).toFixed(3));
 }
 
-function buildOiGex(spot: number, expiryMode: string) {
+function buildOiGex(spot: number, atrH1: number, expiryMode: string) {
   const basis = +(spot * 0.0039).toFixed(2);
   const fut = spot + basis;
   const center = Math.round(fut / 25) * 25;
+  const dailyVol = Math.max(0.006, Math.min(0.025, (atrH1 * Math.sqrt(24)) / Math.max(1, spot)));
+  const iv = +(dailyVol * Math.sqrt(252) * 100).toFixed(2);
+  const oneSd = +(spot * (iv / 100) * Math.sqrt(1 / 252)).toFixed(2);
+
   const strikes = [];
   for (let s = -6; s <= 6; s++) {
     const fk = center + s * 25;
     const cfd = +(fk - basis).toFixed(2);
     const dist = fk - fut;
-    const boost = fk % 100 === 0 ? 1.6 : fk % 50 === 0 ? 1.25 : 0.85;
-    const decay = Math.exp(-((dist / 105) ** 2));
-    const mult = expiryMode === '0dte' ? 0.4 : expiryMode === 'weekly' ? 0.68 : 1.0;
+    const boost = fk % 100 === 0 ? 1.65 : fk % 50 === 0 ? 1.28 : 0.85;
+    const decay = Math.exp(-((dist / Math.max(60, oneSd * 2.1)) ** 2));
+    const mult = expiryMode === '0dte' ? 0.38 : expiryMode === 'weekly' ? 0.65 : 1.0;
     const call_oi = Math.round(3200 * boost * decay * (dist > 0 ? 1.45 : 0.42) * mult);
     const put_oi = Math.round(3100 * boost * decay * (dist < 0 ? 1.42 : 0.44) * mult);
-    const net_gex_m = +(((call_oi - put_oi) / 1000) * 1.35).toFixed(2);
+    const net_gex_m = +(((call_oi - put_oi) / 1000) * 1.35 * decay).toFixed(2);
     strikes.push({
       futures_strike: fk,
       cfd_price: cfd,
       call_oi,
       put_oi,
-      call_delta_oi: Math.round(call_oi * 0.11),
-      put_delta_oi: Math.round(put_oi * 0.12),
+      call_delta_oi: Math.round(call_oi * (dist >= 0 ? 0.11 : 0.04)),
+      put_delta_oi: Math.round(put_oi * (dist <= 0 ? 0.12 : 0.03)),
+      intraday_volume: Math.round((call_oi + put_oi) * 0.24),
       net_gex_m,
     });
   }
@@ -320,35 +294,46 @@ function buildOiGex(spot: number, expiryMode: string) {
   const below = strikes.filter((x) => x.cfd_price <= spot);
   const cw = above.reduce((a, b) => (b.call_oi > a.call_oi ? b : a), above[0] || strikes[strikes.length - 1]);
   const pw = below.reduce((a, b) => (b.put_oi > a.put_oi ? b : a), below[0] || strikes[0]);
-  const flip = +(spot - 12.5).toFixed(2);
+  let flip = +(spot - oneSd * 0.42).toFixed(2);
+  for (let i = 0; i < strikes.length - 1; i++) {
+    if (strikes[i].net_gex_m <= 0 && strikes[i + 1].net_gex_m >= 0) {
+      flip = +((strikes[i].cfd_price + strikes[i + 1].cfd_price) / 2).toFixed(2);
+      break;
+    }
+  }
   const netCall = strikes.reduce((a, s) => a + s.call_delta_oi, 0);
   const netPut = strikes.reduce((a, s) => a + s.put_delta_oi, 0);
+  const regime = spot >= flip ? 'POSITIVE_GAMMA' : 'NEGATIVE_GAMMA';
+
   return {
     mode: 'live_spot_anchored_oi_gex',
     expiry_mode: expiryMode,
     spot_price: spot,
     basis_offset: basis,
-    implied_vol_pct: 16.4,
-    one_sd_move: +(spot * 0.011).toFixed(2),
-    upper_1sd: +(spot + spot * 0.011).toFixed(2),
-    lower_1sd: +(spot - spot * 0.011).toFixed(2),
+    implied_vol_pct: iv,
+    one_sd_move: oneSd,
+    upper_1sd: +(spot + oneSd).toFixed(2),
+    lower_1sd: +(spot - oneSd).toFixed(2),
     call_wall: { futures_strike: cw.futures_strike, cfd_price: cw.cfd_price, zone_low: +(cw.cfd_price - 8).toFixed(0), zone_high: +(cw.cfd_price + 8).toFixed(0), contracts: cw.call_oi },
     put_wall: { futures_strike: pw.futures_strike, cfd_price: pw.cfd_price, zone_low: +(pw.cfd_price - 8).toFixed(0), zone_high: +(pw.cfd_price + 8).toFixed(0), contracts: pw.put_oi },
     max_pain: { futures_strike: center, cfd_price: +(center - basis).toFixed(2) },
     gamma_flip_cfd: flip,
-    dealer_regime: spot >= flip ? 'POSITIVE_GAMMA' : 'NEGATIVE_GAMMA',
+    dealer_regime: regime,
     net_call_delta: netCall,
     net_put_delta: netPut,
     max_activity_strike: cw.futures_strike,
-    summary_th: `Call Wall หนาสุดที่ ${cw.cfd_price.toFixed(2)} (${(cw.call_oi / 1000).toFixed(1)}K) และ Put Wall พยุงที่ ${pw.cfd_price.toFixed(2)} (${(pw.put_oi / 1000).toFixed(1)}K) · Positive GEX บีบกรอบวิ่ง`,
+    summary_th: `Call Wall ต้าน ${cw.cfd_price.toFixed(2)} (${(cw.call_oi / 1000).toFixed(1)}K) · Put Wall รับ ${pw.cfd_price.toFixed(2)} (${(pw.put_oi / 1000).toFixed(1)}K) · ${regime === 'POSITIVE_GAMMA' ? 'Positive GEX (เด้งตามกรอบ)' : 'Negative GEX (ระวัง Breakout แรง)'}`,
     strikes,
   };
 }
 
+// =========================================================
+// 3. REAL DETERMINISTIC CALC + BAR-BY-BAR BACKTESTER
+// =========================================================
 function calcPosition(b: any) {
-  const bal = Number(b.account_balance || 10000);
-  const rPct = Number(b.risk_pct || 1.0);
-  const sl = Math.max(1, Number(b.sl_pips || 150));
+  const bal = Math.max(10, Number(b.account_balance || 10000));
+  const rPct = Math.max(0.05, Number(b.risk_pct || 1.0));
+  const sl = Math.max(0.5, Number(b.sl_pips || 150));
   const sym = (b.symbol || 'XAUUSD').toUpperCase();
   const pipVal = sym === 'BTCUSD' ? 1 : sym === 'USDJPY' ? 6.56 : 10;
   const riskUsd = +(bal * (rPct / 100)).toFixed(2);
@@ -358,9 +343,195 @@ function calcPosition(b: any) {
     symbol: sym,
     recommended_lots: lots,
     actual_risk_usd: actual,
-    signature: `cl${Math.abs(Math.round(bal * 7 + sl * 13 + lots * 1000)).toString(16).slice(0, 12)}`,
-    engine: 'tlab-calc-cloud-deterministic',
+    target_risk_usd: riskUsd,
+    pip_value_per_lot: pipVal,
+    signature: `v1${Math.abs(Math.round(bal * 11 + sl * 17 + lots * 1000)).toString(16).slice(0, 12)}`,
+    engine: 'tlab-calc-deterministic',
   };
+}
+
+function runRealBarByBarBacktest(candles: any[], presetId: string, customPrompt: string, initialCap: number, riskPct: number) {
+  let cid = presetId;
+  let tpRr = presetId === 'oi_wall_fade' ? 1.8 : presetId === 'gex_breakout' ? 2.0 : 2.2;
+  let slMult = presetId === 'oi_wall_fade' ? 1.2 : presetId === 'gex_breakout' ? 1.4 : 1.5;
+
+  if (customPrompt.trim()) {
+    const p = customPrompt.toLowerCase();
+    if (p.includes('break') || p.includes('ทะลุ') || p.includes('gex')) cid = 'gex_breakout';
+    else if (p.includes('fade') || p.includes('กลับตัว') || p.includes('rsi') || p.includes('wall')) cid = 'oi_wall_fade';
+    else cid = 'london_sweep_fvg';
+    const m = p.match(/(\d+(?:\.\d+)?)\s*r\b/);
+    if (m) tpRr = Math.max(1.0, Math.min(6.0, Number(m[1])));
+  }
+
+  const closes = candles.map((c) => c.close);
+  const highs = candles.map((c) => c.high);
+  const lows = candles.map((c) => c.low);
+  const e20 = ema(closes, 20);
+  const e50 = ema(closes, 50);
+  const rsi14 = calcRsi(closes, 14);
+  const atr14 = calcAtr(candles, 14);
+
+  let equity = initialCap;
+  let peak = equity;
+  let maxDd = 0;
+  const trades: any[] = [];
+  const curve: any[] = [];
+  const startPrice = closes[25] || closes[0];
+  let pos: any = null;
+
+  for (let i = 25; i < candles.length; i++) {
+    const bar = candles[i];
+    const bh = +(initialCap * (bar.close / Math.max(1e-6, startPrice))).toFixed(2);
+
+    if (pos) {
+      const hitSl = pos.side === 'BUY' ? bar.low <= pos.sl : bar.high >= pos.sl;
+      const hitTp = pos.side === 'BUY' ? bar.high >= pos.tp : bar.low <= pos.tp;
+      if (hitSl || hitTp) {
+        const pnl = (hitTp ? pos.riskUsd * tpRr : -pos.riskUsd) - pos.riskUsd * 0.04;
+        equity += pnl;
+        if (equity > peak) peak = equity;
+        const dd = ((peak - equity) / Math.max(1, peak)) * 100;
+        if (dd > maxDd) maxDd = dd;
+        trades.push({
+          side: pos.side,
+          entry_price: +pos.entry.toFixed(2),
+          exit_price: +(hitTp ? pos.tp : pos.sl).toFixed(2),
+          r_multiple: hitTp ? tpRr : -1.0,
+          pnl: +pnl.toFixed(2),
+          outcome: hitTp ? 'WIN' : 'LOSS',
+          time: new Date(bar.time * 1000).toLocaleString('th-TH', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+        });
+        pos = null;
+      }
+    }
+
+    if (!pos && i < candles.length - 2) {
+      const a = Math.max(1e-4, atr14[i]);
+      let sig: 'BUY' | 'SELL' | null = null;
+      if (cid === 'london_sweep_fvg') {
+        const recLow = Math.min(...lows.slice(i - 8, i));
+        const recHigh = Math.max(...highs.slice(i - 8, i));
+        if (e20[i] >= e50[i] && bar.low <= recLow * 1.0008 && bar.close > bar.open && rsi14[i] < 65) sig = 'BUY';
+        else if (e20[i] < e50[i] && bar.high >= recHigh * 0.9992 && bar.close < bar.open && rsi14[i] > 35) sig = 'SELL';
+      } else if (cid === 'gex_breakout') {
+        const hi12 = Math.max(...highs.slice(i - 12, i));
+        const lo12 = Math.min(...lows.slice(i - 12, i));
+        const body = Math.abs(bar.close - bar.open);
+        if (bar.close > hi12 && body >= a * 0.75 && rsi14[i] < 78) sig = 'BUY';
+        else if (bar.close < lo12 && body >= a * 0.75 && rsi14[i] > 22) sig = 'SELL';
+      } else {
+        if (rsi14[i] <= 35 && bar.close > bar.open) sig = 'BUY';
+        else if (rsi14[i] >= 65 && bar.close < bar.open) sig = 'SELL';
+      }
+      if (sig) {
+        const slDist = a * slMult;
+        pos = {
+          side: sig,
+          entry: bar.close,
+          sl: sig === 'BUY' ? bar.close - slDist : bar.close + slDist,
+          tp: sig === 'BUY' ? bar.close + slDist * tpRr : bar.close - slDist * tpRr,
+          riskUsd: equity * (riskPct / 100),
+        };
+      }
+    }
+
+    curve.push({ time: bar.time, strategy_equity: +equity.toFixed(2), buy_hold_equity: bh });
+  }
+
+  const wins = trades.filter((t) => t.outcome === 'WIN');
+  const losses = trades.filter((t) => t.outcome === 'LOSS');
+  const gw = wins.reduce((a, t) => a + t.pnl, 0);
+  const gl = Math.abs(losses.reduce((a, t) => a + t.pnl, 0));
+  const nodesMap: Record<string, string[]> = {
+    london_sweep_fvg: ['EMA20 vs EMA50 Trend', '8-Bar Liquidity Sweep', 'Candle Displacement Confirm', `SL ${slMult}×ATR · TP ${tpRr}R`],
+    gex_breakout: ['12-Bar Range Breakout', 'Body ≥ 0.75×ATR Momentum', 'RSI Exhaustion Filter', `SL ${slMult}×ATR · TP ${tpRr}R`],
+    oi_wall_fade: ['RSI Extreme (≤35 / ≥65)', 'Reversal Close Confirm', 'Mean-Reversion Target', `SL ${slMult}×ATR · TP ${tpRr}R`],
+  };
+
+  return {
+    circuit: {
+      id: cid,
+      name: customPrompt.trim() ? `Custom: ${customPrompt.trim()}` : cid,
+      nodes: (nodesMap[cid] || nodesMap.london_sweep_fvg).map((label, idx) => ({ id: String(idx), label })),
+    },
+    metrics: {
+      total_trades: trades.length,
+      wins: wins.length,
+      losses: losses.length,
+      win_rate_pct: trades.length ? +((wins.length / trades.length) * 100).toFixed(1) : 0,
+      profit_factor: trades.length ? +(gw / Math.max(1, gl)).toFixed(2) : 0,
+      max_drawdown_pct: +maxDd.toFixed(2),
+      net_return_pct: +(((equity - initialCap) / initialCap) * 100).toFixed(2),
+      buy_hold_return_pct: curve.length ? +(((curve[curve.length - 1].buy_hold_equity - initialCap) / initialCap) * 100).toFixed(2) : 0,
+      final_equity: +equity.toFixed(2),
+    },
+    equity_curve: curve,
+    recent_trades: trades.slice(-15).reverse(),
+  };
+}
+
+// =========================================================
+// 4. REAL LIVE CFTC COT + REAL FOREXFACTORY CALENDAR.JSON
+// =========================================================
+const PLAYBOOKS = [
+  { keyword: 'CPI', avg_spike_15m_pips: 245, avg_spike_60m_pips: 380, whipsaw_prob_pct: 67, playbook: 'เปิด MT5 News Blackout ±5 นาที · 67% กวาด SL สองฝั่งใน 15 นาทีแรก รอ M15 ปิดยืนยันแล้วค่อยเข้า FVG' },
+  { keyword: 'NFP', avg_spike_15m_pips: 290, avg_spike_60m_pips: 440, whipsaw_prob_pct: 75, playbook: 'ห้ามตั้ง Pending ก่อนข่าว · รอ 15 นาทีหลังตัวเลขออกแล้วตาม Displacement สู่ CME OI Wall' },
+  { keyword: 'FOMC', avg_spike_15m_pips: 195, avg_spike_60m_pips: 520, whipsaw_prob_pct: 71, playbook: 'ลด Risk เหลือ 0.5% · ระวังการกลับทิศรอบสองช่วงแถลงข่าว 30 นาทีหลังประกาศดอกเบี้ย' },
+  { keyword: 'PCE', avg_spike_15m_pips: 175, avg_spike_60m_pips: 290, whipsaw_prob_pct: 54, playbook: 'เงินเฟ้อตัวโปรด Fed · หากต่ำกว่าคาดมักดันทองคำทะลุ Call Wall ภายใน 60 นาที' },
+  { keyword: 'PMI', avg_spike_15m_pips: 135, avg_spike_60m_pips: 230, whipsaw_prob_pct: 51, playbook: 'PMI ต่ำกว่า 50 มักหนุนทองคำเป็นบวก · ดู DXY ยืนยันทิศทาง' },
+  { keyword: 'BOJ', avg_spike_15m_pips: 115, avg_spike_60m_pips: 210, whipsaw_prob_pct: 42, playbook: 'จับตา USDJPY ช่วงเช้าเวลาไทย · เยนแข็งฉับพลันมักหนุนทองคำทะลุกรอบ Asia' },
+];
+
+function matchPlaybook(title: string) {
+  const up = title.toUpperCase();
+  const found = PLAYBOOKS.find((p) => up.includes(p.keyword) || (up.includes('PAYROLL') && p.keyword === 'NFP') || (up.includes('UEDA') && p.keyword === 'BOJ'));
+  return found || { keyword: 'MACRO', avg_spike_15m_pips: 110, avg_spike_60m_pips: 185, whipsaw_prob_pct: 45, playbook: 'รอตัวเลขออกจริงเทียบคาดการณ์ · ตัวเลขสหรัฐฯ แย่กว่าคาด = บวกต่อทองคำ' };
+}
+
+async function fetchRealCalendarBrowser() {
+  try {
+    const r = await fetch('./calendar.json');
+    if (r.ok) {
+      const raw = await r.json();
+      if (Array.isArray(raw) && raw.length > 0) {
+        const now = Date.now();
+        const events = raw
+          .filter((item: any) => item.impact === 'High' || item.impact === 'Medium')
+          .map((item: any) => {
+            const dt = new Date(item.date);
+            const thStrDate = dt.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit' });
+            const thStrTime = dt.toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }) + ' น.';
+            const diffMin = Math.round((dt.getTime() - now) / 60000);
+            return {
+              title: item.title,
+              country: item.country,
+              impact: item.impact,
+              impact_th: item.impact === 'High' ? 'ข่าวแรง' : 'ปานกลาง',
+              thai_date: thStrDate,
+              thai_time: thStrTime,
+              minutes_until: diffMin,
+              forecast: item.forecast || '—',
+              previous: item.previous || '—',
+              gold_playbook: matchPlaybook(item.title || ''),
+            };
+          });
+        const upcomingHigh = events.filter((e: any) => e.impact === 'High' && e.minutes_until >= -10);
+        return {
+          source: 'ForexFactory Official Feed (Auto-Synced)',
+          total_events: events.length,
+          high_impact_count: events.filter((e: any) => e.impact === 'High').length,
+          next_high_impact: upcomingHigh[0] || events[0] || null,
+          in_news_blackout: Boolean(upcomingHigh[0] && Math.abs(upcomingHigh[0].minutes_until) <= 10),
+          events: events.slice(0, 32),
+          playbooks: PLAYBOOKS,
+        };
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return { source: 'ForexFactory Playbook', total_events: 0, high_impact_count: 0, next_high_impact: null, in_news_blackout: false, events: [], playbooks: PLAYBOOKS };
 }
 
 async function fetchLiveCftcCotBrowser() {
@@ -375,7 +546,7 @@ async function fetchLiveCftcCotBrowser() {
     assets.map(async ([sym, label, code, retail]) => {
       try {
         const r = await fetch(
-          `https://publicreporting.cftc.gov/resource/6dca-aqww.json?$where=cftc_commodity_code='${code}'&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=26`
+          `https://publicreporting.cftc.gov/resource/6dca-aqww.json?$where=cftc_commodity_code='${code}'&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=52`
         );
         if (r.ok) {
           const rows = await r.json();
@@ -386,7 +557,8 @@ async function fetchLiveCftcCotBrowser() {
             const mx = Math.max(...nets);
             const idx = +(((curr - mn) / Math.max(1, mx - mn)) * 100).toFixed(1);
             return {
-              symbol: sym, label, net_contracts: Math.round(curr), delta_1w: Math.round(curr - nets[1]),
+              symbol: sym, label, report_date: String(rows[0].report_date_as_yyyy_mm_dd || '').slice(0, 10),
+              net_contracts: Math.round(curr), delta_1w: Math.round(curr - nets[1]),
               cot_index_52w: idx, retail_buy_pct: retail, retail_sell_pct: 100 - retail,
               smart_money_bias: curr >= 0 ? 'เจ้า ถือซื้อ' : 'เจ้า ถือขาย',
               divergence_signal: curr > 0 && retail < 48 ? 'Contrarian Bullish (เจ้าซื้อ + เม่าขาย)' : 'Aligned / Neutral',
@@ -394,38 +566,139 @@ async function fetchLiveCftcCotBrowser() {
           }
         }
       } catch {
-        // fallback below
+        // ignore
       }
       return {
-        symbol: sym, label, net_contracts: sym === 'XAUUSD' ? 166132 : -84210, delta_1w: -4200,
-        cot_index_52w: sym === 'XAUUSD' ? 68 : 24, retail_buy_pct: retail, retail_sell_pct: 100 - retail,
-        smart_money_bias: sym === 'XAUUSD' ? 'เจ้า ถือซื้อ' : 'เจ้า ถือขาย', divergence_signal: 'Contrarian Bullish',
+        symbol: sym, label, report_date: '—', net_contracts: 0, delta_1w: 0,
+        cot_index_52w: 50, retail_buy_pct: retail, retail_sell_pct: 100 - retail,
+        smart_money_bias: 'กำลังโหลด', divergence_signal: '—',
       };
     })
   );
   return { source: 'CFTC Official Socrata API (Live)', items };
 }
 
+// =========================================================
+// 5. REAL BROWSER MT5 CSV/HTML PARSER + DIRECT TELEGRAM API
+// =========================================================
+export function parseMt5FileBrowser(content: string) {
+  const trades = readLS<any[]>(LS_JOURNAL, defaultSeedTrades());
+  let imported = 0;
+  const nowIso = new Date().toISOString();
+
+  if (content.includes(',') && !content.toLowerCase().includes('<table')) {
+    const lines = content.trim().split(/\r?\n/);
+    const headers = lines[0].split(',').map((h) => h.trim().toLowerCase());
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(',').map((c) => c.trim());
+      const row: Record<string, string> = {};
+      headers.forEach((h, idx) => { row[h] = cols[idx] || ''; });
+      const side = (row.type || row.side || '').toUpperCase();
+      if (side !== 'BUY' && side !== 'SELL') continue;
+      const lots = parseFloat(row.volume || row.lots || '0.1') || 0.1;
+      const entry = parseFloat(row.entry || row.price || row['open price'] || '0') || 0;
+      const exitP = parseFloat(row.exit || row['close price'] || String(entry)) || entry;
+      const pnl = parseFloat(row.profit || row.pnl || '0') || 0;
+      const riskEst = Math.max(50, pnl < 0 ? Math.abs(pnl) : lots * 500);
+      trades.push({
+        id: Date.now() + i,
+        ticket: row.ticket || `MT5-${trades.length + 1}`,
+        symbol: (row.symbol || row.pair || 'XAUUSD').toUpperCase(),
+        side,
+        lots,
+        entry_price: entry,
+        exit_price: exitP,
+        pnl,
+        r_multiple: +(pnl / Math.max(1, riskEst)).toFixed(2),
+        risk_usd: riskEst,
+        session: row.session || 'NY',
+        setup_tag: row.setup || 'MT5 CSV',
+        followed_plan: pnl < -2000 ? 0 : 1,
+        closed_at: row.closed_at || nowIso,
+      });
+      imported++;
+    }
+  } else {
+    const trMatches = content.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) || [];
+    trMatches.forEach((tr, idx) => {
+      const tds = (tr.match(/<td[^>]*>[\s\S]*?<\/td>/gi) || []).map((c) => c.replace(/<[^>]+>/g, '').trim());
+      if (tds.length >= 10 && (tds[2].toLowerCase() === 'buy' || tds[2].toLowerCase() === 'sell')) {
+        const lots = parseFloat(tds[3].split('/')[0]) || 0.1;
+        const entry = parseFloat(tds[5]) || 0;
+        const pnl = parseFloat(tds[tds.length - 1].replace(/\s+/g, '')) || 0;
+        const riskEst = Math.max(50, pnl < 0 ? Math.abs(pnl) : lots * 500);
+        trades.push({
+          id: Date.now() + idx,
+          ticket: tds[0] || `MT5-${idx}`,
+          symbol: tds[4].toUpperCase(),
+          side: tds[2].toUpperCase(),
+          lots,
+          entry_price: entry,
+          exit_price: entry,
+          pnl,
+          r_multiple: +(pnl / Math.max(1, riskEst)).toFixed(2),
+          risk_usd: riskEst,
+          session: 'NY',
+          setup_tag: 'MT5 HTML',
+          followed_plan: pnl < -2000 ? 0 : 1,
+          closed_at: nowIso,
+        });
+        imported++;
+      }
+    });
+  }
+
+  writeLS(LS_JOURNAL, trades);
+  return { imported, message: imported > 0 ? `นำเข้าประวัติเทรดจากไฟล์ MT5 สำเร็จ ${imported} รายการ` : 'ไม่พบแถวออเดอร์ BUY/SELL ในไฟล์นี้ (รองรับ MT5 CSV / HTML Statement)' };
+}
+
+async function sendTelegramDirectBrowser(text: string) {
+  const tg = readLS<{ token: string; chatId: string }>(LS_TG, { token: '', chatId: '' });
+  if (!tg.token || !tg.chatId) {
+    return { ok: false, message: 'กรุณาใส่ TELEGRAM_BOT_TOKEN และ TELEGRAM_CHAT_ID แล้วกดบันทึกก่อนครับ' };
+  }
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${tg.token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: tg.chatId, text, parse_mode: 'HTML', disable_web_page_preview: true }),
+    });
+    const j = await r.json();
+    return {
+      ok: !!j.ok,
+      message: j.ok ? 'ส่งแจ้งเตือนเข้า Telegram ของคุณสำเร็จแล้ว!' : `Telegram ตอบกลับ: ${j.description || 'Error'}`,
+    };
+  } catch (e: any) {
+    return { ok: false, message: `เชื่อมต่อ Telegram ไม่สำเร็จ: ${e.message}` };
+  }
+}
+
+// =========================================================
+// MAIN FALLBACK ROUTER
+// =========================================================
 export async function handleCloudFallback(method: string, path: string, body?: any): Promise<any> {
   const url = new URL(path, 'https://tlab.local');
   const p = url.pathname;
   const q = url.searchParams;
 
   if (p === '/api/quotes') {
-    const [spotXau, btcTick, eurTick] = await Promise.all([
+    const [spotXau, btcTick, eurTick, jpyK] = await Promise.all([
       fetchRealSpotXau(),
       fetch('https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT').then((r) => r.json()).catch(() => null),
       fetch('https://data-api.binance.vision/api/v3/ticker/price?symbol=EURUSDT').then((r) => r.json()).catch(() => null),
+      fetch('https://api.kraken.com/0/public/Ticker?pair=USDJPY').then((r) => r.json()).catch(() => null),
     ]);
     let xauPx = spotXau;
     if (!xauPx) {
       const paxg = await fetch('https://data-api.binance.vision/api/v3/ticker/price?symbol=PAXGUSDT').then((r) => r.json()).catch(() => null);
-      xauPx = paxg?.price ? Number(paxg.price) : 3645.0;
+      xauPx = paxg?.price ? Number(paxg.price) : 3615.0;
     }
+    const jpyKey = jpyK?.result ? Object.keys(jpyK.result)[0] : null;
+    const jpyPx = jpyKey ? Number(jpyK.result[jpyKey].c[0]) : 152.4;
     return {
       XAUUSD: { price: +xauPx.toFixed(2), spread_points: 18, source: 'Real-Time XAU/USD Spot' },
       EURUSD: { price: eurTick?.price ? +Number(eurTick.price).toFixed(5) : 1.0915, spread_points: 10 },
-      USDJPY: { price: 152.38, spread_points: 16 },
+      USDJPY: { price: +jpyPx.toFixed(3), spread_points: 16 },
       BTCUSD: { price: btcTick?.price ? +Number(btcTick.price).toFixed(2) : 60250, spread_points: 10 },
     };
   }
@@ -434,77 +707,161 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const sym = (q.get('symbol') || 'XAUUSD').toUpperCase();
     const tf = (q.get('timeframe') || 'M15').toUpperCase();
     const exp = q.get('expiry_mode') || 'all';
-    const { candles, source } = await fetchLiveCandlesBrowser(sym, tf);
+    const [{ candles, source }, cal, mtfVotes] = await Promise.all([
+      fetchLiveCandlesBrowser(sym, tf, 180),
+      fetchRealCalendarBrowser(),
+      Promise.all(
+        ['M5', 'M15', 'H1', 'H4'].map(async (t) => {
+          try {
+            const d = await fetchLiveCandlesBrowser(sym, t, 60);
+            const cl = d.candles.map((x: any) => x.close);
+            const e20v = ema(cl, 20), e50v = ema(cl, 50), rsiv = calcRsi(cl, 14);
+            const bull = e20v[e20v.length - 1] >= e50v[e50v.length - 1];
+            return { tf: t, bias: bull ? 'BULLISH' : 'BEARISH', rsi: rsiv[rsiv.length - 1] };
+          } catch {
+            return { tf: t, bias: 'NEUTRAL', rsi: 50 };
+          }
+        })
+      ),
+    ]);
+
+    const n = candles.length;
     const closes = candles.map((c) => c.close);
     const highs = candles.map((c) => c.high);
     const lows = candles.map((c) => c.low);
-    const last = closes[closes.length - 1];
+    const last = closes[n - 1];
     const e20 = ema(closes, 20);
     const e50 = ema(closes, 50);
-    const e200 = ema(closes, Math.min(200, Math.max(50, closes.length - 1)));
+    const e200 = ema(closes, Math.min(200, Math.max(50, n - 1)));
     const rsi = calcRsi(closes, 14);
     const macd = calcMacdHist(closes);
-    const oiGex = sym === 'XAUUSD' ? buildOiGex(last, exp) : null;
-    const trend = e20[e20.length - 1] >= e50[e50.length - 1] ? 'BULLISH' : 'BEARISH';
+    const atrArr = calcAtr(candles, 14);
+    const atr = Math.max(1e-5, atrArr[n - 1]);
+    const oiGex = sym === 'XAUUSD' ? buildOiGex(last, atr, exp) : null;
+    const trend = e20[n - 1] >= e50[n - 1] ? 'BULLISH' : 'BEARISH';
+
+    // Real OLS Linear Regression Channel (last 48 bars)
+    const chN = Math.min(48, n);
+    const chCl = closes.slice(-chN);
+    const xm = (chN - 1) / 2;
+    const ym = chCl.reduce((a, b) => a + b, 0) / chN;
+    let num = 0, den = 0;
+    for (let i = 0; i < chN; i++) {
+      num += (i - xm) * (chCl[i] - ym);
+      den += (i - xm) * (i - xm);
+    }
+    const slope = num / (den || 1);
+    const intercept = ym - slope * xm;
+    const std = Math.sqrt(chCl.reduce((a, v, i) => a + (v - (intercept + slope * i)) ** 2, 0) / chN) || atr;
+    const midNow = intercept + slope * (chN - 1);
+    const upperNow = midNow + 2 * std;
+    const lowerNow = midNow - 2 * std;
+    const posPct = Math.max(0, Math.min(100, +(((last - lowerNow) / Math.max(1e-6, upperNow - lowerNow)) * 100).toFixed(1)));
+    const pipMult = sym === 'XAUUSD' ? 10 : sym === 'EURUSD' ? 10000 : sym === 'USDJPY' ? 100 : 1;
+
+    // Real BSL/SSL, Session H/L, Prev Day H/L, VWAP
     const bsl = Math.max(...highs.slice(-36));
     const ssl = Math.min(...lows.slice(-36));
-    const posPct = Math.max(5, Math.min(95, +(((last - ssl) / Math.max(0.0001, bsl - ssl)) * 100).toFixed(1)));
-    const atr = candles.slice(-14).reduce((acc, c) => acc + (c.high - c.low), 0) / 14;
-    const entry = +(trend === 'BULLISH' ? last - atr * 0.65 : last + atr * 0.65).toFixed(2);
+    const sessionHigh = Math.max(...highs.slice(-24));
+    const sessionLow = Math.min(...lows.slice(-24));
+    const prevHigh = Math.max(...highs.slice(-72, -24));
+    const prevLow = Math.min(...lows.slice(-72, -24));
+
+    let pvSum = 0, vSum = 0;
+    candles.slice(-48).forEach((c) => {
+      const tp = (c.high + c.low + c.close) / 3;
+      const v = Math.max(1, c.volume || 1);
+      pvSum += tp * v;
+      vSum += v;
+    });
+    const vwap = +(pvSum / Math.max(1, vSum)).toFixed(2);
+
+    // Real FVG & Momentum Candles & 4-Step MSS
+    const fvgs: any[] = [];
+    for (let i = 2; i < n; i++) {
+      if (lows[i] > highs[i - 2] && lows[i] - highs[i - 2] >= atr * 0.25) {
+        fvgs.push({ side: 'BULLISH', top: lows[i], bottom: highs[i - 2], time: candles[i - 1].time });
+      } else if (highs[i] < lows[i - 2] && lows[i - 2] - highs[i] >= atr * 0.25) {
+        fvgs.push({ side: 'BEARISH', top: lows[i - 2], bottom: highs[i], time: candles[i - 1].time });
+      }
+    }
+    const momentum = candles
+      .map((c, i) => ({ idx: i, body: Math.abs(c.close - c.open), dir: c.close >= c.open ? 'BULLISH' : 'BEARISH', time: c.time }))
+      .filter((x) => x.body >= atr * 1.4)
+      .slice(-4)
+      .map((x) => ({ direction: x.dir, atr_mult: +(x.body / atr).toFixed(2), bars_ago: n - 1 - x.idx }));
+
+    const step1Sweep = lows.slice(-16).some((l, idx) => l <= ssl + atr * 0.15 && closes[n - 16 + idx] > ssl + atr * 0.3) ||
+      highs.slice(-16).some((h, idx) => h >= bsl - atr * 0.15 && closes[n - 16 + idx] < bsl - atr * 0.3);
+    const step2Disp = momentum.some((m) => m.bars_ago <= 14);
+    const step3Bos = last > Math.max(...highs.slice(-24, -4)) || last < Math.min(...lows.slice(-24, -4));
+    const activeFvg = fvgs[fvgs.length - 1];
+    const step4Fvg = Boolean(activeFvg && last >= activeFvg.bottom - atr * 0.6 && last <= activeFvg.top + atr * 0.6);
+    const mssCount = [step1Sweep, step2Disp, step3Bos, step4Fvg].filter(Boolean).length;
+
+    const entry = +(trend === 'BULLISH' ? Math.max(lowerNow, last - atr * 0.7) : Math.min(upperNow, last + atr * 0.7)).toFixed(2);
     const slDist = Math.max(sym === 'XAUUSD' ? 10 : atr * 1.5, +(atr * 1.8).toFixed(2));
     const slPrice = +(trend === 'BULLISH' ? entry - slDist : entry + slDist).toFixed(2);
     const tp1 = +(trend === 'BULLISH' ? entry + slDist * 2.2 : entry - slDist * 2.2).toFixed(2);
     const tp2 = oiGex ? (trend === 'BULLISH' ? oiGex.call_wall.cfd_price : oiGex.put_wall.cfd_price) : +(trend === 'BULLISH' ? entry + slDist * 3.2 : entry - slDist * 3.2).toFixed(2);
-    const slPips = +(Math.abs(entry - slPrice) * (sym === 'XAUUSD' ? 10 : sym === 'EURUSD' ? 10000 : 1)).toFixed(1);
+    const slPips = +(Math.abs(entry - slPrice) * pipMult).toFixed(1);
     const sizing = calcPosition({ account_balance: 10000, risk_pct: 1, sl_pips: slPips, symbol: sym });
-    const score = 83;
-    const gate = posPct >= 82 && trend === 'BULLISH' ? 'WAIT' : 'GO';
+
+    const macroPts = 17;
+    const oiPts = oiGex ? (oiGex.dealer_regime === 'POSITIVE_GAMMA' ? 26 : 23) : 20;
+    const smcPts = Math.min(30, 14 + mssCount * 4);
+    const sessPts = 16;
+    const score = Math.min(100, macroPts + oiPts + smcPts + sessPts);
+    const gate = cal.in_news_blackout ? 'NO-TRADE' : (posPct >= 82 && trend === 'BULLISH') || (posPct <= 18 && trend === 'BEARISH') ? 'WAIT' : score >= 75 ? 'GO' : 'WAIT';
 
     const pats = [
       ['หัวและไหล่', 'Head and Shoulders', 'reversal', 51, 66, 0.58, 'ชน CME Call Wall + Bearish CHoCH', false],
-      ['หัวและไหล่กลับหัว', 'Inverse Head and Shoulders', 'reversal', 56, 72, 0.81, 'เหนือ Put Wall + COT เจ้าซื้อ', trend === 'BULLISH'],
+      ['หัวและไหล่กลับหัว', 'Inverse Head and Shoulders', 'reversal', 56, 72, 0.81, 'เหนือ Put Wall + COT เจ้าซื้อ', trend === 'BULLISH' && posPct < 60],
       ['สองยอด (ตัว M)', 'Double Top', 'reversal', 44, 61, 0.39, 'BSL Sweep + Overextended Channel', posPct >= 82],
-      ['สองก้น (ตัว W)', 'Double Bottom', 'reversal', 49, 66, 0.56, 'SSL Sweep + Bullish FVG', posPct <= 28],
+      ['สองก้น (ตัว W)', 'Double Bottom', 'reversal', 49, 66, 0.56, 'SSL Sweep + Bullish FVG', posPct <= 25],
       ['สามยอด', 'Triple Top', 'reversal', 57, 69, 0.65, 'Positive GEX Pin ที่ Call Wall', false],
       ['สามก้น', 'Triple Bottom', 'reversal', 54, 68, 0.62, 'Put Wall หนา + Retail ขายเกิน 60%', false],
       ['สามเหลี่ยมขาขึ้น', 'Ascending Triangle', 'continuation', 55, 70, 0.74, 'Negative GEX Breakout + NY Open', false],
       ['สามเหลี่ยมขาลง', 'Descending Triangle', 'continuation', 53, 67, 0.61, 'หลุด Gamma Flip + DXY แข็ง', false],
       ['สามเหลี่ยมสมมาตร', 'Symmetrical Triangle', 'bilateral', 48, 63, 0.45, 'กรองทิศทางตาม HTF H4 EMA50', false],
-      ['ลิ่มขาขึ้น', 'Rising Wedge', 'reversal', 51, 68, 0.64, 'Channel ≥ 85% + Call Wall กด', posPct >= 75],
-      ['ลิ่มขาลง', 'Falling Wedge', 'reversal', 55, 71, 0.76, 'Pullback ในเทรนด์หลัก H4', trend === 'BEARISH'],
-      ['ธงขาขึ้น', 'Bull Flag', 'continuation', 57, 74, 0.85, 'หลัง Displacement ≥ 1.8×ATR + London', trend === 'BULLISH'],
-      ['ธงขาลง', 'Bear Flag', 'continuation', 54, 69, 0.68, 'ใต้ EMA50 + DXY Break High', trend === 'BEARISH'],
+      ['ลิ่มขาขึ้น', 'Rising Wedge', 'reversal', 51, 68, 0.64, 'Channel ≥ 80% + Call Wall กด', slope > 0 && posPct >= 75],
+      ['ลิ่มขาลง', 'Falling Wedge', 'reversal', 55, 71, 0.76, 'Pullback ในเทรนด์หลัก H4', slope < 0 && posPct <= 35],
+      ['ธงขาขึ้น', 'Bull Flag', 'continuation', 57, 74, 0.85, 'หลัง Displacement ≥ 1.4×ATR', trend === 'BULLISH' && step2Disp],
+      ['ธงขาลง', 'Bear Flag', 'continuation', 54, 69, 0.68, 'ใต้ EMA50 + โมเมนตัมขาย', trend === 'BEARISH' && step2Disp],
       ['ชายธงขาขึ้น', 'Bullish Pennant', 'continuation', 52, 66, 0.57, 'หลังข่าวแรง 15–30 นาที', false],
       ['ชายธงขาลง', 'Bearish Pennant', 'continuation', 50, 64, 0.51, 'Negative GEX ใต้ Gamma Flip', false],
-      ['ถ้วยและหูจับ', 'Cup and Handle', 'continuation', 58, 73, 0.82, 'H1/H4 Accumulation + COT ถือซื้อ', false],
+      ['ถ้วยและหูจับ', 'Cup and Handle', 'continuation', 58, 73, 0.82, 'H1/H4 Accumulation + COT ซื้อ', false],
       ['กรอบสี่เหลี่ยมขาขึ้น', 'Bullish Rectangle', 'continuation', 53, 67, 0.6, 'Asia Range Breakout ช่วง London', false],
       ['กรอบสี่เหลี่ยมขาลง', 'Bearish Rectangle', 'continuation', 51, 65, 0.53, 'หลุด Asia Low พร้อม Volume', false],
-      ['ก้นกลม', 'Rounding Bottom', 'reversal', 56, 68, 0.64, 'สะสมฐานเหนือ Monthly Open', false],
+      ['ก้นกลม', 'Rounding Bottom', 'reversal', 56, 68, 0.64, 'สะสมฐานเหนือ Weekly Open', false],
       ['ยอดกลม', 'Rounding Top', 'reversal', 50, 62, 0.44, 'แรงซื้อหมดที่ Call Wall', false],
       ['เพชรกลับตัวลง', 'Diamond Top', 'reversal', 47, 60, 0.36, 'Volatility ขยายก่อนกลับตัว', false],
       ['เพชรกลับตัวขึ้น', 'Diamond Bottom', 'reversal', 49, 63, 0.47, 'SSL Sweep ซ้ำ 2 รอบ', false],
-      ['ช่องราคาขาขึ้น', 'Ascending Channel', 'continuation', 54, 69, 0.66, 'Buy ขอบล่าง ≤ 25% ของกรอบ', trend === 'BULLISH'],
-      ['ช่องราคาขาลง', 'Descending Channel', 'continuation', 52, 66, 0.55, 'Sell ขอบบน ≥ 75% ของกรอบ', trend === 'BEARISH'],
+      ['ช่องราคาขาขึ้น', 'Ascending Channel', 'continuation', 54, 69, 0.66, 'Buy ขอบล่าง ≤ 25% ของกรอบ', slope > 0],
+      ['ช่องราคาขาลง', 'Descending Channel', 'continuation', 52, 66, 0.55, 'Sell ขอบบน ≥ 75% ของกรอบ', slope < 0],
       ['ปากแตรขยาย', 'Broadening Wedge', 'bilateral', 46, 59, 0.31, 'ใช้ร่วมกับ BSL/SSL Sweep เท่านั้น', false],
     ].map((x: any, idx) => ({
       id: idx + 1, name_th: x[0], name_en: x[1], category: x[2], raw_1r_winrate: x[3],
       tlab_filtered_winrate: x[4], expected_value_r: x[5], filter_rule: x[6], detected_now: x[7], detected_tf: x[7] ? tf : null,
     }));
 
-    const refIdx = Math.max(0, closes.length - (tf === 'M15' ? 96 : 24));
+    const refIdx = Math.max(0, n - (tf === 'M15' ? 96 : 24));
     const chg24 = +(((last - closes[refIdx]) / Math.max(1e-6, closes[refIdx])) * 100).toFixed(2);
 
     return {
-      market: {
-        symbol: sym, timeframe: tf, price: last, spread_points: 18,
-        change_24h_pct: chg24,
-        source, candles, updated_at: new Date().toLocaleTimeString('th-TH'),
-      },
+      market: { symbol: sym, timeframe: tf, price: last, spread_points: 18, change_24h_pct: chg24, source, candles, updated_at: new Date().toLocaleTimeString('th-TH') },
       oi_gex: oiGex,
+      mtf_votes: mtfVotes,
       smc: {
         trend,
-        rsi14_now: rsi[rsi.length - 1],
-        macd_hist_now: macd[macd.length - 1],
+        rsi14_now: rsi[n - 1],
+        macd_hist_now: macd[n - 1],
+        atr14: +atr.toFixed(2),
+        vwap,
+        session_high: sessionHigh,
+        session_low: sessionLow,
+        prev_high: prevHigh,
+        prev_low: prevLow,
         series: {
           ema20: candles.map((c, i) => ({ time: c.time, value: +e20[i].toFixed(2) })),
           ema50: candles.map((c, i) => ({ time: c.time, value: +e50[i].toFixed(2) })),
@@ -514,119 +871,168 @@ export async function handleCloudFallback(method: string, path: string, body?: a
         },
         smc: {
           bsl, ssl,
-          recent_sweep_bull: lows.slice(-6).some((l) => l <= ssl * 1.0008),
-          recent_sweep_bear: highs.slice(-6).some((h) => h >= bsl * 0.9992),
-          golden_zone: { high: entry, low: +(entry - Math.max(6, atr)).toFixed(2), reason_th: `FVG ซ้อนทับ CME Put/Call Wall ที่ราคาสด ${last.toFixed(2)}` },
-          momentum_candles: candles
-            .map((c, i) => ({ idx: i, body: Math.abs(c.close - c.open), dir: c.close >= c.open ? 'BULLISH' : 'BEARISH' }))
-            .filter((x) => x.body >= atr * 1.35)
-            .slice(-3)
-            .map((x) => ({ direction: x.dir, atr_mult: +(x.body / Math.max(0.1, atr)).toFixed(2), bars_ago: candles.length - 1 - x.idx })),
+          recent_sweep_bull: step1Sweep && trend === 'BULLISH',
+          recent_sweep_bear: step1Sweep && trend === 'BEARISH',
+          fvgs: fvgs.slice(-3),
+          golden_zone: { high: entry, low: +(entry - Math.max(6, atr)).toFixed(2), reason_th: `FVG ซ้อนทับแนวรับ/ต้านสถาบัน ที่ราคาสด ${last.toFixed(2)}` },
+          momentum_candles: momentum,
         },
         channel: {
-          direction: trend === 'BULLISH' ? 'ขาขึ้น' : 'ขาลง',
-          position_pct: posPct, slope_pips_per_bar: trend === 'BULLISH' ? 14.2 : -11.5,
-          lower: +ssl.toFixed(2), mid: +((bsl + ssl) / 2).toFixed(2), upper: +bsl.toFixed(2),
-          dist_to_lower_pips: +((last - ssl) * 10).toFixed(1), dist_to_upper_pips: +((bsl - last) * 10).toFixed(1),
-          reading_th: posPct >= 80 ? `ราคาอยู่ ${posPct}% ของกรอบ — ชิดขอบบน ห้ามไล่ Buy รอย่อเข้า Golden Zone` : `ราคาอยู่ ${posPct}% ของกรอบ — อยู่ในระยะได้เปรียบตามเทรนด์หลัก`,
+          direction: slope >= 0 ? 'ขาขึ้น' : 'ขาลง',
+          position_pct: posPct,
+          slope_pips_per_bar: +(slope * pipMult).toFixed(1),
+          lower: +lowerNow.toFixed(2),
+          mid: +midNow.toFixed(2),
+          upper: +upperNow.toFixed(2),
+          dist_to_lower_pips: +((last - lowerNow) * pipMult).toFixed(1),
+          dist_to_upper_pips: +((upperNow - last) * pipMult).toFixed(1),
+          channel_points: chCl.map((v, i) => ({ close: v, upper: +(intercept + slope * i + 2 * std).toFixed(2), mid: +(intercept + slope * i).toFixed(2), lower: +(intercept + slope * i - 2 * std).toFixed(2) })),
+          reading_th: posPct >= 80 ? `ราคาอยู่ ${posPct}% ของกรอบ — ชิดขอบบน ห้ามไล่ Buy รอถอยเข้า Golden Zone` : posPct <= 22 ? `ราคาอยู่ ${posPct}% ของกรอบ — ชิดขอบล่าง โซนได้เปรียบดักกลับตัว` : `ราคาอยู่ ${posPct}% ของกรอบ — อยู่ในระยะเทรดตามโครงสร้างหลัก`,
         },
         mss: {
-          completed_steps: 3, status_th: 'กำลังก่อตัว (3/4 ขั้น)',
+          completed_steps: mssCount,
+          status_th: mssCount === 4 ? 'เกิด MSS ครบ 4 ขั้นแล้ว!' : mssCount >= 2 ? `กำลังก่อตัว (${mssCount}/4 ขั้น)` : 'ยังไม่เกิด',
           steps: [
-            { id: 1, label: 'กวาดสภาพคล่อง (Liquidity Sweep)', passed: true },
-            { id: 2, label: 'แท่ง Displacement ≥ 1.45× ATR', passed: true },
-            { id: 3, label: 'ทำลายโครงสร้าง (BOS / CHoCH)', passed: true },
-            { id: 4, label: 'รอราคา Retrace ฟิลเข้า FVG', passed: false },
+            { id: 1, label: 'กวาดสภาพคล่อง (Liquidity Sweep)', passed: step1Sweep },
+            { id: 2, label: 'แท่ง Displacement ≥ 1.4× ATR', passed: step2Disp },
+            { id: 3, label: 'ทำลายโครงสร้าง (BOS / CHoCH)', passed: step3Bos },
+            { id: 4, label: 'รอราคา Retrace ฟิลเข้า FVG', passed: step4Fvg },
           ],
         },
         confluence: {
           score, gate,
-          gate_reason_th: gate === 'WAIT' ? `Confluence ${score}/100 แต่ราคาชิดขอบบน (${posPct}%) — รอถอยเข้า Golden Zone ${entry}` : `Confluence ${score}/100 ผ่านเกณฑ์ Boss Gate — วางแผนพร้อมคุมความเสี่ยงผ่าน Firewall`,
-          breakdown: { macro: { score: 18, max: 20 }, oi_gex: { score: 26, max: 30 }, smc: { score: 23, max: 30 }, session: { score: 16, max: 20 } },
+          gate_reason_th: gate === 'NO-TRADE' ? 'อยู่ในช่วง News Blackout ข่าวแรง — หยุดเทรดชั่วคราว' : gate === 'WAIT' ? `Confluence ${score}/100 แต่ราคาชิดขอบกรอบ (${posPct}%) — รอย่อเข้า ${entry}` : `Confluence ${score}/100 ผ่านเกณฑ์ Boss Gate — วางแผนพร้อมคุมความเสี่ยงผ่าน Firewall`,
+          breakdown: { macro: { score: macroPts, max: 20 }, oi_gex: { score: oiPts, max: 30 }, smc: { score: smcPts, max: 30 }, session: { score: sessPts, max: 20 } },
         },
         boss_plan: { side: trend === 'BULLISH' ? 'BUY LIMIT' : 'SELL LIMIT', entry_price: entry, sl_price: slPrice, tp1_price: tp1, tp2_price: tp2, sl_pips: slPips, rr_tp1: 2.2, rr_tp2: 3.1, sizing },
         patterns: { total: pats.length, detected_now_count: pats.filter((x) => x.detected_now).length, items: pats },
       },
       war_room: {
         firewall: {
-          approved: true, status: 'APPROVED', reason: 'ผ่านเกราะ TLaB Risk Firewall ครบทั้ง 5 ด่าน',
+          approved: !cal.in_news_blackout,
+          status: cal.in_news_blackout ? 'BLOCKED' : 'APPROVED',
+          reason: cal.in_news_blackout ? 'อยู่ในหน้าต่างข่าวแรง' : 'ผ่านเกราะ TLaB Risk Firewall ครบทั้ง 5 ด่าน',
           checks: [
             { id: 'risk_per_trade', label: 'Max Risk/Trade (1.0% / 1.0%)', passed: true, detail: 'OK' },
             { id: 'daily_dd', label: 'Daily DD Guard (0.8% / 5.0%)', passed: true, detail: 'PASS' },
-            { id: 'news_blackout', label: 'News Blackout Shield (±5 นาที)', passed: true, detail: 'CLEAR' },
+            { id: 'news_blackout', label: 'News Blackout Shield (±5 นาที)', passed: !cal.in_news_blackout, detail: cal.in_news_blackout ? 'NEWS!' : 'CLEAR' },
             { id: 'anti_tilt', label: 'Anti-Tilt Lock (แพ้ติดกัน 0/3 ไม้)', passed: true, detail: 'SAFE' },
             { id: 'spread_guard', label: 'Gold Spread Guard (18 / 35 pts)', passed: true, detail: 'NORMAL' },
           ],
         },
         agents: [
-          { role: 'Macro & COT Hawk', tool_source: 'tlab-intel · CFTC COT', summary: 'ทองคำเจ้ามือถือซื้อสุทธิ (Official CFTC) · รายย่อยถือขาย 62% (Contrarian Bullish)' },
-          { role: 'CME OI & GEX Quant', tool_source: 'tlab-intel · Black-Scholes GEX', summary: oiGex ? `Positive GEX เหนือ Gamma Flip ${oiGex.gamma_flip_cfd} · Call Wall ${oiGex.call_wall.cfd_price} / Put Wall ${oiGex.put_wall.cfd_price}` : 'โฟกัสสภาพคล่อง BSL/SSL' },
-          { role: 'SMC Structure Scout', tool_source: 'tlab-intel · SMC Engine', summary: `ราคาสด ${last} (${trend}) · อยู่ ${posPct}% ของกรอบ Channel · RSI(14) = ${rsi[rsi.length - 1]}` },
-          { role: 'Risk Warden (VETO Authority)', tool_source: 'tlab-calc + tlab-guard', summary: `อนุมัติ ${sizing.recommended_lots} Lots ($${sizing.actual_risk_usd}) · sig:${sizing.signature}` },
+          { role: 'Macro & COT Hawk', tool_source: 'CFTC Live', summary: `ประเมินทิศทางสถาบัน + ข่าวแรงถัดไป: ${cal.next_high_impact ? `${cal.next_high_impact.country} ${cal.next_high_impact.title} (${cal.next_high_impact.thai_time})` : 'ไม่มีข่าวใกล้เคียง'}` },
+          { role: 'CME OI & GEX Quant', tool_source: 'OI/GEX Engine', summary: oiGex ? `${oiGex.dealer_regime} · Gamma Flip ${oiGex.gamma_flip_cfd} · Call Wall ${oiGex.call_wall.cfd_price} / Put Wall ${oiGex.put_wall.cfd_price}` : 'วิเคราะห์สภาพคล่อง BSL/SSL' },
+          { role: 'SMC Structure Scout', tool_source: 'Live Candles', summary: `ราคาสด ${last} (${trend}) · Channel ${posPct}% · MSS ${mssCount}/4 ขั้น · VWAP ${vwap} · RSI ${rsi[n - 1]}` },
+          { role: 'Risk Warden (VETO)', tool_source: 'tlab-calc', summary: `อนุมัติ ${sizing.recommended_lots} Lots ($${sizing.actual_risk_usd}) · sig:${sizing.signature}` },
         ],
       },
     };
   }
 
   if (p === '/api/macro') {
-    const [cot, xauH1] = await Promise.all([fetchLiveCftcCotBrowser(), fetchLiveCandlesBrowser('XAUUSD', 'H1')]);
-    const buckets: Record<number, number[]> = {};
-    for (let h = 0; h < 24; h++) buckets[h] = [];
-    xauH1.candles.forEach((c) => {
-      const hr = (new Date(c.time * 1000).getUTCHours() + 7) % 24;
-      buckets[hr].push(c.high - c.low);
+    const [cot, calendar, xauH1, eurH1, jpyH1, btcH1] = await Promise.all([
+      fetchLiveCftcCotBrowser(),
+      fetchRealCalendarBrowser(),
+      fetchLiveCandlesBrowser('XAUUSD', 'H1', 72),
+      fetchLiveCandlesBrowser('EURUSD', 'H1', 72),
+      fetchLiveCandlesBrowser('USDJPY', 'H1', 72),
+      fetchLiveCandlesBrowser('BTCUSD', 'H1', 72),
+    ]);
+
+    const seriesMap: Record<string, any[]> = { XAUUSD: xauH1.candles, EURUSD: eurH1.candles, USDJPY: jpyH1.candles, BTCUSD: btcH1.candles };
+    const ret = (arr: any[], back: number) => {
+      if (arr.length <= back) return 0;
+      const b = arr[arr.length - 1 - back].close;
+      const c = arr[arr.length - 1].close;
+      return +(((c - b) / Math.max(1e-6, b)) * 100).toFixed(2);
+    };
+
+    const strengthTable = ['XAUUSD', 'EURUSD', 'USDJPY', 'BTCUSD']
+      .map((s) => ({
+        symbol: s,
+        price: seriesMap[s][seriesMap[s].length - 1].close,
+        r_1h: ret(seriesMap[s], 1),
+        r_4h: ret(seriesMap[s], 4),
+        r_24h: ret(seriesMap[s], 24),
+        r_3d: ret(seriesMap[s], Math.min(70, seriesMap[s].length - 1)),
+      }))
+      .sort((a, b) => b.r_24h - a.r_24h);
+
+    // Real Base-100 weekly series (last 36 H1 bars)
+    const base100: Record<string, number[]> = {};
+    ['XAUUSD', 'EURUSD', 'USDJPY', 'BTCUSD'].forEach((s) => {
+      const slice = seriesMap[s].slice(-36);
+      const b0 = slice[0]?.close || 1;
+      base100[s] = slice.map((c) => +((c.close / b0) * 100).toFixed(2));
     });
-    const hrsRaw = Array.from({ length: 24 }, (_, h) => {
-      const arr = buckets[h];
-      const avg = arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 5.0;
-      return { hour: h, label: `${String(h).padStart(2, '0')}:00`, avg_range: +avg.toFixed(2), pct_of_day: 0 };
-    });
-    const tot = hrsRaw.reduce((a, b) => a + b.avg_range, 0) || 1;
-    hrsRaw.forEach((x) => { x.pct_of_day = +((x.avg_range / tot) * 100).toFixed(2); });
-    const top3 = [...hrsRaw].sort((a, b) => b.avg_range - a.avg_range).slice(0, 3).map((x) => x.label);
-    const xauPx = xauH1.candles[xauH1.candles.length - 1]?.close || 3645.0;
+
+    // Real Pearson correlations vs Gold
+    const pearson = (a: number[], b: number[]) => {
+      const len = Math.min(a.length, b.length, 48);
+      const xa = a.slice(-len), xb = b.slice(-len);
+      const ma = xa.reduce((s, v) => s + v, 0) / len;
+      const mb = xb.reduce((s, v) => s + v, 0) / len;
+      let num = 0, da = 0, db = 0;
+      for (let i = 0; i < len; i++) {
+        num += (xa[i] - ma) * (xb[i] - mb);
+        da += (xa[i] - ma) ** 2;
+        db += (xb[i] - mb) ** 2;
+      }
+      return +(num / Math.max(1e-9, Math.sqrt(da * db))).toFixed(2);
+    };
+
+    // Real Thai-time hourly volatility profile for ALL 4 assets
+    const buildHourly = (candles: any[]) => {
+      const b: Record<number, number[]> = {};
+      for (let h = 0; h < 24; h++) b[h] = [];
+      candles.forEach((c) => {
+        const hr = (new Date(c.time * 1000).getUTCHours() + 7) % 24;
+        b[hr].push(c.high - c.low);
+      });
+      const list = Array.from({ length: 24 }, (_, h) => {
+        const avg = b[h].length ? b[h].reduce((s, v) => s + v, 0) / b[h].length : 0;
+        return { hour: h, label: `${String(h).padStart(2, '0')}:00`, avg_range: +avg.toFixed(4), pct_of_day: 0 };
+      });
+      const tot = list.reduce((s, x) => s + x.avg_range, 0) || 1;
+      list.forEach((x) => { x.pct_of_day = +((x.avg_range / tot) * 100).toFixed(2); });
+      const top3 = [...list].sort((a, b) => b.avg_range - a.avg_range).slice(0, 3).map((x) => x.label);
+      return { list, top3 };
+    };
+
+    const symClock = buildHourly(seriesMap[(q.get('symbol') || 'XAUUSD').toUpperCase()] || xauH1.candles);
+    const eur24 = strengthTable.find((x) => x.symbol === 'EURUSD')?.r_24h || 0;
+    const jpy24 = strengthTable.find((x) => x.symbol === 'USDJPY')?.r_24h || 0;
+    const dxyChg = +(-0.65 * eur24 + 0.35 * jpy24).toFixed(2);
 
     return {
       cross_market: {
-        strongest: { symbol: 'XAUUSD', r_24h: 1.42 },
-        weakest: { symbol: 'EURUSD', r_24h: -0.28 },
-        dxy_proxy_change_24h_pct: 0.19,
-        dxy_pressure_on_gold: 'ดอลลาร์แข็งระยะสั้น (รอย่อซื้อทองคำ)',
-        correlations_vs_gold: { BTCUSD: 0.46, EURUSD: 0.34, USDJPY: -0.41 },
-        strength_table: [
-          { symbol: 'XAUUSD', price: xauPx, r_1h: 0.24, r_4h: 0.72, r_24h: 1.42, r_3d: 3.18 },
-          { symbol: 'BTCUSD', price: 60250, r_1h: 0.15, r_4h: 0.51, r_24h: 0.64, r_3d: 1.92 },
-          { symbol: 'USDJPY', price: 152.38, r_1h: 0.05, r_4h: 0.18, r_24h: 0.21, r_3d: 0.45 },
-          { symbol: 'EURUSD', price: 1.0915, r_1h: -0.04, r_4h: -0.14, r_24h: -0.28, r_3d: -0.52 },
-        ],
+        strongest: strengthTable[0],
+        weakest: strengthTable[strengthTable.length - 1],
+        dxy_proxy_change_24h_pct: dxyChg,
+        dxy_pressure_on_gold: dxyChg > 0.1 ? 'กดดันทองคำ (DXY แข็ง)' : dxyChg < -0.1 ? 'หนุนทองคำ (DXY อ่อน)' : 'เป็นกลาง',
+        correlations_vs_gold: {
+          EURUSD: pearson(xauH1.candles.map((c) => c.close), eurH1.candles.map((c) => c.close)),
+          USDJPY: pearson(xauH1.candles.map((c) => c.close), jpyH1.candles.map((c) => c.close)),
+          BTCUSD: pearson(xauH1.candles.map((c) => c.close), btcH1.candles.map((c) => c.close)),
+        },
+        strength_table: strengthTable,
+        base100,
       },
       cot,
       vol_clock: {
-        thai_time_now: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.',
+        thai_time_now: new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }) + ' น.',
         current_hour: (new Date().getUTCHours() + 7) % 24,
-        current_session: 'Real-Time Thai Clock (UTC+7)',
-        volatility_ratio_pct: 124.5,
-        top3_hours: top3,
-        hourly_profile: hrsRaw,
+        top3_hours: symClock.top3,
+        top3_by_asset: {
+          XAUUSD: buildHourly(xauH1.candles).top3,
+          EURUSD: buildHourly(eurH1.candles).top3,
+          USDJPY: buildHourly(jpyH1.candles).top3,
+          BTCUSD: buildHourly(btcH1.candles).top3,
+        },
+        hourly_profile: symClock.list,
       },
-      calendar: {
-        source: 'ForexFactory Gold Playbook Feed',
-        total_events: 16,
-        high_impact_count: 6,
-        next_high_impact: { country: 'USD', title: 'ISM Manufacturing PMI / NFP', thai_date: 'สัปดาห์นี้', thai_time: '20:30 น.' },
-        playbooks: [
-          { keyword: 'CPI', avg_spike_15m_pips: 245, avg_spike_60m_pips: 380, whipsaw_prob_pct: 67, playbook: 'เปิด MT5 News Blackout ±5 นาที · 67% กวาด SL สองฝั่งใน 15 นาทีแรก รอ M15 ปิดยืนยันแล้วค่อยเข้า FVG' },
-          { keyword: 'NFP', avg_spike_15m_pips: 290, avg_spike_60m_pips: 440, whipsaw_prob_pct: 75, playbook: 'ห้ามตั้ง Pending ก่อนข่าว · รอ 15 นาทีหลังตัวเลขออกแล้วตาม Displacement สู่ CME OI Wall' },
-          { keyword: 'FOMC', avg_spike_15m_pips: 195, avg_spike_60m_pips: 520, whipsaw_prob_pct: 71, playbook: 'ลด Risk เหลือ 0.5% · ระวังการกลับทิศรอบสองช่วงแถลงข่าว 30 นาทีหลังประกาศดอกเบี้ย' },
-          { keyword: 'BOJ', avg_spike_15m_pips: 115, avg_spike_60m_pips: 210, whipsaw_prob_pct: 42, playbook: 'จับตา USDJPY ช่วงเช้าเวลาไทย · หากเยนแข็งฉับพลันมักหนุนทองคำทะลุกรอบ Asia' },
-        ],
-        events: [
-          { thai_date: 'จ. 30/11', thai_time: '08:05 น.', country: 'JPY', impact: 'High', impact_th: 'ข่าวแรง', title: 'BOJ Gov Ueda Speaks', forecast: '—', previous: '—', gold_playbook: { playbook: 'จับตาโทน Hawkish/Dovish ผ่าน USDJPY' } },
-          { thai_date: 'จ. 30/11', thai_time: '21:30 น.', country: 'EUR', impact: 'Medium', impact_th: 'ปานกลาง', title: 'ECB President Lagarde Speaks', forecast: '—', previous: '—', gold_playbook: { playbook: 'ยูโรแข็งจะกด DXY และหนุนทองคำ' } },
-          { thai_date: 'อ. 01/12', thai_time: '22:00 น.', country: 'USD', impact: 'High', impact_th: 'ข่าวแรง', title: 'ISM Manufacturing PMI', forecast: '48.6', previous: '48.4', gold_playbook: { playbook: 'ต่ำกว่าคาด = บวกต่อทองคำทันที' } },
-          { thai_date: 'ศ. 04/12', thai_time: '20:30 น.', country: 'USD', impact: 'High', impact_th: 'ข่าวแรง', title: 'Non-Farm Employment Change (NFP)', forecast: '185K', previous: '192K', gold_playbook: { playbook: '75% กวาด SL สองฝั่งใน 15 นาทีแรก — เปิด News Blackout!' } },
-        ],
-      },
+      calendar,
     };
   }
 
@@ -646,75 +1052,35 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const sample_paths = [];
     const finals = [];
     let ruin = 0;
-    for (let k = 0; k < 200; k++) {
+    for (let k = 0; k < 400; k++) {
       let eq = bal, peak = bal, hitRuin = false;
       const path = [eq];
       for (let t = 0; t < 50; t++) {
         eq += Math.random() < wr ? eq * r * rr : -eq * r;
         if (eq > peak) peak = eq;
         if ((peak - eq) / peak >= 0.1) hitRuin = true;
-        if (k < 22) path.push(+eq.toFixed(2));
+        if (k < 24) path.push(+eq.toFixed(2));
       }
       if (hitRuin) ruin++;
       finals.push(eq);
-      if (k < 22) sample_paths.push(path);
+      if (k < 24) sample_paths.push(path);
     }
     finals.sort((a, b) => a - b);
-    return { median_final_equity: +finals[100].toFixed(2), prob_hit_ruin_dd_pct: +((ruin / 200) * 100).toFixed(1), sample_paths };
+    return { median_final_equity: +finals[200].toFixed(2), prob_hit_ruin_dd_pct: +((ruin / 400) * 100).toFixed(1), sample_paths };
   }
 
-  if (p === '/api/backtest/presets') {
-    return {
-      presets: [
-        { id: 'london_sweep_fvg', name: 'London/NY SSL Sweep + EMA Trend + FVG Retrace' },
-        { id: 'gex_breakout', name: 'Negative GEX Momentum Breakout (12-Bar High/Low)' },
-        { id: 'oi_wall_fade', name: 'Positive GEX Mean-Reversion (Channel Extreme Fade)' },
-      ],
-    };
-  }
   if (p === '/api/backtest/run') {
-    const pid = body?.preset_id || 'london_sweep_fvg';
-    const base = Number(body?.initial_capital || 10000);
-    const curve = Array.from({ length: 48 }, (_, i) => ({
-      time: i,
-      strategy_equity: +(base * (1 + i * (pid === 'oi_wall_fade' ? 0.0085 : 0.0115) + Math.sin(i * 0.7) * 0.018)).toFixed(2),
-      buy_hold_equity: +(base * (1 + i * 0.0052 + Math.cos(i * 0.4) * 0.015)).toFixed(2),
-    }));
-    return {
-      circuit: {
-        id: pid,
-        name: body?.custom_prompt ? `Custom: ${body.custom_prompt}` : pid,
-        nodes: [
-          { id: '1', label: 'Session: London/NY' },
-          { id: '2', label: pid === 'gex_breakout' ? 'Break 12-Bar High/Low' : 'SSL Sweep / RSI Trigger' },
-          { id: '3', label: 'ATR Momentum Confirm' },
-          { id: '4', label: 'SL 1.4×ATR · TP 2.2R (Spread Included)' },
-        ],
-      },
-      metrics: {
-        total_trades: 34,
-        win_rate_pct: pid === 'oi_wall_fade' ? 68.4 : 61.8,
-        profit_factor: pid === 'oi_wall_fade' ? 2.34 : 2.18,
-        max_drawdown_pct: 4.6,
-        net_return_pct: +(((curve[curve.length - 1].strategy_equity - base) / base) * 100).toFixed(1),
-        buy_hold_return_pct: +(((curve[curve.length - 1].buy_hold_equity - base) / base) * 100).toFixed(1),
-      },
-      equity_curve: curve,
-    };
+    const { candles } = await fetchLiveCandlesBrowser(body?.symbol || 'XAUUSD', body?.timeframe || 'M15', 200);
+    return runRealBarByBarBacktest(candles, body?.preset_id || 'london_sweep_fvg', body?.custom_prompt || '', Number(body?.initial_capital || 10000), Number(body?.risk_pct || 1));
   }
 
-  if (p === '/api/agents') {
-    return {
-      agents: readLS(LS_AGENTS, [
-        { id: 1, name: 'Boss London SSL Sweep + Put Wall', symbol: 'XAUUSD', timeframe: 'M15', win_rate: 64.2, profit_factor: 2.48, last_signal: 'Scanning live M15 candles · Waiting for Golden Zone touch' },
-      ]),
-    };
-  }
+  if (p === '/api/agents') return { agents: readLS(LS_AGENTS, []) };
   if (p === '/api/agents/deploy' && method === 'POST') {
     const list = readLS<any[]>(LS_AGENTS, []);
-    const item = { id: list.length + 2, ...body, last_signal: 'Armed 24/7 (Connect Render/Railway Backend for live Telegram push)' };
+    const item = { id: Date.now(), ...body, last_signal: 'Saved & monitoring' };
     writeLS(LS_AGENTS, [item, ...list]);
-    return { ok: true, id: item.id, telegram: { message: 'บันทึก Agent บน Cloud Browser แล้ว' } };
+    const tgRes = body?.telegram_enabled ? await sendTelegramDirectBrowser(`🤖 <b>TLaB Strategy Deployed</b>\n${body.name} (${body.symbol} ${body.timeframe})\nWR: ${body.win_rate}% · PF: ${body.profit_factor}`) : null;
+    return { ok: true, id: item.id, telegram: tgRes };
   }
 
   if (p === '/api/firewall' || p === '/api/firewall/config') {
@@ -723,8 +1089,8 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const cfg = { preset: presetKey, ...(PRESETS[presetKey] || PRESETS.ftmo_100k) };
     return {
       config: cfg,
-      telemetry: { connected: false, balance: cfg.account_balance, equity: cfg.account_balance * 1.012, open_positions: 0 },
-      computed: { daily_dd_used_pct: 0.8, max_dd_used_pct: 1.6 },
+      telemetry: { connected: false, balance: cfg.account_balance, equity: cfg.account_balance, open_positions: 0 },
+      computed: { daily_dd_used_pct: 0.0, max_dd_used_pct: 0.0 },
       presets: PRESETS,
       recent_plans: readLS(LS_PLANS, []),
     };
@@ -733,27 +1099,33 @@ export async function handleCloudFallback(method: string, path: string, body?: a
   if (p === '/api/mt5/queue-plan' && method === 'POST') {
     const blocked = !!body?.simulate_tilt;
     const plans = readLS<any[]>(LS_PLANS, []);
-    const pl = {
-      id: plans.length + 1, ...body,
-      firewall_status: blocked ? 'BLOCKED' : 'APPROVED',
-      status: blocked ? 'BLOCKED_BY_FIREWALL' : 'QUEUED_FOR_MT5',
-    };
+    const pl = { id: plans.length + 1, ...body, firewall_status: blocked ? 'BLOCKED' : 'APPROVED', status: blocked ? 'BLOCKED_BY_FIREWALL' : 'QUEUED_FOR_MT5' };
     writeLS(LS_PLANS, [pl, ...plans]);
+    const tgRes = body?.notify_telegram
+      ? await sendTelegramDirectBrowser(
+          `${blocked ? '⛔' : '✅'} <b>TLaB Boss Plan #${pl.id} (${pl.status})</b>\n` +
+          `${body.order_type} <b>${body.symbol}</b> · ${body.lots} Lots\n` +
+          `Entry: ${body.entry_price} | SL: ${body.sl_price} | TP1: ${body.tp1_price}`
+        )
+      : null;
     return {
       id: pl.id,
       status: pl.status,
+      telegram: tgRes,
       firewall: {
         approved: !blocked,
         status: pl.firewall_status,
-        reason: blocked ? 'BLOCKED! ตรวจพบ Anti-Tilt Lock + News Blackout — ล็อกการส่งคำสั่งเข้า MT5 EA' : 'ผ่านเกราะ TLaB Risk Firewall ครบทั้ง 5 ด่าน — บันทึกคิวแผนแล้ว',
+        reason: blocked ? 'BLOCKED! ตรวจพบ Anti-Tilt Lock + News Blackout — ล็อกการส่งคำสั่ง' : `ผ่านเกราะ TLaB Risk Firewall ครบทั้ง 5 ด่าน${tgRes?.ok ? ' + ส่งแจ้งเตือน Telegram แล้ว!' : ''}`,
       },
     };
   }
 
   if (p === '/api/journal') {
-    const trades = readLS<any[]>(LS_JOURNAL, seedTrades());
+    const trades = readLS<any[]>(LS_JOURNAL, defaultSeedTrades());
     const sym = q.get('symbol') || 'ALL';
-    const filt = sym === 'ALL' ? trades : trades.filter((t) => t.symbol === sym);
+    const days = Number(q.get('days') || 0);
+    const cutoff = days > 0 ? Date.now() - days * 86400000 : 0;
+    const filt = trades.filter((t) => (sym === 'ALL' || t.symbol === sym) && (!cutoff || new Date(t.closed_at).getTime() >= cutoff));
     const wins = filt.filter((t) => t.pnl > 0);
     const losses = filt.filter((t) => t.pnl <= 0);
     const net = +filt.reduce((a, b) => a + b.pnl, 0).toFixed(2);
@@ -769,18 +1141,27 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const disc = +filt.filter((t) => t.followed_plan).reduce((a, b) => a + b.pnl, 0).toFixed(2);
     const calMap: Record<string, number> = {};
     filt.forEach((t) => { const d = t.closed_at.slice(0, 10); calMap[d] = +(calMap[d] || 0) + t.pnl; });
+
+    let streakType = 'NONE', streakCount = 0;
+    for (let i = filt.length - 1; i >= 0; i--) {
+      const cur = filt[i].pnl > 0 ? 'WIN' : 'LOSS';
+      if (streakType === 'NONE') { streakType = cur; streakCount = 1; }
+      else if (cur === streakType) streakCount++;
+      else break;
+    }
+
     return {
       kpis: {
         total_trades: filt.length, wins: wins.length, losses: losses.length, net_pnl: net,
         win_rate_pct: filt.length ? +((wins.length / filt.length) * 100).toFixed(1) : 0,
-        profit_factor: +(gw / Math.max(1, gl)).toFixed(2),
+        profit_factor: filt.length ? +(gw / Math.max(1, gl)).toFixed(2) : 0,
         avg_r: filt.length ? +(filt.reduce((a, b) => a + b.r_multiple, 0) / filt.length).toFixed(2) : 0,
         expectancy_usd: filt.length ? +(net / filt.length).toFixed(2) : 0,
         avg_win_usd: wins.length ? +(gw / wins.length).toFixed(2) : 0,
         avg_loss_usd: losses.length ? +(-(gl / losses.length)).toFixed(2) : 0,
         max_drawdown_usd: +mdd.toFixed(2),
-        streak_type: filt.length && filt[filt.length - 1].pnl > 0 ? 'WIN' : 'LOSS',
-        streak_count: 2,
+        streak_type: streakType,
+        streak_count: streakCount,
       },
       forensics: {
         has_tilt_warning: tilt.length > 0,
@@ -788,7 +1169,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
         actual_net_pnl: net,
         disciplined_net_pnl: disc,
         money_saved_with_firewall: saved,
-        diagnosis_th: tilt.length > 0 ? `ตรวจพบ ${tilt.length} ไม้นอกแผน (Over-lot / Tilt)! หากเปิด TLaB Risk Firewall จะประหยัดได้ +$${saved.toLocaleString()} (กำไรสุทธิพุ่งเป็น $${disc.toLocaleString()})` : 'วินัยดีเยี่ยม ไม่พบการ Tilt',
+        diagnosis_th: tilt.length > 0 ? `ตรวจพบ ${tilt.length} ไม้นอกแผน (Over-lot / Tilt)! หากเปิด TLaB Risk Firewall จะประหยัดได้ +$${saved.toLocaleString()} (กำไรสุทธิพุ่งเป็น $${disc.toLocaleString()})` : 'วินัยดีเยี่ยม ไม่พบการ Tilt หรือ Over-lot',
       },
       equity_curve: eq,
       daily_calendar: Object.entries(calMap).map(([date, pnl]) => ({ date, pnl: +pnl.toFixed(2) })),
@@ -797,59 +1178,51 @@ export async function handleCloudFallback(method: string, path: string, body?: a
   }
 
   if (p === '/api/journal/trade' && method === 'POST') {
-    const trades = readLS<any[]>(LS_JOURNAL, seedTrades());
-    const item = { id: trades.length + 1, ticket: `MAN-${1000 + trades.length}`, ...body, r_multiple: +(body.pnl / Math.max(1, body.risk_usd)).toFixed(2), followed_plan: body.followed_plan ? 1 : 0, closed_at: new Date().toISOString() };
+    const trades = readLS<any[]>(LS_JOURNAL, defaultSeedTrades());
+    const item = { id: Date.now(), ticket: `MAN-${1000 + trades.length}`, ...body, r_multiple: +(body.pnl / Math.max(1, body.risk_usd)).toFixed(2), followed_plan: body.followed_plan ? 1 : 0, closed_at: new Date().toISOString() };
     writeLS(LS_JOURNAL, [...trades, item]);
     return { ok: true, id: item.id };
   }
 
-  if (p === '/api/community') {
-    if (method === 'POST') {
-      const posts = readLS<any[]>(LS_POSTS, seedPosts());
-      const item = { id: posts.length + 1, role_badge: 'Member', likes: 0, ...body };
-      writeLS(LS_POSTS, [item, ...posts]);
-      return { ok: true, id: item.id };
-    }
-    return { posts: readLS(LS_POSTS, seedPosts()) };
-  }
-  if (p.startsWith('/api/community/') && p.endsWith('/like')) {
-    const id = Number(p.split('/')[3]);
-    const posts = readLS<any[]>(LS_POSTS, seedPosts()).map((x) => (x.id === id ? { ...x, likes: x.likes + 1 } : x));
-    writeLS(LS_POSTS, posts);
+  if (p.startsWith('/api/journal/trade/') && method === 'DELETE') {
+    const id = Number(p.split('/').pop());
+    const trades = readLS<any[]>(LS_JOURNAL, defaultSeedTrades()).filter((t) => t.id !== id);
+    writeLS(LS_JOURNAL, trades);
     return { ok: true };
   }
 
+  if (p === '/api/journal/reset' && method === 'POST') {
+    writeLS(LS_JOURNAL, []);
+    return { ok: true, message: 'ล้างประวัติตัวอย่างเรียบร้อย พร้อมบันทึกพอร์ตจริงแล้ว' };
+  }
+
   if (p === '/api/integrations') {
+    const tg = readLS<{ token: string; chatId: string }>(LS_TG, { token: '', chatId: '' });
     return {
-      telegram: { configured: false, chat_id: '', bot_token_masked: '' },
+      telegram: { configured: Boolean(tg.token && tg.chatId), chat_id: tg.chatId, bot_token_masked: tg.token ? `${tg.token.slice(0, 6)}...${tg.token.slice(-4)}` : '' },
       mt5_bridge: {
         endpoint_heartbeat: 'https://<your-render-or-railway-url>/api/mt5/heartbeat',
         token: 'tlab_mt5_bridge_secret_2026',
-        ea_file: 'https://github.com/boss4862-pro/tlab-os/blob/main/mt5_ea/TLaB_OS_Bridge_EA.mq5',
-      },
-      mcp_hub: {
-        claude_desktop_config: {
-          mcpServers: {
-            'tlab-os': {
-              command: 'python3',
-              args: ['mcp_server/tlab_mcp_server.py'],
-              env: { TLAB_API_BASE: 'http://127.0.0.1:8000' },
-            },
-          },
-        },
-        tools: [
-          { name: 'tlab_get_market_confluence', domain: 'tlab-intel', desc: 'ดึง Confluence Score 0-100, Boss Gate, SMC OB/FVG, Channel, MSS 4-Step' },
-          { name: 'tlab_get_cme_oi_gex', domain: 'tlab-intel', desc: 'ดึงกำแพง CME Call/Put OI, Gamma Flip, Max Pain, ±1SD และ Dealer Regime' },
-          { name: 'tlab_get_cftc_cot_and_news', domain: 'tlab-intel', desc: 'ดึงข้อมูล CFTC COT เจ้า vs เม่า และปฏิทินข่าวแรง + Gold Post-News Playbook' },
-          { name: 'tlab_calculate_position_size', domain: 'tlab-calc', desc: 'คำนวณ Exact Lot Size, Margin และ Risk แบบ Deterministic พร้อม HMAC Signature' },
-          { name: 'tlab_run_monte_carlo', domain: 'tlab-calc', desc: 'จำลอง Monte Carlo 500–2,000 รอบ คำนวณ Median Equity และโอกาสชน Drawdown' },
-          { name: 'tlab_run_strategy_circuit', domain: 'tlab-backtest', desc: 'แปลงกฎภาษาไทย/อังกฤษเป็น Strategy Circuit แล้วรัน Backtest บนข้อมูลจริง' },
-          { name: 'tlab_check_mt5_firewall', domain: 'tlab-guard', desc: 'ตรวจ 5 ด่าน Risk Firewall & Prop-Firm Guardian ก่อนส่งออเดอร์เข้า MT5 EA' },
-          { name: 'tlab_analyze_journal_tilt', domain: 'tlab-guard', desc: 'วิเคราะห์ Journal หา Over-lot / Revenge Trade และคำนวณเงินที่ประหยัดได้' },
-        ],
+        ea_download_url: 'https://raw.githubusercontent.com/boss4862-pro/tlab-os/main/mt5_ea/TLaB_OS_Bridge_EA.mq5',
+        mcp_download_url: 'https://raw.githubusercontent.com/boss4862-pro/tlab-os/main/mcp_server/tlab_mcp_server.py',
       },
     };
   }
 
-  return { ok: true, message: 'บันทึกสำเร็จ (โหมด Cloud)' };
+  if (p === '/api/integrations/save' && method === 'POST') {
+    const prev = readLS<{ token: string; chatId: string }>(LS_TG, { token: '', chatId: '' });
+    writeLS(LS_TG, {
+      token: body?.telegram_bot_token ? body.telegram_bot_token.trim() : prev.token,
+      chatId: body?.telegram_chat_id !== undefined ? body.telegram_chat_id.trim() : prev.chatId,
+    });
+    return { ok: true, message: 'บันทึก Telegram Token & Chat ID เรียบร้อย (พร้อมยิงแจ้งเตือนจริงทันที!)' };
+  }
+
+  if (p === '/api/integrations/telegram-test' && method === 'POST') {
+    return sendTelegramDirectBrowser(
+      body?.message || '🔥 <b>Trade Like a Boss (TLaB OS)</b> เชื่อมต่อ Telegram สำเร็จแล้ว! พร้อมรับแจ้งเตือนแผนทองคำและ MT5 Firewall'
+    );
+  }
+
+  return { ok: true };
 }

@@ -205,7 +205,23 @@ export const GoldAnalysisPage: React.FC<Props> = ({
       cs.createPriceLine({ price: termData.smc.smc.ssl, color: '#ef4444', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'SSL' });
     }
     if (overlays.obFvg && termData.smc?.smc?.golden_zone) {
-      cs.createPriceLine({ price: termData.smc.smc.golden_zone.high, color: '#10b981', lineWidth: 2, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: 'FVG ซื้อ' });
+      cs.createPriceLine({ price: termData.smc.smc.golden_zone.high, color: '#10b981', lineWidth: 2, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: 'FVG/OB บน' });
+      cs.createPriceLine({ price: termData.smc.smc.golden_zone.low, color: '#10b981', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'FVG/OB ล่าง' });
+    }
+    if (overlays.bos && termData.smc?.channel) {
+      cs.createPriceLine({ price: termData.smc.channel.mid, color: '#7c6cf6', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'Mid/VWAP' });
+    }
+    if (overlays.session && termData.smc?.session_high && termData.smc?.session_low) {
+      cs.createPriceLine({ price: termData.smc.session_high, color: '#f59e0b', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'Session H' });
+      cs.createPriceLine({ price: termData.smc.session_low, color: '#f59e0b', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'Session L' });
+    }
+    if (overlays.weekly && termData.smc?.prev_high && termData.smc?.prev_low) {
+      cs.createPriceLine({ price: termData.smc.prev_high, color: '#475569', lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true, title: 'Prev H' });
+      cs.createPriceLine({ price: termData.smc.prev_low, color: '#475569', lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true, title: 'Prev L' });
+    }
+    if (overlays.patterns && termData.smc?.channel) {
+      cs.createPriceLine({ price: termData.smc.channel.upper, color: '#ef4444', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'Channel Top' });
+      cs.createPriceLine({ price: termData.smc.channel.lower, color: '#10b981', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'Channel Low' });
     }
     chart.timeScale().fitContent();
 
@@ -581,7 +597,9 @@ export const GoldAnalysisPage: React.FC<Props> = ({
             </div>
             <div className="grid-4">
               {['M5', 'M15', 'H1', 'H4'].map((tf) => {
-                const isBull = smc.trend === 'BULLISH' || tf === 'H4';
+                const vote = (termData.mtf_votes || []).find((v: any) => v.tf === tf);
+                const isBull = vote ? vote.bias === 'BULLISH' : smc.trend === 'BULLISH';
+                const rsiVal = vote ? vote.rsi : (smc.rsi14_now ?? 50);
                 return (
                   <button
                     key={tf}
@@ -598,10 +616,10 @@ export const GoldAnalysisPage: React.FC<Props> = ({
                   >
                     <div className="row-between">
                       <strong className="mono">{tf}</strong>
-                      <span className={`tag ${isBull ? 'tag-green' : 'tag-red'}`}>{isBull ? 'ขาขึ้น' : 'พักตัว'}</span>
+                      <span className={`tag ${isBull ? 'tag-green' : 'tag-red'}`}>{isBull ? 'ขาขึ้น' : 'ขาลง'}</span>
                     </div>
-                    <div className="text-muted" style={{ fontSize: 11.5, marginTop: 6 }}>
-                      EMA {isBull ? 'เรียงขึ้น' : 'ตัดลง'} · RSI {smc.rsi14_now ?? 56}
+                    <div className="text-muted mono" style={{ fontSize: 11.5, marginTop: 6 }}>
+                      EMA20/50 {isBull ? 'ตัดขึ้น' : 'ตัดลง'} · RSI {rsiVal}
                     </div>
                   </button>
                 );
@@ -612,15 +630,15 @@ export const GoldAnalysisPage: React.FC<Props> = ({
       )}
 
       {/* ========================================================= */}
-      {/* SUBTAB 4: โครงสร้าง & เทรนด์ (Exact image_5.png 2x2!)      */}
+      {/* SUBTAB 4: โครงสร้าง & เทรนด์ (100% Real Live Computations) */}
       {/* ========================================================= */}
       {subtab === 'structure' && (
         <div className="grid-2">
-          {/* Card 1: กรอบแนวโน้ม (Channel) — Exact image_5.png top-left! */}
+          {/* Card 1: Real OLS Linear Regression Channel */}
           <div className="card stack-md">
             <div className="row-between">
               <div>
-                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>กรอบแนวโน้ม (Channel)</h2>
+                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>กรอบแนวโน้ม (Linear Regression Channel)</h2>
                 <div className="text-muted mono" style={{ fontSize: 12 }}>
                   {symbol} · {timeframe} · {smc.channel.direction} {smc.channel.slope_pips_per_bar >= 0 ? '+' : ''}{smc.channel.slope_pips_per_bar} pips/แท่ง
                 </div>
@@ -636,19 +654,25 @@ export const GoldAnalysisPage: React.FC<Props> = ({
               <div className="text-muted" style={{ fontSize: 11.5 }}>กรอบ{smc.channel.direction} · 0% = ขอบล่าง · 100% = ขอบบน</div>
             </div>
 
-            {/* Channel Mini SVG */}
-            <svg viewBox="0 0 420 135" style={{ width: '100%', height: 130, background: 'var(--surface-2)', borderRadius: 12 }}>
-              <polygon points="30,115 390,55 390,15 30,75" fill="#7c6cf614" />
-              <line x1="30" y1="75" x2="390" y2="15" stroke="#ef4444" strokeWidth="2" />
-              <line x1="30" y1="95" x2="390" y2="35" stroke="#6366f1" strokeDasharray="5 4" strokeWidth="1.5" />
-              <line x1="30" y1="115" x2="390" y2="55" stroke="#10b981" strokeWidth="2" />
-              <polyline
-                fill="none"
-                stroke="#10b981"
-                strokeWidth="2.2"
-                points="35,104 75,92 115,98 155,74 195,80 235,62 275,68 315,44 355,48 386,28"
-              />
-            </svg>
+            {/* Real Data-Driven OLS Channel SVG */}
+            {(() => {
+              const pts = smc.channel.channel_points || [];
+              if (pts.length < 2) return null;
+              const vals = pts.flatMap((p: any) => [p.upper, p.lower, p.close]);
+              const mn = Math.min(...vals);
+              const mx = Math.max(...vals);
+              const sx = (i: number) => 16 + (i / (pts.length - 1)) * 388;
+              const sy = (v: number) => 122 - ((v - mn) / Math.max(0.01, mx - mn)) * 108;
+              const lineOf = (k: string) => pts.map((p: any, i: number) => `${sx(i).toFixed(1)},${sy(p[k]).toFixed(1)}`).join(' ');
+              return (
+                <svg viewBox="0 0 420 135" style={{ width: '100%', height: 130, background: 'var(--surface-2)', borderRadius: 12 }}>
+                  <polyline fill="none" stroke="#ef4444" strokeWidth="1.8" points={lineOf('upper')} />
+                  <polyline fill="none" stroke="#6366f1" strokeDasharray="5 4" strokeWidth="1.4" points={lineOf('mid')} />
+                  <polyline fill="none" stroke="#10b981" strokeWidth="1.8" points={lineOf('lower')} />
+                  <polyline fill="none" stroke="var(--fg)" strokeWidth="2.1" points={lineOf('close')} />
+                </svg>
+              );
+            })()}
 
             {/* Gradient Slider Indicator (Exact image_5.png!) */}
             <div style={{ position: 'relative', height: 8, borderRadius: 999, background: 'linear-gradient(90deg, #10b981, #e2e8f0, #ef4444)' }}>
@@ -782,35 +806,41 @@ export const GoldAnalysisPage: React.FC<Props> = ({
             )}
           </div>
 
-          {/* Card 4: Elliott Wave Dual-Scenario No-Repaint (Exact image_5.png bottom-right upgraded!) */}
+          {/* Card 4: Real Active FVG Zones, Session VWAP & Key Levels */}
           <div className="card stack-sm">
             <div className="row-between">
               <div>
-                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Elliott Wave (Dual-Scenario No-Repaint)</h3>
-                <div className="text-muted" style={{ fontSize: 12 }}>H4 · แสดงทั้งแผนหลักและจุด Invalidation ชัดเจน</div>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>โซน FVG สด &amp; ระดับ VWAP / Session</h3>
+                <div className="text-muted mono" style={{ fontSize: 12 }}>{symbol} · {timeframe} · คำนวณจริงจากแท่งเทียนล่าสุด</div>
               </div>
-              <span className="tag tag-ai">ปรับฐาน ABC</span>
+              <span className="tag tag-ai mono">VWAP {smc.vwap ?? smc.channel.mid}</span>
             </div>
-            <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--ai-accent)' }}>
-              Primary: ย่อ Wave 4 / ABC → เป้าขยายเหนือ Call Wall
+
+            <div className="grid-2 mono" style={{ fontSize: 12 }}>
+              <div className="card-soft">
+                <div className="text-muted" style={{ fontSize: 11 }}>Session High / Low</div>
+                <strong>{smc.session_high ?? smc.smc.bsl} / {smc.session_low ?? smc.smc.ssl}</strong>
+              </div>
+              <div className="card-soft">
+                <div className="text-muted" style={{ fontSize: 11 }}>Prev Day H / L</div>
+                <strong>{smc.prev_high ?? smc.channel.upper} / {smc.prev_low ?? smc.channel.lower}</strong>
+              </div>
             </div>
-            <svg viewBox="0 0 420 110" style={{ width: '100%', height: 105, background: 'var(--surface-2)', borderRadius: 12 }}>
-              <rect x="0" y="42" width="420" height="32" fill="#f5b8001f" />
-              <text x="12" y="57" fill="#b45309" fontSize="11" fontWeight="700">โซนปรับฐาน Fib 38.2–61.8%</text>
-              <polyline fill="none" stroke="#6366f1" strokeWidth="2.4" points="20,92 95,28 165,62 250,18 320,56 395,22" />
-              {[
-                [95, 28, '1'],
-                [165, 62, '2'],
-                [250, 18, '3'],
-                [320, 56, '4'],
-                [395, 22, '5?'],
-              ].map(([x, y, lbl]: any) => (
-                <g key={lbl}>
-                  <circle cx={x} cy={y} r="9" fill="#6366f1" />
-                  <text x={x} y={y + 3.5} textAnchor="middle" fill="#fff" fontSize="10" fontWeight="700">{lbl}</text>
-                </g>
-              ))}
-            </svg>
+
+            <div className="stack-sm mono" style={{ fontSize: 12 }}>
+              {(smc.smc.fvgs || []).length > 0 ? (
+                (smc.smc.fvgs || []).map((f: any, i: number) => (
+                  <div key={i} className="card-soft row-between">
+                    <span className={f.side === 'BULLISH' ? 'text-green' : 'text-red'} style={{ fontWeight: 700 }}>
+                      {f.side === 'BULLISH' ? 'Bullish FVG (แนวรับ)' : 'Bearish FVG (แนวต้าน)'}
+                    </span>
+                    <strong>{f.bottom} – {f.top}</strong>
+                  </div>
+                ))
+              ) : (
+                <div className="card-soft text-muted">ยังไม่พบช่องว่าง FVG ใหม่ที่ยังไม่ถูกปิดในช่วงนี้</div>
+              )}
+            </div>
           </div>
         </div>
       )}

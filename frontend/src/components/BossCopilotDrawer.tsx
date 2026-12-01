@@ -1,19 +1,20 @@
 import React, { useState } from 'react';
 import { MessageCircle, Send, X } from 'lucide-react';
-import { apiPost } from '../api';
+import { apiGet, apiPost } from '../api';
 
 interface Props {
   termData: any;
   symbol: string;
+  livePrice?: number;
 }
 
-export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol }) => {
+export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice }) => {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<{ role: 'ai' | 'user'; text: string }[]>([
     {
       role: 'ai',
-      text: 'สวัสดีครับ! ผมคือ TLaB Boss AI Copilot (Zero-Hallucination MCP) ถามแผนทองคำ กำแพง CME OI/GEX หรือคำนวณ Lot Size จริงได้เลยครับ',
+      text: 'พร้อมช่วยวิเคราะห์ครับ! ลองพิมพ์เช่น "แผนทองตอนนี้", "สรุปกำแพง OI", "คำนวณ Lot พอร์ต 25000 1.5% SL 180", หรือ "สรุป Journal"',
     },
   ]);
 
@@ -26,18 +27,27 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol }) => {
     let reply = '';
     const lower = q.toLowerCase();
 
-    if (lower.includes('lot') || lower.includes('ล็อต') || lower.includes('คำนวณ')) {
-      const calc = await apiPost('/api/calc/position', { account_balance: 10000, risk_pct: 1.0, sl_pips: 150, symbol });
-      reply = `[tlab-calc ✓ sig:${calc.signature}] พอร์ต $10,000 เสี่ยง 1% ที่ SL 150 pips (${symbol}) → ใช้ขนาด ${calc.recommended_lots} Lots (เสี่ยงจริง $${calc.actual_risk_usd})`;
+    if (lower.includes('lot') || lower.includes('ล็อต') || lower.includes('คำนวณ') || lower.includes('sl ')) {
+      const nums = (q.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+      const balance = nums.find((n) => n >= 500) || 10000;
+      const riskPct = nums.find((n) => n > 0 && n <= 10) || 1.0;
+      const slPips = nums.find((n) => n > 10 && n < 500) || 150;
+      const calc = await apiPost('/api/calc/position', { account_balance: balance, risk_pct: riskPct, sl_pips: slPips, symbol });
+      reply = `[tlab-calc ✓ sig:${calc.signature}] พอร์ต $${balance.toLocaleString()} เสี่ยง ${riskPct}% ที่ SL ${slPips} pips (${symbol}) → ขนาดที่ถูกต้องคือ ${calc.recommended_lots} Lots (เสี่ยงจริง $${calc.actual_risk_usd})`;
+    } else if (lower.includes('journal') || lower.includes('บันทึก') || lower.includes('พอร์ต') || lower.includes('tilt')) {
+      const j = await apiGet('/api/journal');
+      reply = `[Journal Forensics] ปิดแล้ว ${j.kpis.total_trades} ไม้ · Win Rate ${j.kpis.win_rate_pct}% · PF ${j.kpis.profit_factor} · สุทธิ $${j.kpis.net_pnl.toLocaleString()} · ${j.forensics.diagnosis_th}`;
     } else if (lower.includes('oi') || lower.includes('กำแพง') || lower.includes('gex')) {
       const oi = termData?.oi_gex;
+      const px = livePrice || oi?.spot_price;
       reply = oi
-        ? `[tlab-intel · CME OI/GEX] ราคาสด ${oi.spot_price} · แนวต้าน Call Wall ${oi.call_wall.cfd_price} (${(oi.call_wall.contracts / 1000).toFixed(1)}K) · แนวรับ Put Wall ${oi.put_wall.cfd_price} (${(oi.put_wall.contracts / 1000).toFixed(1)}K) · Gamma Flip ${oi.gamma_flip_cfd} (${oi.dealer_regime})`
+        ? `[CME OI/GEX สด] ราคา ${px?.toFixed(2)} · ต้าน Call Wall ${oi.call_wall.cfd_price} (${(oi.call_wall.contracts / 1000).toFixed(1)}K) · รับ Put Wall ${oi.put_wall.cfd_price} (${(oi.put_wall.contracts / 1000).toFixed(1)}K) · Gamma Flip ${oi.gamma_flip_cfd} (${oi.dealer_regime})`
         : 'กำลังโหลดข้อมูล CME OI/GEX สดครับ';
     } else {
       const smc = termData?.smc;
+      const px = livePrice || termData?.market?.price;
       reply = smc
-        ? `[tlab-intel · Boss Verdict] ${symbol} Confluence ${smc.confluence.score}/100 · GATE: ${smc.confluence.gate} · ${smc.confluence.gate_reason_th} · แผนหลัก: ${smc.boss_plan.side} @ ${smc.boss_plan.entry_price} | SL ${smc.boss_plan.sl_price} | TP1 ${smc.boss_plan.tp1_price} (${smc.boss_plan.rr_tp1}R) · Lot แนะนำ ${smc.boss_plan.sizing.recommended_lots}`
+        ? `[Boss Verdict สด @ ${px?.toFixed(2)}] ${symbol} Confluence ${smc.confluence.score}/100 · GATE: ${smc.confluence.gate} · ${smc.confluence.gate_reason_th} · แผน: ${smc.boss_plan.side} @ ${smc.boss_plan.entry_price} | SL ${smc.boss_plan.sl_price} | TP1 ${smc.boss_plan.tp1_price} (${smc.boss_plan.rr_tp1}R) · Lot ${smc.boss_plan.sizing.recommended_lots}`
         : 'กำลังดึงข้อมูลตลาดสด กรุณารอสักครู่ครับ';
     }
 
@@ -58,7 +68,7 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol }) => {
             right: 22,
             bottom: 86,
             zIndex: 55,
-            width: 'min(370px, calc(100vw - 32px))',
+            width: 'min(380px, calc(100vw - 32px))',
             padding: 14,
             boxShadow: 'var(--shadow-lg)',
             display: 'flex',
@@ -69,9 +79,9 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol }) => {
           <div className="row-between" style={{ paddingBottom: 8, borderBottom: '1px solid var(--border)' }}>
             <div>
               <strong style={{ fontSize: 14 }}>TLaB Boss AI Copilot</strong>
-              <div className="text-muted" style={{ fontSize: 11 }}>เชื่อม MCP ตรง · ห้าม AI มโนตัวเลข</div>
+              <div className="text-muted" style={{ fontSize: 11 }}>คำนวณจาก Engine จริง · ห้าม AI มโนตัวเลข</div>
             </div>
-            <span className="tag tag-green">Online</span>
+            <span className="tag tag-green">Live</span>
           </div>
 
           <div style={{ maxHeight: 260, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -94,7 +104,7 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol }) => {
           </div>
 
           <div className="wrap" style={{ gap: 5 }}>
-            {['แผนทองคำตอนนี้?', 'สรุปกำแพง OI/GEX', 'คำนวณ Lot พอร์ต 10k'].map((q) => (
+            {['แผนทองตอนนี้', 'สรุปกำแพง OI', 'คำนวณ Lot 20000 1% SL 120', 'สรุป Journal'].map((q) => (
               <button key={q} className="pill" style={{ fontSize: 11 }} onClick={() => ask(q)}>
                 {q}
               </button>
@@ -110,7 +120,7 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol }) => {
           >
             <input
               className="input"
-              placeholder="พิมพ์ถามแผนเทรดหรือคำนวณ Lot..."
+              placeholder="พิมพ์ถาม เช่น คำนวณ Lot 25000 1.5% SL 180"
               value={input}
               onChange={(e) => setInput(e.target.value)}
             />

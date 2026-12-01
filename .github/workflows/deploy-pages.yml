@@ -3,6 +3,8 @@ name: CI & Deploy TLaB OS to GitHub Pages
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "0 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -39,6 +41,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch live ForexFactory Economic Calendar for static build
+        run: |
+          curl -fsSL "https://nfs.faireconomy.media/ff_calendar_thisweek.json" -o frontend/public/calendar.json || echo "[]" > frontend/public/calendar.json
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
