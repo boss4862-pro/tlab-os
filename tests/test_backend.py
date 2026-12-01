@@ -182,3 +182,46 @@ def test_deterministic_calc_and_fred_snapshot(client: TestClient):
     data = fred.json()
     assert "central_banks" in data
     assert len(data["central_banks"]) == 8
+
+
+def test_community_board_flow(client: TestClient):
+    # Unauthenticated posting must be blocked (401)
+    unauth = client.post("/api/community", json={"title": "Anon", "body": "Blocked"})
+    assert unauth.status_code == 401
+
+    # Registered member can post and like
+    reg = client.post(
+        "/api/auth/register",
+        json={"username": "traderb", "password": "MemberPass123", "display_name": "Trader B"},
+    )
+    assert reg.status_code == 200
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    res_post = client.post(
+        "/api/community",
+        headers=headers,
+        json={
+            "author": "Trader B",
+            "symbol": "XAUUSD",
+            "style_tag": "OI + SMC",
+            "bias": "BULLISH",
+            "title": "Test Put Wall Reclaim",
+            "body": "Waiting for H1 close above Put Wall before entering.",
+            "entry_zone": "3580-3585",
+            "invalidation": "3570",
+            "target_zone": "3620",
+        },
+    )
+    assert res_post.status_code == 200
+    pid = res_post.json()["id"]
+
+    res_like = client.post(f"/api/community/{pid}/like", headers=headers)
+    assert res_like.status_code == 200
+
+    res_list = client.get("/api/community?symbol=XAUUSD")
+    assert res_list.status_code == 200
+    posts = res_list.json()["posts"]
+    found = next(p for p in posts if p["id"] == pid)
+    assert found["title"] == "Test Put Wall Reclaim"
+    assert found["likes"] >= 1
+

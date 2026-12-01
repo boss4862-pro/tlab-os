@@ -1,9 +1,18 @@
 {
   "name": "Trade Like a Boss — TLaB OS",
   "short_name": "TLaB OS",
-  "description": "Institutional Gold CME OI/GEX, SMC, Deterministic Quant & MT5 Risk Firewall OS",
-  "start_url": "/",
+  "description": "Institutional Gold Options OI/GEX, SMC/ICT, Deterministic Quant & MT5 Risk Firewall OS",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#0b0e14",
-  "theme_color": "#d4a017"
+  "theme_color": "#d4a017",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }

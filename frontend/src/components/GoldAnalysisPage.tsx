@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CandlestickSeries,
   ColorType,
@@ -6,11 +6,18 @@ import {
   LineSeries,
   LineStyle,
   createChart,
+  createSeriesMarkers,
   type UTCTimestamp,
 } from 'lightweight-charts';
 import { apiPost } from '../api';
 import { getActiveFirewallConfig } from '../cloudFallback';
-import { computeVolumeProfile } from '../tlabAnalytics';
+import {
+  analyzeElliottWave,
+  computeTechnicalIndicators,
+  computeVolumeProfile,
+  detectChartStructureOverlay,
+  detectMomentumCandlesDetailed,
+} from '../tlabAnalytics';
 import { useAuth } from '../auth';
 import { buildTlabV308Strategies, pushPlanToAppsScript } from '../tlabStrategies';
 
@@ -150,16 +157,34 @@ export const GoldAnalysisPage: React.FC<Props> = ({
   const [tgStatus, setTgStatus] = useState<string>('');
 
   const mainChartRef = useRef<HTMLDivElement | null>(null);
+  const mainChartApiRef = useRef<any>(null);
   const mainSeriesRef = useRef<any>(null);
   const mainLastBarRef = useRef<any>(null);
   const rsiChartRef = useRef<HTMLDivElement | null>(null);
   const macdChartRef = useRef<HTMLDivElement | null>(null);
 
+  const techIndicators = useMemo(
+    () => computeTechnicalIndicators(termData?.market?.candles || []),
+    [termData?.market?.candles]
+  );
+  const structureOverlay = useMemo(
+    () => detectChartStructureOverlay(termData?.market?.candles || []),
+    [termData?.market?.candles]
+  );
+  const elliottWave = useMemo(
+    () => analyzeElliottWave(termData?.market?.candles || []),
+    [termData?.market?.candles]
+  );
+  const momentumDetail = useMemo(
+    () => detectMomentumCandlesDetailed(termData?.market?.candles || []),
+    [termData?.market?.candles]
+  );
+
   useEffect(() => {
     setSubtab(initialSubtab);
   }, [initialSubtab]);
 
-  // Mount Real TradingView Candlestick + RSI + MACD when on "chart" subtab (Exact image_3.png!)
+  // Mount Real TradingView Candlestick + BOS/CHoCH/Sweep Markers + Diagonal Channel + Synced RSI & MACD (Screen 3)
   useEffect(() => {
     if (subtab !== 'chart' || !termData?.market?.candles?.length) return;
     const el = mainChartRef.current;
@@ -175,12 +200,13 @@ export const GoldAnalysisPage: React.FC<Props> = ({
 
     const chart = createChart(el, {
       width: el.clientWidth,
-      height: 360,
+      height: 380,
       layout: { background: { type: ColorType.Solid, color: bg }, textColor: text, fontFamily: "'JetBrains Mono', monospace", fontSize: 11 },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
       rightPriceScale: { borderColor: border },
       timeScale: { borderColor: border, timeVisible: true },
     });
+    mainChartApiRef.current = chart;
 
     const cs = chart.addSeries(CandlestickSeries, {
       upColor: '#10b981',
@@ -210,6 +236,23 @@ export const GoldAnalysisPage: React.FC<Props> = ({
         e200.setData(termData.smc.series.ema200.map((d: any) => ({ time: d.time as UTCTimestamp, value: d.value })));
       }
     }
+
+    // BOS / CHoCH + BSL/SSL Liquidity Sweep markers directly on candlesticks
+    const allMarkers: any[] = [];
+    if (overlays.bos) allMarkers.push(...structureOverlay.bosMarkers);
+    if (overlays.bslSsl) allMarkers.push(...structureOverlay.sweepMarkers);
+    if (allMarkers.length > 0) {
+      allMarkers.sort((a, b) => a.time - b.time);
+      try {
+        createSeriesMarkers(
+          cs,
+          allMarkers.map((m) => ({ ...m, time: m.time as UTCTimestamp }))
+        );
+      } catch {
+        // ignore marker plugin edge cases
+      }
+    }
+
     if (overlays.bslSsl && termData.smc?.smc) {
       cs.createPriceLine({ price: termData.smc.smc.bsl, color: '#3b82f6', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'BSL' });
       cs.createPriceLine({ price: termData.smc.smc.ssl, color: '#ef4444', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'SSL' });
@@ -217,25 +260,39 @@ export const GoldAnalysisPage: React.FC<Props> = ({
     if (overlays.obFvg && termData.smc?.smc?.golden_zone) {
       cs.createPriceLine({ price: termData.smc.smc.golden_zone.high, color: '#10b981', lineWidth: 2, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: 'FVG/OB บน' });
       cs.createPriceLine({ price: termData.smc.smc.golden_zone.low, color: '#10b981', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'FVG/OB ล่าง' });
-    }
-    if (overlays.bos && termData.smc?.channel) {
-      cs.createPriceLine({ price: termData.smc.channel.mid, color: '#7c6cf6', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'Mid/VWAP' });
+      (termData.smc.smc.fvgs || []).slice(0, 2).forEach((f: any) => {
+        cs.createPriceLine({
+          price: (f.top + f.bottom) / 2,
+          color: f.side === 'BULLISH' ? '#10b981' : '#f43f5e',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: f.side === 'BULLISH' ? 'FVG ซื้อ' : 'FVG ขาย',
+        });
+      });
     }
     if (overlays.session && termData.smc?.session_high && termData.smc?.session_low) {
-      cs.createPriceLine({ price: termData.smc.session_high, color: '#f59e0b', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'Session H' });
-      cs.createPriceLine({ price: termData.smc.session_low, color: '#f59e0b', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'Session L' });
+      cs.createPriceLine({ price: termData.smc.session_high, color: '#f59e0b', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'กรอบเซสชัน H' });
+      cs.createPriceLine({ price: termData.smc.session_low, color: '#f59e0b', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'กรอบเซสชัน L' });
     }
-    if (overlays.weekly && termData.smc?.prev_high && termData.smc?.prev_low) {
-      cs.createPriceLine({ price: termData.smc.prev_high, color: '#475569', lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true, title: 'Prev H' });
-      cs.createPriceLine({ price: termData.smc.prev_low, color: '#475569', lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true, title: 'Prev L' });
+    if (overlays.weekly) {
+      if (structureOverlay.weeklyOpen) {
+        cs.createPriceLine({ price: structureOverlay.weeklyOpen, color: '#64748b', lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true, title: 'เปิดสัปดาห์' });
+      }
+      const pHigh = termData.smc?.prev_high ?? structureOverlay.prevWeekHigh;
+      const pLow = termData.smc?.prev_low ?? structureOverlay.prevWeekLow;
+      if (pHigh) cs.createPriceLine({ price: pHigh, color: '#475569', lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true, title: 'High สัปดาห์ก่อน' });
+      if (pLow) cs.createPriceLine({ price: pLow, color: '#475569', lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true, title: 'Low สัปดาห์ก่อน' });
     }
-    if (overlays.patterns && termData.smc?.channel) {
-      cs.createPriceLine({ price: termData.smc.channel.upper, color: '#ef4444', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'Channel Top' });
-      cs.createPriceLine({ price: termData.smc.channel.lower, color: '#10b981', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'Channel Low' });
+    if (overlays.patterns && structureOverlay.diagonalUpper.length >= 2) {
+      const diagUp = chart.addSeries(LineSeries, { color: '#ef4444', lineWidth: 2, lineStyle: LineStyle.Solid, priceLineVisible: false, lastValueVisible: false });
+      diagUp.setData(structureOverlay.diagonalUpper.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+      const diagDn = chart.addSeries(LineSeries, { color: '#ef4444', lineWidth: 2, lineStyle: LineStyle.Solid, priceLineVisible: false, lastValueVisible: false });
+      diagDn.setData(structureOverlay.diagonalLower.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
     }
     chart.timeScale().fitContent();
 
-    // RSI(14) Sub-pane
+    // RSI(14) Sub-pane (100% real candle calculation)
     const rsiChart = createChart(elRsi, {
       width: elRsi.clientWidth,
       height: 88,
@@ -245,13 +302,13 @@ export const GoldAnalysisPage: React.FC<Props> = ({
       timeScale: { visible: false },
     });
     const rsiLine = rsiChart.addSeries(LineSeries, { color: '#6366f1', lineWidth: 1.5 as any, title: 'RSI 14' });
-    const rsiData = termData.smc?.series?.rsi14 || termData.market.candles.map((c: any, idx: number) => ({ time: c.time, value: 48 + Math.sin(idx * 0.3) * 16 }));
+    const rsiData = termData.smc?.series?.rsi14?.length ? termData.smc.series.rsi14 : techIndicators.rsi14;
     rsiLine.setData(rsiData.map((d: any) => ({ time: d.time as UTCTimestamp, value: d.value })));
     rsiLine.createPriceLine({ price: 70, color: '#ef4444', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false });
     rsiLine.createPriceLine({ price: 30, color: '#10b981', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false });
     rsiChart.timeScale().fitContent();
 
-    // MACD Histogram Sub-pane
+    // MACD Histogram Sub-pane (100% real candle calculation)
     const macdChart = createChart(elMacd, {
       width: elMacd.clientWidth,
       height: 88,
@@ -261,7 +318,7 @@ export const GoldAnalysisPage: React.FC<Props> = ({
       timeScale: { borderColor: border, timeVisible: true },
     });
     const macdHist = macdChart.addSeries(HistogramSeries, { title: 'MACD' });
-    const histData = termData.smc?.series?.macd_hist || termData.market.candles.map((c: any, idx: number) => ({ time: c.time, value: Math.sin(idx * 0.25) * 4 }));
+    const histData = termData.smc?.series?.macd_hist?.length ? termData.smc.series.macd_hist : techIndicators.macdHist;
     macdHist.setData(
       histData.map((d: any) => ({
         time: d.time as UTCTimestamp,
@@ -271,6 +328,18 @@ export const GoldAnalysisPage: React.FC<Props> = ({
     );
     macdChart.timeScale().fitContent();
 
+    // Sync timeScale zoom/pan across Main, RSI, and MACD charts
+    chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+      if (range) {
+        try {
+          rsiChart.timeScale().setVisibleLogicalRange(range);
+          macdChart.timeScale().setVisibleLogicalRange(range);
+        } catch {
+          // ignore sync race
+        }
+      }
+    });
+
     const ro = new ResizeObserver(() => {
       chart.applyOptions({ width: el.clientWidth });
       rsiChart.applyOptions({ width: elRsi.clientWidth });
@@ -279,13 +348,14 @@ export const GoldAnalysisPage: React.FC<Props> = ({
     ro.observe(el);
 
     return () => {
+      mainChartApiRef.current = null;
       mainSeriesRef.current = null;
       ro.disconnect();
       chart.remove();
       rsiChart.remove();
       macdChart.remove();
     };
-  }, [subtab, termData, theme, overlays]);
+  }, [subtab, termData, theme, overlays, structureOverlay, techIndicators]);
 
   // Real-time tick update on technical chart with exact timeframe rollover & 1.5% glitch guard
   useEffect(() => {
@@ -958,54 +1028,134 @@ export const GoldAnalysisPage: React.FC<Props> = ({
               })}
             </div>
 
-            {/* Main Candlestick Chart + RSI(14) + MACD Sub-panes */}
-            <div style={{ border: '1px solid var(--border)', borderRadius: 14, overflow: 'hidden' }}>
-              <div ref={mainChartRef} style={{ width: '100%', height: 360 }} />
-              <div style={{ borderTop: '1px solid var(--border)', padding: '2px 8px', fontSize: 10.5, color: 'var(--muted)' }} className="mono">
-                RSI (14) · ล่าสุด {smc.rsi14_now ?? 58.2}
+            {/* Main Candlestick Chart + Floating Zoom Controls + RSI(14) + MACD Sub-panes */}
+            <div style={{ border: '1px solid var(--border)', borderRadius: 14, overflow: 'hidden', position: 'relative' }}>
+              {overlays.patterns && structureOverlay.patternLabelTh && (
+                <div
+                  className="mono"
+                  style={{
+                    position: 'absolute',
+                    top: 10,
+                    left: 12,
+                    zIndex: 6,
+                    background: 'var(--red-soft)',
+                    border: '1px solid rgba(239,68,68,0.35)',
+                    color: 'var(--red)',
+                    borderRadius: 999,
+                    padding: '3px 10px',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    pointerEvents: 'none',
+                  }}
+                >
+                  {structureOverlay.patternLabelTh}
+                </div>
+              )}
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 10,
+                  right: 72,
+                  zIndex: 6,
+                  display: 'flex',
+                  gap: 4,
+                }}
+              >
+                <button
+                  className="pill"
+                  style={{ padding: '2px 8px', fontSize: 12, background: 'var(--surface)' }}
+                  onClick={() => {
+                    const ts = mainChartApiRef.current?.timeScale();
+                    const r = ts?.getVisibleLogicalRange();
+                    if (ts && r) ts.setVisibleLogicalRange({ from: r.from - 18, to: r.to + 4 });
+                  }}
+                  title="ซูมออก"
+                >
+                  −
+                </button>
+                <button
+                  className="pill"
+                  style={{ padding: '2px 8px', fontSize: 12, background: 'var(--surface)' }}
+                  onClick={() => {
+                    const ts = mainChartApiRef.current?.timeScale();
+                    const r = ts?.getVisibleLogicalRange();
+                    if (ts && r && r.to - r.from > 24) ts.setVisibleLogicalRange({ from: r.from + 18, to: r.to });
+                  }}
+                  title="ซูมเข้า"
+                >
+                  +
+                </button>
+                <button
+                  className="pill"
+                  style={{ padding: '2px 9px', fontSize: 11, background: 'var(--surface)' }}
+                  onClick={() => mainChartApiRef.current?.timeScale().fitContent()}
+                  title="กลับไปราคาล่าสุด"
+                >
+                  ล่าสุด
+                </button>
+              </div>
+              <div ref={mainChartRef} style={{ width: '100%', height: 380 }} />
+              <div style={{ borderTop: '1px solid var(--border)', padding: '2px 8px', fontSize: 10.5, color: 'var(--muted)' }} className="mono row-between">
+                <span>RSI (14) · ล่าสุด <strong style={{ color: 'var(--fg)' }}>{techIndicators.rsiNow.toFixed(1)}</strong></span>
+                <span>ADX(14): {techIndicators.adxNow} · Stoch %K: {techIndicators.stochKNow}</span>
               </div>
               <div ref={rsiChartRef} style={{ width: '100%', height: 88 }} />
-              <div style={{ borderTop: '1px solid var(--border)', padding: '2px 8px', fontSize: 10.5, color: 'var(--muted)' }} className="mono">
-                MACD Histogram · ล่าสุด {smc.macd_hist_now ?? '+1.24'}
+              <div style={{ borderTop: '1px solid var(--border)', padding: '2px 8px', fontSize: 10.5, color: 'var(--muted)' }} className="mono row-between">
+                <span>MACD Histogram (12,26,9) · ล่าสุด <strong className={techIndicators.macdNow >= 0 ? 'text-green' : 'text-red'}>{techIndicators.macdNow >= 0 ? `+${techIndicators.macdNow}` : techIndicators.macdNow}</strong></span>
+                <span>โหวตแท่งปัจจุบัน: {techIndicators.vote.bull}/{techIndicators.vote.total} ขาขึ้น</span>
               </div>
               <div ref={macdChartRef} style={{ width: '100%', height: 88 }} />
             </div>
             <div className="text-muted" style={{ fontSize: 11.5 }}>
-              ลากเพื่อเลื่อนดูย้อนหลัง · หมุนลูกกลิ้งเพื่อซูม · แผงล่าง: RSI 14 และ MACD Histogram · ฟีดสด: {market.source}
+              ลากเพื่อเลื่อนดูย้อนหลัง · หมุนลูกกลิ้งเพื่อซูม · แผงล่าง: RSI 14 และ MACD Histogram ซิงก์เวลาอัตโนมัติ · ฟีดสด: {market.source}
             </div>
           </div>
 
-          {/* Multi-Timeframe Vote Cards (Exact bottom of image_3.png!) */}
+          {/* Multi-Timeframe Vote Cards (EMA · RSI · MACD · ADX · Stochastic) */}
           <div className="card stack-sm">
-            <div className="row-between">
+            <div className="row-between" style={{ flexWrap: 'wrap', gap: 6 }}>
               <strong style={{ fontSize: 15 }}>ภาพรวมทุกไทม์เฟรม</strong>
-              <span className="text-muted" style={{ fontSize: 12 }}>โหวตจาก EMA · RSI · MACD · โครงสร้าง — กดเพื่อสลับไทม์เฟรม</span>
+              <span className="text-muted" style={{ fontSize: 12 }}>โหวตจาก EMA · RSI · MACD · ADX · Stochastic · กดเพื่อสลับไทม์เฟรม</span>
             </div>
             <div className="grid-4">
               {['M5', 'M15', 'H1', 'H4'].map((tf) => {
                 const vote = (termData.mtf_votes || []).find((v: any) => v.tf === tf);
-                const isBull = vote ? vote.bias === 'BULLISH' : smc.trend === 'BULLISH';
-                const rsiVal = vote ? vote.rsi : (smc.rsi14_now ?? 50);
+                const isActiveTf = timeframe === tf;
+                const isBull = isActiveTf
+                  ? techIndicators.vote.bias === 'BULLISH'
+                  : vote
+                    ? vote.bias === 'BULLISH'
+                    : smc.trend === 'BULLISH';
+                const rsiVal = isActiveTf ? techIndicators.rsiNow : (vote ? Number(vote.rsi) : (smc.rsi14_now ?? 50));
+                const bullScore = isActiveTf ? techIndicators.vote.bull : (isBull ? (rsiVal >= 55 ? 4 : 3) : (rsiVal <= 45 ? 1 : 2));
                 return (
                   <button
                     key={tf}
                     onClick={() => onTimeframeChange(tf)}
-                    className="card-soft"
+                    className="card-soft stack-sm"
                     style={{
                       textAlign: 'left',
                       cursor: 'pointer',
                       fontFamily: 'inherit',
                       color: 'var(--fg)',
-                      borderColor: timeframe === tf ? 'var(--gold)' : 'var(--border)',
-                      borderWidth: timeframe === tf ? 2 : 1,
+                      gap: 6,
+                      borderColor: isActiveTf ? 'var(--gold)' : 'var(--border)',
+                      borderWidth: isActiveTf ? 2 : 1,
                     }}
                   >
                     <div className="row-between">
-                      <strong className="mono">{tf}</strong>
-                      <span className={`tag ${isBull ? 'tag-green' : 'tag-red'}`}>{isBull ? 'ขาขึ้น' : 'ขาลง'}</span>
+                      <strong className="mono" style={{ fontSize: 14 }}>{tf}</strong>
+                      <span className={`tag ${isBull ? 'tag-green' : 'tag-red'}`}>
+                        {isBull ? 'ขาขึ้น' : 'ขาลง'} ({bullScore}/5)
+                      </span>
                     </div>
-                    <div className="text-muted mono" style={{ fontSize: 11.5, marginTop: 6 }}>
-                      EMA20/50 {isBull ? 'ตัดขึ้น' : 'ตัดลง'} · RSI {rsiVal}
+                    <div className="text-muted mono" style={{ fontSize: 11 }}>
+                      EMA20/50 {isBull ? 'ตัดขึ้น' : 'ตัดลง'} · RSI {Number(rsiVal).toFixed(0)}
+                      {isActiveTf ? ` · ADX ${techIndicators.adxNow} · Stoch ${techIndicators.stochKNow}` : ''}
+                    </div>
+                    <div style={{ display: 'flex', height: 5, borderRadius: 999, overflow: 'hidden', background: 'var(--border)' }}>
+                      <div style={{ width: `${(bullScore / 5) * 100}%`, background: '#10b981' }} />
+                      <div style={{ width: `${((5 - bullScore) / 5) * 100}%`, background: '#ef4444' }} />
                     </div>
                   </button>
                 );
@@ -1016,216 +1166,426 @@ export const GoldAnalysisPage: React.FC<Props> = ({
       )}
 
       {/* ========================================================= */}
-      {/* SUBTAB 4: โครงสร้าง & เทรนด์ (100% Real Live Computations) */}
+      {/* SUBTAB 4: โครงสร้าง & เทรนด์ (Screen 5 — 2×2 Visual Cards + Elliott Wave) */}
       {/* ========================================================= */}
       {subtab === 'structure' && (
-        <div className="grid-2">
-          {/* Card 1: Real OLS Linear Regression Channel */}
-          <div className="card stack-md">
-            <div className="row-between">
-              <div>
-                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>กรอบแนวโน้ม (Linear Regression Channel)</h2>
-                <div className="text-muted mono" style={{ fontSize: 12 }}>
-                  {symbol} · {timeframe} · {smc.channel.direction} {smc.channel.slope_pips_per_bar >= 0 ? '+' : ''}{smc.channel.slope_pips_per_bar} pips/แท่ง
-                </div>
-              </div>
-              <span className={`tag ${smc.channel.direction === 'ขาขึ้น' ? 'tag-green' : 'tag-red'}`}>{smc.channel.direction}</span>
-            </div>
-
-            <div>
-              <div className="text-muted" style={{ fontSize: 11.5 }}>ราคาอยู่ตรงไหนของกรอบ</div>
-              <div className="mono" style={{ fontSize: 30, fontWeight: 800, color: smc.channel.position_pct >= 80 ? 'var(--red)' : 'var(--green)' }}>
-                {smc.channel.position_pct}%
-              </div>
-              <div className="text-muted" style={{ fontSize: 11.5 }}>กรอบ{smc.channel.direction} · 0% = ขอบล่าง · 100% = ขอบบน</div>
-            </div>
-
-            {/* Real Data-Driven OLS Channel SVG */}
-            {(() => {
-              const pts = smc.channel.channel_points || [];
-              if (pts.length < 2) return null;
-              const vals = pts.flatMap((p: any) => [p.upper, p.lower, p.close]);
-              const mn = Math.min(...vals);
-              const mx = Math.max(...vals);
-              const sx = (i: number) => 16 + (i / (pts.length - 1)) * 388;
-              const sy = (v: number) => 122 - ((v - mn) / Math.max(0.01, mx - mn)) * 108;
-              const lineOf = (k: string) => pts.map((p: any, i: number) => `${sx(i).toFixed(1)},${sy(p[k]).toFixed(1)}`).join(' ');
-              return (
-                <svg viewBox="0 0 420 135" style={{ width: '100%', height: 130, background: 'var(--surface-2)', borderRadius: 12 }}>
-                  <polyline fill="none" stroke="#ef4444" strokeWidth="1.8" points={lineOf('upper')} />
-                  <polyline fill="none" stroke="#6366f1" strokeDasharray="5 4" strokeWidth="1.4" points={lineOf('mid')} />
-                  <polyline fill="none" stroke="#10b981" strokeWidth="1.8" points={lineOf('lower')} />
-                  <polyline fill="none" stroke="var(--fg)" strokeWidth="2.1" points={lineOf('close')} />
-                </svg>
-              );
-            })()}
-
-            {/* Gradient Slider Indicator (Exact image_5.png!) */}
-            <div style={{ position: 'relative', height: 8, borderRadius: 999, background: 'linear-gradient(90deg, #10b981, #e2e8f0, #ef4444)' }}>
-              <div
-                style={{
-                  position: 'absolute',
-                  left: `calc(${smc.channel.position_pct}% - 7px)`,
-                  top: -3,
-                  width: 14,
-                  height: 14,
-                  borderRadius: 999,
-                  background: '#f5b800',
-                  border: '2px solid #ffffff',
-                  boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
-                }}
-              />
-            </div>
-
-            <div className="grid-3 mono" style={{ fontSize: 12 }}>
-              <div className="card-soft">
-                <div className="text-muted" style={{ fontSize: 11 }}>ขอบล่าง</div>
-                <div className="text-green" style={{ fontWeight: 800, fontSize: 14 }}>{smc.channel.lower}</div>
-                <div className="text-muted" style={{ fontSize: 11 }}>ห่าง {smc.channel.dist_to_lower_pips}p</div>
-              </div>
-              <div className="card-soft">
-                <div className="text-muted" style={{ fontSize: 11 }}>กลางกรอบ</div>
-                <div style={{ fontWeight: 800, fontSize: 14 }}>{smc.channel.mid}</div>
-              </div>
-              <div className="card-soft">
-                <div className="text-muted" style={{ fontSize: 11 }}>ขอบบน</div>
-                <div className="text-red" style={{ fontWeight: 800, fontSize: 14 }}>{smc.channel.upper}</div>
-                <div className="text-muted" style={{ fontSize: 11 }}>ห่าง {smc.channel.dist_to_upper_pips}p</div>
-              </div>
-            </div>
-
-            <div style={{ fontSize: 12.5 }}>
-              <strong style={{ color: '#d97706' }}>อ่าน: </strong>
-              <span className="text-muted">{smc.channel.reading_th}</span>
-            </div>
-          </div>
-
-          {/* Card 2: MSS · เปลี่ยนโครงสร้าง 4 ขั้น (Exact image_5.png top-right!) */}
-          <div className="card stack-md">
-            <div className="row-between">
-              <div>
-                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>MSS · เปลี่ยนโครงสร้าง</h2>
-                <div className="text-muted mono" style={{ fontSize: 12 }}>{symbol} · {timeframe} · กวาด → แท่งแรง → ทำลายโครงสร้าง</div>
-              </div>
-              <span className={`tag ${smc.mss.completed_steps === 4 ? 'tag-green' : 'tag-muted'}`}>
-                {smc.mss.completed_steps}/4 ขั้น
-              </span>
-            </div>
-
-            <div>
-              <div className="text-muted" style={{ fontSize: 11.5 }}>MSS ล่าสุด</div>
-              <div style={{ fontSize: 24, fontWeight: 800 }}>{smc.mss.status_th}</div>
-              <div className="text-muted" style={{ fontSize: 11.5 }}>ระบบเฝ้าดูให้ทุกแท่งแบบ No-Repaint</div>
-            </div>
-
-            <div className="grid-2" style={{ gap: 10 }}>
-              {smc.mss.steps.map((st: any) => (
-                <div
-                  key={st.id}
-                  className="card-soft"
-                  style={{
-                    borderColor: st.passed ? 'var(--green)' : 'var(--border)',
-                    background: st.passed ? 'var(--green-soft)' : 'var(--surface-2)',
-                  }}
-                >
-                  <div className="row-between" style={{ fontSize: 12 }}>
-                    <span className="wrap" style={{ gap: 6 }}>
-                      <span
-                        className="mono"
-                        style={{
-                          width: 20,
-                          height: 20,
-                          borderRadius: 999,
-                          background: st.passed ? 'var(--green)' : 'var(--surface)',
-                          color: st.passed ? '#fff' : 'var(--muted)',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: 11,
-                          fontWeight: 700,
-                        }}
-                      >
-                        {st.id}
-                      </span>
-                      <strong>{st.label}</strong>
-                    </span>
-                    <span style={{ fontWeight: 800, color: st.passed ? 'var(--green)' : 'var(--muted)' }}>
-                      {st.passed ? '✓' : '—'}
-                    </span>
+        <div className="stack-md">
+          <div className="grid-2">
+            {/* Card 1: Real OLS Linear Regression Channel with OHLC Candlesticks */}
+            <div className="card stack-md">
+              <div className="row-between">
+                <div>
+                  <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>กรอบแนวโน้ม (Channel)</h2>
+                  <div className="text-muted mono" style={{ fontSize: 12 }}>
+                    {symbol} · {timeframe} · {smc.channel.direction} {smc.channel.slope_pips_per_bar >= 0 ? '+' : ''}{smc.channel.slope_pips_per_bar} pips/แท่ง
                   </div>
                 </div>
-              ))}
-            </div>
-
-            <div style={{ fontSize: 12.5 }}>
-              <strong style={{ color: '#d97706' }}>อ่าน: </strong>
-              <span className="text-muted">
-                {smc.mss.completed_steps === 4
-                  ? 'เกิด MSS ครบ 4 ขั้นแล้ว — โครงสร้างเปลี่ยนชัดเจน วางแผนเข้าที่ FVG พร้อม SL ใต้จุดกวาดสภาพคล่อง'
-                  : `ผ่านแล้ว ${smc.mss.completed_steps}/4 ขั้น — ระบบจะไม่สร้างสัญญาณหลอกจนกว่าแท่งเทียนจะยืนยันครบทุกขั้น`}
-              </span>
-            </div>
-          </div>
-
-          {/* Card 3: แท่งโมเมนตัม ATR (Exact image_5.png bottom-left!) */}
-          <div className="card stack-sm">
-            <div className="row-between">
-              <div>
-                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>⚡ แท่งโมเมนตัม (Displacement)</h3>
-                <div className="text-muted mono" style={{ fontSize: 12 }}>{symbol} · {timeframe} · ตัวแท่ง ≥ 1.45× ATR</div>
+                <span className={`tag ${smc.channel.direction === 'ขาขึ้น' ? 'tag-green' : 'tag-red'}`}>{smc.channel.direction}</span>
               </div>
-              <span className="tag tag-gold">{smc.smc.momentum_candles.length} แท่งในช่วงนี้</span>
+
+              <div>
+                <div className="text-muted" style={{ fontSize: 11.5 }}>ราคาอยู่ตรงไหนของกรอบ</div>
+                <div className="mono" style={{ fontSize: 30, fontWeight: 800, color: smc.channel.position_pct >= 80 ? 'var(--red)' : 'var(--green)' }}>
+                  {smc.channel.position_pct}%
+                </div>
+                <div className="text-muted" style={{ fontSize: 11.5 }}>กรอบ{smc.channel.direction} · 0% = ขอบล่าง · 100% = ขอบบน</div>
+              </div>
+
+              {/* Real OHLC Candlesticks inside Shaded Linear Regression Channel */}
+              {(() => {
+                const pts = smc.channel.channel_points || [];
+                const candles = (market.candles || []).slice(-Math.max(pts.length, 48));
+                if (pts.length < 2 || candles.length < 2) return null;
+                const offsetIdx = Math.max(0, candles.length - pts.length);
+                const allVals = [
+                  ...pts.flatMap((p: any) => [p.upper, p.lower]),
+                  ...candles.flatMap((c: any) => [c.high, c.low]),
+                ];
+                const mn = Math.min(...allVals);
+                const mx = Math.max(...allVals);
+                const W = 440;
+                const H = 175;
+                const sx = (i: number) => 12 + (i / Math.max(1, candles.length - 1)) * (W - 70);
+                const sy = (v: number) => H - 14 - ((v - mn) / Math.max(0.01, mx - mn)) * (H - 28);
+                const upPoly = pts.map((p: any, i: number) => `${sx(offsetIdx + i).toFixed(1)},${sy(p.upper).toFixed(1)}`);
+                const loPoly = [...pts].reverse().map((p: any, i: number) => `${sx(offsetIdx + pts.length - 1 - i).toFixed(1)},${sy(p.lower).toFixed(1)}`);
+                const midLine = pts.map((p: any, i: number) => `${sx(offsetIdx + i).toFixed(1)},${sy(p.mid).toFixed(1)}`).join(' ');
+                const curY = sy(spotNow);
+                return (
+                  <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 175, background: 'var(--surface-2)', borderRadius: 12 }}>
+                    <polygon points={[...upPoly, ...loPoly].join(' ')} fill="rgba(99, 102, 241, 0.13)" />
+                    <polyline fill="none" stroke="#ef4444" strokeWidth="1.6" points={upPoly.join(' ')} />
+                    <polyline fill="none" stroke="#6366f1" strokeDasharray="4 4" strokeWidth="1.3" points={midLine} />
+                    <polyline fill="none" stroke="#10b981" strokeWidth="1.6" points={[...loPoly].reverse().join(' ')} />
+                    {candles.map((c: any, idx: number) => {
+                      const x = sx(idx);
+                      const bull = c.close >= c.open;
+                      const col = bull ? '#10b981' : '#ef4444';
+                      const top = sy(Math.max(c.open, c.close));
+                      const bot = sy(Math.min(c.open, c.close));
+                      return (
+                        <g key={idx}>
+                          <line x1={x} y1={sy(c.high)} x2={x} y2={sy(c.low)} stroke={col} strokeWidth="1" />
+                          <rect x={x - 1.8} y={top} width={3.6} height={Math.max(1.5, bot - top)} fill={col} rx={0.6} />
+                        </g>
+                      );
+                    })}
+                    <line x1={12} y1={curY} x2={W - 56} y2={curY} stroke="#f5b800" strokeDasharray="3 3" strokeWidth="1.1" />
+                    <rect x={W - 55} y={curY - 8} width={52} height={16} rx={4} fill="#f5b800" />
+                    <text x={W - 29} y={curY + 3.5} textAnchor="middle" fill="#111827" fontSize="9" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+                      {Number(spotNow).toFixed(1)}
+                    </text>
+                  </svg>
+                );
+              })()}
+
+              {/* Gradient Slider Indicator */}
+              <div style={{ position: 'relative', height: 8, borderRadius: 999, background: 'linear-gradient(90deg, #10b981, #94a3b8, #ef4444)' }}>
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: `calc(${Math.max(2, Math.min(98, smc.channel.position_pct))}% - 7px)`,
+                    top: -3,
+                    width: 14,
+                    height: 14,
+                    borderRadius: 999,
+                    background: '#f5b800',
+                    border: '2px solid #ffffff',
+                    boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
+                  }}
+                />
+              </div>
+
+              <div className="grid-3 mono" style={{ fontSize: 12 }}>
+                <div className="card-soft">
+                  <div className="text-muted" style={{ fontSize: 11 }}>ขอบล่าง</div>
+                  <div className="text-green" style={{ fontWeight: 800, fontSize: 14 }}>{smc.channel.lower}</div>
+                  <div className="text-muted" style={{ fontSize: 11 }}>ห่าง {smc.channel.dist_to_lower_pips}p</div>
+                </div>
+                <div className="card-soft">
+                  <div className="text-muted" style={{ fontSize: 11 }}>กลางกรอบ</div>
+                  <div style={{ fontWeight: 800, fontSize: 14 }}>{smc.channel.mid}</div>
+                </div>
+                <div className="card-soft">
+                  <div className="text-muted" style={{ fontSize: 11 }}>ขอบบน</div>
+                  <div className="text-red" style={{ fontWeight: 800, fontSize: 14 }}>{smc.channel.upper}</div>
+                  <div className="text-muted" style={{ fontSize: 11 }}>ห่าง {smc.channel.dist_to_upper_pips}p</div>
+                </div>
+              </div>
+
+              <div style={{ fontSize: 12.5 }}>
+                <strong style={{ color: '#d97706' }}>อ่าน: </strong>
+                <span className="text-muted">{smc.channel.reading_th}</span>
+              </div>
             </div>
-            {smc.smc.momentum_candles.length > 0 ? (
-              <div className="stack-sm">
-                {smc.smc.momentum_candles.slice(-3).reverse().map((m: any, idx: number) => (
-                  <div key={idx} className="card-soft row-between mono" style={{ fontSize: 12.5 }}>
-                    <strong className={m.direction === 'BULLISH' ? 'text-green' : 'text-red'}>
-                      ⚡ {m.direction === 'BULLISH' ? 'แรงซื้อ' : 'แรงขาย'} {m.atr_mult}× ATR
-                    </strong>
-                    <span className="text-muted">{m.bars_ago} แท่งก่อน</span>
+
+            {/* Card 2: MSS · เปลี่ยนโครงสร้าง 4 ขั้น + Live Candlestick SVG */}
+            <div className="card stack-md">
+              <div className="row-between">
+                <div>
+                  <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>MSS · เปลี่ยนโครงสร้าง</h2>
+                  <div className="text-muted mono" style={{ fontSize: 12 }}>{symbol} · {timeframe} · กวาด → แท่งแรง → ทำลายโครงสร้าง</div>
+                </div>
+                <span className={`tag ${smc.mss.completed_steps === 4 ? 'tag-green' : 'tag-muted'}`}>
+                  {smc.mss.completed_steps}/4 ขั้น
+                </span>
+              </div>
+
+              <div>
+                <div className="text-muted" style={{ fontSize: 11.5 }}>MSS ล่าสุด</div>
+                <div style={{ fontSize: 24, fontWeight: 800 }}>{smc.mss.status_th}</div>
+                <div className="text-muted" style={{ fontSize: 11.5 }}>ระบบเฝ้าดูให้ทุกแท่งแบบ No-Repaint</div>
+              </div>
+
+              {/* Real Candlestick SVG for MSS */}
+              {(() => {
+                const slice = (market.candles || []).slice(-64);
+                if (slice.length < 5) return null;
+                const mn = Math.min(...slice.map((c: any) => c.low));
+                const mx = Math.max(...slice.map((c: any) => c.high));
+                const W = 440;
+                const H = 155;
+                const sx = (i: number) => 12 + (i / Math.max(1, slice.length - 1)) * (W - 70);
+                const sy = (v: number) => H - 12 - ((v - mn) / Math.max(0.01, mx - mn)) * (H - 24);
+                const curY = sy(spotNow);
+                return (
+                  <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 155, background: 'var(--surface-2)', borderRadius: 12 }}>
+                    {slice.map((c: any, idx: number) => {
+                      const x = sx(idx);
+                      const bull = c.close >= c.open;
+                      const col = bull ? '#10b981' : '#ef4444';
+                      const top = sy(Math.max(c.open, c.close));
+                      const bot = sy(Math.min(c.open, c.close));
+                      return (
+                        <g key={idx}>
+                          <line x1={x} y1={sy(c.high)} x2={x} y2={sy(c.low)} stroke={col} strokeWidth="1" />
+                          <rect x={x - 1.8} y={top} width={3.6} height={Math.max(1.5, bot - top)} fill={col} rx={0.6} />
+                        </g>
+                      );
+                    })}
+                    <line x1={12} y1={curY} x2={W - 56} y2={curY} stroke="#f5b800" strokeDasharray="3 3" strokeWidth="1.1" />
+                    <rect x={W - 55} y={curY - 8} width={52} height={16} rx={4} fill="#f5b800" />
+                    <text x={W - 29} y={curY + 3.5} textAnchor="middle" fill="#111827" fontSize="9" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+                      {Number(spotNow).toFixed(1)}
+                    </text>
+                  </svg>
+                );
+              })()}
+
+              <div className="grid-2" style={{ gap: 10 }}>
+                {smc.mss.steps.map((st: any) => (
+                  <div
+                    key={st.id}
+                    className="card-soft"
+                    style={{
+                      borderColor: st.passed ? 'var(--green)' : 'var(--border)',
+                      background: st.passed ? 'var(--green-soft)' : 'var(--surface-2)',
+                    }}
+                  >
+                    <div className="row-between" style={{ fontSize: 12 }}>
+                      <span className="wrap" style={{ gap: 6 }}>
+                        <span
+                          className="mono"
+                          style={{
+                            width: 20,
+                            height: 20,
+                            borderRadius: 999,
+                            background: st.passed ? 'var(--green)' : 'var(--surface)',
+                            color: st.passed ? '#fff' : 'var(--muted)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: 11,
+                            fontWeight: 700,
+                          }}
+                        >
+                          {st.id}
+                        </span>
+                        <strong>{st.label}</strong>
+                      </span>
+                      <span style={{ fontWeight: 800, color: st.passed ? 'var(--green)' : 'var(--muted)' }}>
+                        {st.passed ? '✓' : '—'}
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>
-            ) : (
-              <div className="card-soft text-muted" style={{ fontSize: 12.5 }}>ยังไม่พบแท่งโมเมนตัมขนาดใหญ่ในช่วงล่าสุด</div>
-            )}
+
+              <div style={{ fontSize: 12.5 }}>
+                <strong style={{ color: '#d97706' }}>อ่าน: </strong>
+                <span className="text-muted">
+                  {smc.mss.completed_steps === 4
+                    ? 'เกิด MSS ครบ 4 ขั้นแล้ว — โครงสร้างเปลี่ยนชัดเจน วางแผนเข้าที่ FVG พร้อม SL ใต้จุดกวาดสภาพคล่อง'
+                    : `ผ่านแล้ว ${smc.mss.completed_steps}/4 ขั้น — ระบบจะไม่สร้างสัญญาณหลอกจนกว่าแท่งเทียนจะยืนยันครบทุกขั้น`}
+                </span>
+              </div>
+            </div>
+
+            {/* Card 3: แท่งโมเมนตัม ATR + Candlestick Chart with 2.0x / 2.5x Badges */}
+            <div className="card stack-sm">
+              <div className="row-between">
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>⚡ แท่งโมเมนตัม (Displacement)</h3>
+                  <div className="text-muted mono" style={{ fontSize: 12 }}>{symbol} · {timeframe} · ตัวแท่ง ≥ 1.5× ATR · ATR ปัจจุบัน ${momentumDetail.atrNow}</div>
+                </div>
+                <span className="tag tag-gold">{momentumDetail.markers.length} แท่งในช่วงนี้</span>
+              </div>
+
+              {momentumDetail.markers.length > 0 ? (
+                <div>
+                  {(() => {
+                    const latest = momentumDetail.markers[momentumDetail.markers.length - 1];
+                    return (
+                      <>
+                        <div className={latest.direction === 'BULLISH' ? 'text-green' : 'text-red'} style={{ fontSize: 20, fontWeight: 800 }}>
+                          ⚡ {latest.direction === 'BULLISH' ? 'แรงซื้อ' : 'แรงขาย'} {latest.atrMult}× ATR
+                        </div>
+                        <div className="text-muted mono" style={{ fontSize: 11.5 }}>
+                          แท่งล่าสุด · {latest.barsAgo} แท่งก่อน @ {latest.price}
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              ) : (
+                <div className="text-muted" style={{ fontSize: 13 }}>ยังไม่พบแท่งโมเมนตัม ≥ 1.5× ATR ในช่วง 70 แท่งล่าสุด</div>
+              )}
+
+              {(() => {
+                const slice = momentumDetail.slice;
+                if (slice.length < 5) return null;
+                const mn = Math.min(...slice.map((c: any) => c.low));
+                const mx = Math.max(...slice.map((c: any) => c.high));
+                const W = 440;
+                const H = 165;
+                const sx = (i: number) => 12 + (i / Math.max(1, slice.length - 1)) * (W - 65);
+                const sy = (v: number) => H - 16 - ((v - mn) / Math.max(0.01, mx - mn)) * (H - 36);
+                const markerByIdx = new Map(momentumDetail.markers.map((m) => [m.index, m]));
+                return (
+                  <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 165, background: 'var(--surface-2)', borderRadius: 12 }}>
+                    {slice.map((c: any, idx: number) => {
+                      const x = sx(idx);
+                      const bull = c.close >= c.open;
+                      const m = markerByIdx.get(idx);
+                      const col = m ? (bull ? '#10b981' : '#ef4444') : (bull ? 'rgba(16,185,129,0.55)' : 'rgba(239,68,68,0.55)');
+                      const top = sy(Math.max(c.open, c.close));
+                      const bot = sy(Math.min(c.open, c.close));
+                      return (
+                        <g key={idx}>
+                          <line x1={x} y1={sy(c.high)} x2={x} y2={sy(c.low)} stroke={col} strokeWidth={m ? '1.6' : '1'} />
+                          <rect x={x - (m ? 2.4 : 1.6)} y={top} width={m ? 4.8 : 3.2} height={Math.max(1.5, bot - top)} fill={col} rx={0.6} />
+                          {m && (
+                            <text
+                              x={x}
+                              y={Math.max(12, sy(c.high) - 5)}
+                              textAnchor="middle"
+                              fill={bull ? '#10b981' : '#ef4444'}
+                              fontSize="9"
+                              fontWeight="800"
+                              fontFamily="JetBrains Mono, monospace"
+                            >
+                              ⚡{m.atrMult}×
+                            </text>
+                          )}
+                        </g>
+                      );
+                    })}
+                    <text x={W - 6} y={18} textAnchor="end" fill="#94a3b8" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+                      {mx.toFixed(1)}
+                    </text>
+                    <text x={W - 6} y={H - 8} textAnchor="end" fill="#94a3b8" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+                      {mn.toFixed(1)}
+                    </text>
+                  </svg>
+                );
+              })()}
+            </div>
+
+            {/* Card 4: Automated Elliott Wave Counter (ZigZag 0-1-2-3-4-5 -> ABC + 38.2-61.8% Fib Zone) */}
+            <div className="card stack-sm">
+              <div className="row-between">
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Elliott Wave (นับคลื่นอัตโนมัติ)</h3>
+                  <div className="text-muted mono" style={{ fontSize: 12 }}>{symbol} · {timeframe} · ZigZag Swing Pivot + Fibonacci Zone</div>
+                </div>
+                <span className="tag tag-ai">{elliottWave?.phaseTag || 'กำลังนับ'}</span>
+              </div>
+
+              {elliottWave && (
+                <>
+                  <div style={{ fontSize: 20, fontWeight: 800, color: '#818cf8' }}>{elliottWave.headlineTh}</div>
+
+                  {(() => {
+                    const closes = elliottWave.closes;
+                    const pivs = elliottWave.pivots;
+                    const vals = [...closes, elliottWave.fib382, elliottWave.fib618, ...pivs.map((p) => p.price)];
+                    const mn = Math.min(...vals);
+                    const mx = Math.max(...vals);
+                    const W = 440;
+                    const H = 185;
+                    const sx = (i: number) => 16 + (i / Math.max(1, closes.length - 1)) * (W - 72);
+                    const sy = (v: number) => H - 16 - ((v - mn) / Math.max(0.01, mx - mn)) * (H - 36);
+                    const priceLine = closes.map((v, i) => `${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(' ');
+                    const waveLine = pivs.map((p) => `${sx(p.index).toFixed(1)},${sy(p.price).toFixed(1)}`).join(' ');
+                    const fibTopY = sy(elliottWave.fib618);
+                    const fibBotY = sy(elliottWave.fib382);
+                    return (
+                      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 185, background: 'var(--surface-2)', borderRadius: 12 }}>
+                        {/* Shaded 38.2-61.8% Fibonacci Retracement Zone */}
+                        <rect
+                          x={16}
+                          y={Math.min(fibTopY, fibBotY)}
+                          width={W - 72}
+                          height={Math.max(14, Math.abs(fibBotY - fibTopY))}
+                          fill="rgba(245, 184, 0, 0.16)"
+                          stroke="rgba(245, 184, 0, 0.45)"
+                          strokeDasharray="4 3"
+                          rx={4}
+                        />
+                        <text
+                          x={22}
+                          y={Math.min(fibTopY, fibBotY) + 12}
+                          fill="#f5b800"
+                          fontSize="9.5"
+                          fontWeight="700"
+                        >
+                          โซนปรับฐาน (ย่อ 38.2–61.8%: {elliottWave.fib382}–{elliottWave.fib618})
+                        </text>
+
+                        {/* Underlying actual close curve */}
+                        <polyline fill="none" stroke="rgba(148,163,184,0.5)" strokeWidth="1.2" points={priceLine} />
+
+                        {/* Elliott Wave Purple ZigZag Path */}
+                        <polyline fill="none" stroke="#6366f1" strokeWidth="2.4" strokeLinejoin="round" points={waveLine} />
+
+                        {/* Numbered Wave Nodes (0, 1, 2, 3, 4, 5, A) */}
+                        {pivs.map((p, i) => {
+                          const cx = sx(p.index);
+                          const cy = sy(p.price);
+                          return (
+                            <g key={i}>
+                              <circle cx={cx} cy={cy} r={9} fill="#6366f1" stroke="#ffffff" strokeWidth="1.5" />
+                              <text
+                                x={cx}
+                                y={cy + 3.2}
+                                textAnchor="middle"
+                                fill="#ffffff"
+                                fontSize="9.5"
+                                fontWeight="800"
+                                fontFamily="JetBrains Mono, monospace"
+                              >
+                                {p.label}
+                              </text>
+                            </g>
+                          );
+                        })}
+
+                        <text x={W - 6} y={18} textAnchor="end" fill="#94a3b8" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+                          {mx.toFixed(1)}
+                        </text>
+                        <text x={W - 6} y={H - 8} textAnchor="end" fill="#94a3b8" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+                          {mn.toFixed(1)}
+                        </text>
+                      </svg>
+                    );
+                  })()}
+
+                  <div style={{ fontSize: 12 }}>
+                    <strong style={{ color: '#d97706' }}>อ่าน: </strong>
+                    <span className="text-muted">{elliottWave.readingTh}</span>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
 
-          {/* Card 4: Real Active FVG Zones, Session VWAP & Key Levels */}
+          {/* Real Active FVG Zones, Session VWAP & Key Levels Summary Row */}
           <div className="card stack-sm">
             <div className="row-between">
               <div>
-                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>โซน FVG สด &amp; ระดับ VWAP / Session</h3>
-                <div className="text-muted mono" style={{ fontSize: 12 }}>{symbol} · {timeframe} · คำนวณจริงจากแท่งเทียนล่าสุด</div>
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>โซน FVG สด &amp; ระดับ VWAP / Session</h3>
+                <div className="text-muted mono" style={{ fontSize: 11.5 }}>{symbol} · {timeframe} · คำนวณจริงจากแท่งเทียนล่าสุด</div>
               </div>
               <span className="tag tag-ai mono">VWAP {smc.vwap ?? smc.channel.mid}</span>
             </div>
 
-            <div className="grid-2 mono" style={{ fontSize: 12 }}>
+            <div className="grid-4 mono" style={{ fontSize: 12 }}>
               <div className="card-soft">
-                <div className="text-muted" style={{ fontSize: 11 }}>Session High / Low</div>
+                <div className="text-muted" style={{ fontSize: 10.5 }}>Session High / Low</div>
                 <strong>{smc.session_high ?? smc.smc.bsl} / {smc.session_low ?? smc.smc.ssl}</strong>
               </div>
               <div className="card-soft">
-                <div className="text-muted" style={{ fontSize: 11 }}>Prev Day H / L</div>
+                <div className="text-muted" style={{ fontSize: 10.5 }}>Prev Day H / L</div>
                 <strong>{smc.prev_high ?? smc.channel.upper} / {smc.prev_low ?? smc.channel.lower}</strong>
               </div>
-            </div>
-
-            <div className="stack-sm mono" style={{ fontSize: 12 }}>
-              {(smc.smc.fvgs || []).length > 0 ? (
-                (smc.smc.fvgs || []).map((f: any, i: number) => (
-                  <div key={i} className="card-soft row-between">
-                    <span className={f.side === 'BULLISH' ? 'text-green' : 'text-red'} style={{ fontWeight: 700 }}>
-                      {f.side === 'BULLISH' ? 'Bullish FVG (แนวรับ)' : 'Bearish FVG (แนวต้าน)'}
-                    </span>
-                    <strong>{f.bottom} – {f.top}</strong>
+              {(smc.smc.fvgs || []).slice(0, 2).map((f: any, i: number) => (
+                <div key={i} className="card-soft">
+                  <div className={f.side === 'BULLISH' ? 'text-green' : 'text-red'} style={{ fontSize: 10.5, fontWeight: 700 }}>
+                    {f.side === 'BULLISH' ? 'Bullish FVG (แนวรับ)' : 'Bearish FVG (แนวต้าน)'}
                   </div>
-                ))
-              ) : (
-                <div className="card-soft text-muted">ยังไม่พบช่องว่าง FVG ใหม่ที่ยังไม่ถูกปิดในช่วงนี้</div>
-              )}
+                  <strong>{f.bottom} – {f.top}</strong>
+                </div>
+              ))}
             </div>
           </div>
         </div>

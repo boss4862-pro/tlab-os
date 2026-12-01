@@ -515,6 +515,7 @@ async def fetch_cftc_cot() -> dict[str, Any]:
                 bias = "เจ้า ถือซื้อ" if curr > 0 else "เจ้า ถือขาย"
                 if sym == "USDJPY":
                     bias = "เจ้า ซื้อเยน (กด USDJPY)" if curr > 0 else "เจ้า ขายเยน (หนุน USDJPY)"
+                dir_4w = "เพิ่มสถานะฝั่งซื้อ" if w4 >= 0 else "ลดสถานะฝั่งซื้อ"
                 return {
                     "symbol": sym,
                     "label": label,
@@ -522,13 +523,15 @@ async def fetch_cftc_cot() -> dict[str, Any]:
                     "net_contracts": int(curr),
                     "delta_1w": int(w1),
                     "delta_4w": int(w4),
+                    "summary_4w_th": f"เจ้า (COT) {dir_4w} {sym} ในรอบ 4 สัปดาห์ ({int(w4):+,} สัญญา)",
                     "cot_index_52w": cot_idx,
                     "retail_buy_pct": retail_buy,
                     "retail_sell_pct": 100 - retail_buy,
+                    "retail_is_live": False,
                     "smart_money_bias": bias,
                     "divergence_signal": (
-                        "Contrarian Bullish (เจ้าซื้อ + เม่าขาย)" if (curr > 0 and retail_buy < 48)
-                        else ("Contrarian Bearish (เจ้าขาย + เม่าซื้อ)" if (curr < 0 and retail_buy > 55) else "Aligned / Neutral")
+                        "เจ้าเริ่มสะสมใกล้โซนต่ำ (52W)" if (curr > 0 and cot_idx < 35)
+                        else ("เจ้าถือซื้อสุทธิ" if curr > 0 else "เจ้าถือขายสุทธิ")
                     ),
                 }
         except Exception:
@@ -682,29 +685,37 @@ async def fetch_economic_calendar() -> dict[str, Any]:
 
 
 async def compute_thai_volatility_clock(symbol: str = "XAUUSD") -> dict[str, Any]:
-    data = await fetch_candles(symbol, "H1", limit=180)
-    candles = data["candles"]
-    buckets: dict[int, list[float]] = {h: [] for h in range(24)}
-    for c in candles:
-        hr = datetime.fromtimestamp(c["time"], tz=THAI_TZ).hour
-        rng = max(0.0, c["high"] - c["low"])
-        buckets[hr].append(rng)
-
-    avgs = []
-    for h in range(24):
-        vals = buckets[h]
-        avg_r = sum(vals) / len(vals) if vals else 0.0
-        avgs.append({"hour": h, "label": f"{h:02d}:00", "avg_range": round(avg_r, 3)})
-
-    total = sum(a["avg_range"] for a in avgs) or 1.0
-    for a in avgs:
-        a["pct_of_day"] = round((a["avg_range"] / total) * 100.0, 2)
-
-    top3 = sorted(avgs, key=lambda x: x["avg_range"], reverse=True)[:3]
+    syms = ["XAUUSD", "EURUSD", "USDJPY", "BTCUSD"]
     now_th = datetime.now(THAI_TZ)
     cur_hr = now_th.hour
-    cur_bar_range = round(candles[-1]["high"] - candles[-1]["low"], 3) if candles else 0.0
-    cur_avg = avgs[cur_hr]["avg_range"] or 1.0
+
+    def _build_profile(candles: list[dict[str, Any]], sym_name: str) -> dict[str, Any]:
+        buckets: dict[int, list[float]] = {h: [] for h in range(24)}
+        for c in candles:
+            hr = datetime.fromtimestamp(c["time"], tz=THAI_TZ).hour
+            buckets[hr].append(max(0.0, c["high"] - c["low"]))
+        digits = 5 if sym_name == "EURUSD" else (3 if sym_name == "USDJPY" else 2)
+        avgs = []
+        for h in range(24):
+            vals = buckets[h]
+            avg_r = sum(vals) / len(vals) if vals else 0.0
+            avgs.append({"hour": h, "label": f"{h:02d}:00", "avg_range": round(avg_r, digits)})
+        total = sum(a["avg_range"] for a in avgs) or 1.0
+        for a in avgs:
+            a["pct_of_day"] = round((a["avg_range"] / total) * 100.0, 2)
+        top3 = [t["label"] for t in sorted(avgs, key=lambda x: x["avg_range"], reverse=True)[:3]]
+        cur_bar = round(candles[-1]["high"] - candles[-1]["low"], digits) if candles else 0.0
+        cur_avg = avgs[cur_hr]["avg_range"] or 0.0
+        pct = round((cur_bar / max(1e-6, cur_avg)) * 100.0) if cur_avg > 0 else 0
+        return {"avgs": avgs, "top3": top3, "cur": cur_bar, "avg": cur_avg, "pct": pct}
+
+    profiles: dict[str, dict[str, Any]] = {}
+    for s in syms:
+        d = await fetch_candles(s, "H1", limit=180)
+        profiles[s] = _build_profile(d["candles"], s)
+
+    target = symbol.upper() if symbol.upper() in profiles else "XAUUSD"
+    p_main = profiles[target]
 
     session = (
         "NY Overlap (ชั่วโมงทอง)" if 19 <= cur_hr <= 23
@@ -712,27 +723,36 @@ async def compute_thai_volatility_clock(symbol: str = "XAUUSD") -> dict[str, Any
     )
 
     return {
-        "symbol": symbol,
+        "symbol": target,
         "thai_time_now": now_th.strftime("%H:%M น."),
         "current_hour": cur_hr,
         "current_session": session,
-        "current_hour_range": cur_bar_range,
-        "current_hour_avg_range": cur_avg,
-        "volatility_ratio_pct": round((cur_bar_range / max(1e-6, cur_avg)) * 100.0, 1),
-        "top3_hours": [t["label"] for t in top3],
-        "hourly_profile": avgs,
+        "current_hour_range": p_main["cur"],
+        "current_hour_avg_range": p_main["avg"],
+        "volatility_ratio_pct": p_main["pct"],
+        "top3_hours": p_main["top3"],
+        "top3_by_asset": {s: profiles[s]["top3"] for s in syms},
+        "hourly_by_asset": {s: [x["pct_of_day"] for x in profiles[s]["avgs"]] for s in syms},
+        "current_hour_vs_avg": [
+            {"symbol": s, "label": "ทอง" if s == "XAUUSD" else ("BTC" if s == "BTCUSD" else s), "current": profiles[s]["cur"], "avg": profiles[s]["avg"], "pct": profiles[s]["pct"]}
+            for s in syms
+        ],
+        "hourly_profile": p_main["avgs"],
     }
 
 
 async def compute_cross_market() -> dict[str, Any]:
     syms = ["XAUUSD", "EURUSD", "USDJPY", "BTCUSD"]
-    series = {}
+    series: dict[str, list[float]] = {}
+    times_ref: list[int] = []
     strengths = []
     for s in syms:
-        d = await fetch_candles(s, "H1", limit=72)
+        d = await fetch_candles(s, "H1", limit=180)
         c = d["candles"]
         closes = [x["close"] for x in c]
         series[s] = closes
+        if s == "XAUUSD":
+            times_ref = [x["time"] for x in c[-72:]]
         def ret(bars_back: int) -> float:
             if len(closes) <= bars_back:
                 return 0.0
@@ -744,10 +764,27 @@ async def compute_cross_market() -> dict[str, Any]:
             "r_1h": ret(1),
             "r_4h": ret(4),
             "r_24h": ret(24),
-            "r_3d": ret(min(70, len(closes) - 1)),
+            "r_3d": ret(min(72, len(closes) - 1)),
+            "r_5d": ret(min(120, len(closes) - 1)),
         })
 
     strengths_sorted = sorted(strengths, key=lambda x: x["r_24h"], reverse=True)
+
+    base100: dict[str, list[float]] = {}
+    for s in syms:
+        sl = series[s][-72:]
+        b0 = sl[0] if sl else 1.0
+        base100[s] = [round((v / max(1e-6, b0)) * 100.0, 2) for v in sl]
+
+    def _window_curves(bars: int) -> dict[str, list[float]]:
+        out: dict[str, list[float]] = {}
+        for s in syms:
+            sl = series[s][-min(bars, len(series[s])):]
+            b0 = sl[0] if sl else 1.0
+            out[s] = [round(((v - b0) / max(1e-6, b0)) * 100.0, 2) for v in sl]
+        ln = min(len(out["EURUSD"]), len(out["USDJPY"]))
+        out["USD"] = [round(-0.65 * out["EURUSD"][i] + 0.35 * out["USDJPY"][i], 2) for i in range(ln)]
+        return out
 
     # Pearson correlation Gold vs BTC / EURUSD / USDJPY
     def corr(a: list[float], b: list[float]) -> float:
@@ -776,4 +813,11 @@ async def compute_cross_market() -> dict[str, Any]:
             "BTCUSD": corr(series["XAUUSD"], series["BTCUSD"]),
         },
         "strength_table": strengths_sorted,
+        "base100": base100,
+        "base100_times": times_ref,
+        "curves_by_window": {
+            "1d": _window_curves(24),
+            "3d": _window_curves(72),
+            "10d": _window_curves(180),
+        },
     }

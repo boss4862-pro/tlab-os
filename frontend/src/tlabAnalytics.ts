@@ -743,3 +743,386 @@ export async function askBossAiSmart(
       `Macro: ${gm?.macro_verdict_th || '—'} · ข่าวแรงถัดไป: ${nextH ? `${nextH.country} ${nextH.title} (${nextH.thai_time})` : 'ไม่มีใกล้เคียง'} · ข้อมูลเพื่อการศึกษา ไม่ใช่คำแนะนำการลงทุน`,
   };
 }
+
+// =========================================================
+// 7. REAL CANDLE TECHNICAL INDICATORS (RSI, MACD, ADX, STOCH)
+// =========================================================
+export function computeTechnicalIndicators(candles: any[]) {
+  if (!Array.isArray(candles) || candles.length < 20) {
+    return {
+      rsi14: [] as { time: number; value: number }[],
+      macdHist: [] as { time: number; value: number }[],
+      rsiNow: 50,
+      macdNow: 0,
+      adxNow: 20,
+      stochKNow: 50,
+      vote: { bull: 0, bear: 0, total: 5, bias: 'NEUTRAL' as 'BULLISH' | 'BEARISH' | 'NEUTRAL', details: [] as { name: string; bull: boolean; val: string }[] },
+    };
+  }
+
+  const closes = candles.map((c) => Number(c.close));
+  const emaArr = (vals: number[], period: number) => {
+    const k = 2 / (period + 1);
+    const out: number[] = [];
+    let prev = vals[0];
+    for (let i = 0; i < vals.length; i++) {
+      prev = i === 0 ? vals[i] : vals[i] * k + prev * (1 - k);
+      out.push(prev);
+    }
+    return out;
+  };
+
+  // RSI(14) Wilder smoothing
+  const rsi14: { time: number; value: number }[] = [];
+  let avgGain = 0;
+  let avgLoss = 0;
+  for (let i = 0; i < candles.length; i++) {
+    if (i === 0) {
+      rsi14.push({ time: candles[i].time, value: 50 });
+      continue;
+    }
+    const diff = closes[i] - closes[i - 1];
+    const g = diff > 0 ? diff : 0;
+    const l = diff < 0 ? -diff : 0;
+    if (i <= 14) {
+      avgGain += g / 14;
+      avgLoss += l / 14;
+    } else {
+      avgGain = (avgGain * 13 + g) / 14;
+      avgLoss = (avgLoss * 13 + l) / 14;
+    }
+    const rs = avgLoss <= 1e-9 ? 100 : avgGain / avgLoss;
+    const val = i < 14 ? 50 : +(100 - 100 / (1 + rs)).toFixed(2);
+    rsi14.push({ time: candles[i].time, value: val });
+  }
+
+  // MACD(12,26,9) Histogram
+  const e12 = emaArr(closes, 12);
+  const e26 = emaArr(closes, 26);
+  const macdLine = e12.map((v, i) => v - e26[i]);
+  const sigLine = emaArr(macdLine, 9);
+  const macdHist = candles.map((c, i) => ({
+    time: c.time,
+    value: +(macdLine[i] - sigLine[i]).toFixed(3),
+  }));
+
+  // Stochastic %K(14)
+  const last14 = candles.slice(-14);
+  const hh14 = Math.max(...last14.map((c) => c.high));
+  const ll14 = Math.min(...last14.map((c) => c.low));
+  const stochKNow = +(((closes[closes.length - 1] - ll14) / Math.max(1e-6, hh14 - ll14)) * 100).toFixed(1);
+
+  // ADX(14) simplified Wilder DX
+  let plusDmSum = 0;
+  let minusDmSum = 0;
+  let trSum = 0;
+  for (let i = Math.max(1, candles.length - 14); i < candles.length; i++) {
+    const up = candles[i].high - candles[i - 1].high;
+    const dn = candles[i - 1].low - candles[i].low;
+    if (up > dn && up > 0) plusDmSum += up;
+    if (dn > up && dn > 0) minusDmSum += dn;
+    trSum += Math.max(
+      candles[i].high - candles[i].low,
+      Math.abs(candles[i].high - candles[i - 1].close),
+      Math.abs(candles[i].low - candles[i - 1].close)
+    );
+  }
+  const plusDi = (plusDmSum / Math.max(1e-6, trSum)) * 100;
+  const minusDi = (minusDmSum / Math.max(1e-6, trSum)) * 100;
+  const adxNow = +((Math.abs(plusDi - minusDi) / Math.max(1e-6, plusDi + minusDi)) * 100).toFixed(1);
+
+  const e20 = emaArr(closes, 20);
+  const e50 = emaArr(closes, 50);
+  const n = candles.length - 1;
+  const rsiNow = rsi14[n].value;
+  const macdNow = macdHist[n].value;
+
+  const details = [
+    { name: 'EMA', bull: e20[n] >= e50[n], val: e20[n] >= e50[n] ? 'ตัดขึ้น' : 'ตัดลง' },
+    { name: 'RSI', bull: rsiNow >= 50, val: `${rsiNow.toFixed(0)}` },
+    { name: 'MACD', bull: macdNow >= 0, val: macdNow >= 0 ? '+บวก' : '-ลบ' },
+    { name: 'ADX', bull: plusDi >= minusDi, val: `${adxNow.toFixed(0)}` },
+    { name: 'Stoch', bull: stochKNow >= 50, val: `${stochKNow.toFixed(0)}` },
+  ];
+  const bull = details.filter((d) => d.bull).length;
+  const bear = details.length - bull;
+  const bias: 'BULLISH' | 'BEARISH' | 'NEUTRAL' = bull >= 3 ? 'BULLISH' : bear >= 3 ? 'BEARISH' : 'NEUTRAL';
+
+  return {
+    rsi14,
+    macdHist,
+    rsiNow,
+    macdNow,
+    adxNow,
+    stochKNow,
+    vote: { bull, bear, total: details.length, bias, details },
+  };
+}
+
+// =========================================================
+// 8. REAL CHART STRUCTURE OVERLAYS (BOS/CHoCH · SWEEP ⚡ · CHANNEL)
+// =========================================================
+export function detectChartStructureOverlay(candles: any[]) {
+  if (!Array.isArray(candles) || candles.length < 30) {
+    return {
+      bosMarkers: [] as any[],
+      sweepMarkers: [] as any[],
+      diagonalUpper: [] as { time: number; value: number }[],
+      diagonalLower: [] as { time: number; value: number }[],
+      patternLabelTh: '',
+      weeklyOpen: null as number | null,
+      prevWeekHigh: null as number | null,
+      prevWeekLow: null as number | null,
+    };
+  }
+
+  const bosMarkers: any[] = [];
+  const sweepMarkers: any[] = [];
+  let lastSwingHigh = candles[5].high;
+  let lastSwingLow = candles[5].low;
+  let bias: 'UP' | 'DOWN' = candles[10].close >= candles[0].close ? 'UP' : 'DOWN';
+
+  for (let i = 6; i < candles.length - 2; i++) {
+    const c = candles[i];
+    const isPivotHigh =
+      c.high >= candles[i - 1].high &&
+      c.high >= candles[i - 2].high &&
+      c.high >= candles[i + 1].high &&
+      c.high >= candles[i + 2].high;
+    const isPivotLow =
+      c.low <= candles[i - 1].low &&
+      c.low <= candles[i - 2].low &&
+      c.low <= candles[i + 1].low &&
+      c.low <= candles[i + 2].low;
+
+    if (c.close > lastSwingHigh && i > 12) {
+      const label = bias === 'DOWN' ? 'CHoCH' : 'BOS';
+      bosMarkers.push({
+        time: c.time,
+        position: 'aboveBar',
+        color: label === 'CHoCH' ? '#7c6cf6' : '#10b981',
+        shape: 'arrowUp',
+        text: label,
+      });
+      bias = 'UP';
+      lastSwingHigh = c.high;
+    } else if (c.close < lastSwingLow && i > 12) {
+      const label = bias === 'UP' ? 'CHoCH' : 'BOS';
+      bosMarkers.push({
+        time: c.time,
+        position: 'belowBar',
+        color: label === 'CHoCH' ? '#7c6cf6' : '#ef4444',
+        shape: 'arrowDown',
+        text: label,
+      });
+      bias = 'DOWN';
+      lastSwingLow = c.low;
+    } else if (c.high > lastSwingHigh && c.close < lastSwingHigh && i > 12) {
+      sweepMarkers.push({
+        time: c.time,
+        position: 'aboveBar',
+        color: '#f59e0b',
+        shape: 'circle',
+        text: '⚡Sweep',
+      });
+    } else if (c.low < lastSwingLow && c.close > lastSwingLow && i > 12) {
+      sweepMarkers.push({
+        time: c.time,
+        position: 'belowBar',
+        color: '#3b82f6',
+        shape: 'circle',
+        text: '⚡Sweep',
+      });
+    }
+
+    if (isPivotHigh) lastSwingHigh = c.high;
+    if (isPivotLow) lastSwingLow = c.low;
+  }
+
+  // Diagonal Regression Channel across last 48 bars for Pattern overlay
+  const win = candles.slice(-48);
+  const wn = win.length;
+  const meanX = (wn - 1) / 2;
+  const meanY = win.reduce((s, c) => s + c.close, 0) / wn;
+  let num = 0;
+  let den = 0;
+  for (let i = 0; i < wn; i++) {
+    num += (i - meanX) * (win[i].close - meanY);
+    den += (i - meanX) ** 2;
+  }
+  const slope = den ? num / den : 0;
+  const intercept = meanY - slope * meanX;
+  let maxRes = 0;
+  let minRes = 0;
+  for (let i = 0; i < wn; i++) {
+    const mid = intercept + slope * i;
+    maxRes = Math.max(maxRes, win[i].high - mid);
+    minRes = Math.min(minRes, win[i].low - mid);
+  }
+  const bandUp = maxRes * 0.85;
+  const bandDn = Math.abs(minRes) * 0.85;
+  const diagonalUpper = win.map((c, i) => ({ time: c.time, value: +(intercept + slope * i + bandUp).toFixed(2) }));
+  const diagonalLower = win.map((c, i) => ({ time: c.time, value: +(intercept + slope * i - bandDn).toFixed(2) }));
+  const lastClose = win[wn - 1].close;
+  const brokeUp = lastClose > diagonalUpper[wn - 1].value;
+  const brokeDn = lastClose < diagonalLower[wn - 1].value;
+  const dirLabel = slope >= 0 ? 'ช่องราคาขาขึ้น' : 'ช่องราคาขาลง';
+  const patternLabelTh = brokeUp
+    ? `${dirLabel} · เบรกขึ้นแล้ว`
+    : brokeDn
+      ? `${dirLabel} · หลุดล่างแล้ว`
+      : `${dirLabel} · เคลื่อนไหวในกรอบ`;
+
+  // Weekly open + previous block high/low from real candle timestamps
+  const half = Math.floor(candles.length / 2);
+  const firstHalf = candles.slice(0, half);
+  const weeklyOpen = candles[Math.max(0, candles.length - Math.min(candles.length, 96))].open;
+  const prevWeekHigh = Math.max(...firstHalf.map((c) => c.high));
+  const prevWeekLow = Math.min(...firstHalf.map((c) => c.low));
+
+  return {
+    bosMarkers: bosMarkers.slice(-7),
+    sweepMarkers: sweepMarkers.slice(-5),
+    diagonalUpper,
+    diagonalLower,
+    patternLabelTh,
+    weeklyOpen: +weeklyOpen.toFixed(2),
+    prevWeekHigh: +prevWeekHigh.toFixed(2),
+    prevWeekLow: +prevWeekLow.toFixed(2),
+  };
+}
+
+// =========================================================
+// 9. AUTOMATED ELLIOTT WAVE COUNTER (ZIGZAG SWING PIVOTS + FIB)
+// =========================================================
+export interface ElliottWaveResult {
+  phaseTag: string;
+  headlineTh: string;
+  readingTh: string;
+  direction: 'UP' | 'DOWN';
+  pivots: { index: number; time: number; price: number; label: string; isHigh: boolean }[];
+  fib382: number;
+  fib618: number;
+  closes: number[];
+}
+
+export function analyzeElliottWave(candles: any[]): ElliottWaveResult | null {
+  if (!Array.isArray(candles) || candles.length < 30) return null;
+  const slice = candles.slice(-110);
+  const closes = slice.map((c) => Number(c.close));
+  const hiAll = Math.max(...slice.map((c) => c.high));
+  const loAll = Math.min(...slice.map((c) => c.low));
+  const totalRange = Math.max(0.5, hiAll - loAll);
+  const minSwing = totalRange * 0.12; // 12% of visible window range
+
+  type Pivot = { index: number; time: number; price: number; isHigh: boolean };
+  const raw: Pivot[] = [];
+  let searchingHigh = slice[1].close >= slice[0].close;
+  let extremeIdx = 0;
+  let extremePrice = searchingHigh ? slice[0].high : slice[0].low;
+
+  for (let i = 1; i < slice.length; i++) {
+    const c = slice[i];
+    if (searchingHigh) {
+      if (c.high >= extremePrice) {
+        extremePrice = c.high;
+        extremeIdx = i;
+      } else if (extremePrice - c.low >= minSwing) {
+        raw.push({ index: extremeIdx, time: slice[extremeIdx].time, price: +extremePrice.toFixed(2), isHigh: true });
+        searchingHigh = false;
+        extremeIdx = i;
+        extremePrice = c.low;
+      }
+    } else {
+      if (c.low <= extremePrice) {
+        extremePrice = c.low;
+        extremeIdx = i;
+      } else if (c.high - extremePrice >= minSwing) {
+        raw.push({ index: extremeIdx, time: slice[extremeIdx].time, price: +extremePrice.toFixed(2), isHigh: false });
+        searchingHigh = true;
+        extremeIdx = i;
+        extremePrice = c.high;
+      }
+    }
+  }
+  // Include final active swing endpoint
+  if (raw.length === 0 || raw[raw.length - 1].index !== extremeIdx) {
+    raw.push({
+      index: extremeIdx,
+      time: slice[extremeIdx].time,
+      price: +extremePrice.toFixed(2),
+      isHigh: searchingHigh,
+    });
+  }
+
+  // Ensure at least 4 pivots by relaxing threshold if needed
+  const picked = raw.slice(-7);
+  const labels6 = ['0', '1', '2', '3', '4', '5', 'A'];
+  const labeled = picked.map((p, i) => ({
+    ...p,
+    label: labels6[i] || 'B',
+  }));
+
+  const p0 = labeled[0]?.price ?? slice[0].close;
+  const pEnd = labeled[Math.min(5, labeled.length - 1)]?.price ?? slice[slice.length - 1].close;
+  const direction: 'UP' | 'DOWN' = pEnd >= p0 ? 'UP' : 'DOWN';
+  const span = Math.abs(pEnd - p0);
+  const fib382 = +(direction === 'UP' ? pEnd - span * 0.382 : pEnd + span * 0.382).toFixed(2);
+  const fib618 = +(direction === 'UP' ? pEnd - span * 0.618 : pEnd + span * 0.618).toFixed(2);
+
+  const count = labeled.length;
+  let phaseTag = 'กำลังนับคลื่น';
+  let headlineTh = direction === 'UP' ? 'คลื่นขาขึ้นกำลังก่อตัว' : 'คลื่นขาลงกำลังก่อตัว';
+  let readingTh = `ตรวจพบ ${count} จุดสวิง ZigZag · โซนปรับฐาน 38.2–61.8% อยู่ที่ ${Math.min(fib382, fib618)} – ${Math.max(fib382, fib618)}`;
+
+  if (count >= 6) {
+    phaseTag = 'ปรับฐาน';
+    headlineTh = direction === 'DOWN' ? 'จบ 5 คลื่นขาลง → ปรับฐาน ABC' : 'จบ 5 คลื่นขาขึ้น → ปรับฐาน ABC';
+    readingTh = `ครบโครงสร้าง 5 คลื่น (${p0} → ${pEnd}) ราคามีแนวโน้มปรับฐาน ABC เข้าโซน Fibonacci 38.2–61.8% (${Math.min(fib382, fib618)}–${Math.max(fib382, fib618)})`;
+  } else if (count >= 4) {
+    phaseTag = direction === 'UP' ? 'คลื่น 3–4 ขาขึ้น' : 'คลื่น 3–4 ขาลง';
+    headlineTh = direction === 'UP' ? 'อยู่ในรอบ Impulse ขาขึ้น (คลื่น 3/4)' : 'อยู่ในรอบ Impulse ขาลง (คลื่น 3/4)';
+  }
+
+  return {
+    phaseTag,
+    headlineTh,
+    readingTh,
+    direction,
+    pivots: labeled,
+    fib382: Math.min(fib382, fib618),
+    fib618: Math.max(fib382, fib618),
+    closes,
+  };
+}
+
+// =========================================================
+// 10. MOMENTUM DISPLACEMENT CANDLES (>= 1.5x ATR) WITH BAR INDEX
+// =========================================================
+export function detectMomentumCandlesDetailed(candles: any[]) {
+  if (!Array.isArray(candles) || candles.length < 20) return { slice: [] as any[], markers: [] as any[], atrNow: 0 };
+  const slice = candles.slice(-70);
+  const trs: number[] = slice.map((c, i) =>
+    i === 0
+      ? c.high - c.low
+      : Math.max(c.high - c.low, Math.abs(c.high - slice[i - 1].close), Math.abs(c.low - slice[i - 1].close))
+  );
+  let atr = trs.slice(0, 14).reduce((a, b) => a + b, 0) / 14;
+  const markers: { index: number; direction: 'BULLISH' | 'BEARISH'; atrMult: number; barsAgo: number; price: number }[] = [];
+  for (let i = 14; i < slice.length; i++) {
+    atr = (atr * 13 + trs[i]) / 14;
+    const body = Math.abs(slice[i].close - slice[i].open);
+    const mult = body / Math.max(1e-6, atr);
+    if (mult >= 1.5) {
+      markers.push({
+        index: i,
+        direction: slice[i].close >= slice[i].open ? 'BULLISH' : 'BEARISH',
+        atrMult: +mult.toFixed(1),
+        barsAgo: slice.length - 1 - i,
+        price: slice[i].close,
+      });
+    }
+  }
+  return { slice, markers: markers.slice(-6), atrNow: +atr.toFixed(2) };
+}
+

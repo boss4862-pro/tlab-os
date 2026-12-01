@@ -23,6 +23,7 @@ const FORBIDDEN_PATTERNS = [
   { label: 'Hardcoded Default API Secret', re: /tlab_live_boss_key_2026/i },
   { label: 'Competitor Name Leak (KuyTrade)', re: /kuytrade/i },
   { label: 'Competitor Rule Leak (kt-result)', re: /kt-result/i },
+  { label: 'Competitor Brand Leak (AI SIGNAL)', re: /\bAI SIGNAL\b/i },
   { label: 'Broker Mention (TMGM) in Public UI', re: /TMGM/i, allowIn: ['tlabStrategies.ts'] },
   { label: 'Forbidden Phrase (ดูแลพอร์ต)', re: /ดูแลพอร์ต/, allowIn: ['tlabStrategies.ts'] },
 ];
