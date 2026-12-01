@@ -9,6 +9,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import { apiPost } from '../api';
+import { buildTlabV308Strategies, pushPlanToAppsScript } from '../tlabStrategies';
 
 interface Props {
   termData: any;
@@ -23,7 +24,8 @@ interface Props {
 }
 
 const SUBTABS = [
-  { id: 'overview', label: 'ภาพรวม' },
+  { id: 'v308', label: 'กลยุทธ์ TLaB v3.08' },
+  { id: 'overview', label: 'ภาพรวม & Checklist' },
   { id: 'reversal', label: 'โซนกลับตัว AI' },
   { id: 'chart', label: 'กราฟ & เทคนิค' },
   { id: 'structure', label: 'โครงสร้าง & เทรนด์' },
@@ -447,6 +449,34 @@ export const GoldAnalysisPage: React.FC<Props> = ({
     setQueueResp(res);
   };
 
+  const v308Suite = buildTlabV308Strategies(termData, livePrice, liveQuote);
+
+  const copyPipeLine = async (line: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(line);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = line;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setTgStatus(`คัดลอกคำสั่ง ${label} สำหรับ MT5 EA v3.08 / Google Sheet เรียบร้อย ✓`);
+    setTimeout(() => setTgStatus(''), 3000);
+  };
+
+  const pushPlaybookToSheet = async (pb: any) => {
+    setTgStatus(`กำลังส่งแผน ${pb.code} เข้า Apps Script (Status=Pending)...`);
+    const res = await pushPlanToAppsScript(pb.v308_pipe_line, {
+      playbook: pb.code,
+      regime: v308Suite?.regime,
+      spot_price: spotNow,
+    });
+    setTgStatus(res.message);
+    setTimeout(() => setTgStatus(''), 4500);
+  };
+
   const allPatterns = smc.patterns?.items || [];
   const filteredPatterns = allPatterns.filter((p: any) => {
     if (patFilter === 'live') return p.detected_now;
@@ -462,7 +492,7 @@ export const GoldAnalysisPage: React.FC<Props> = ({
 
   return (
     <div className="stack-md">
-      {/* Exact 8 Sub-Tabs Bar */}
+      {/* Sub-Tabs Bar */}
       <div className="subtab-bar">
         {SUBTABS.map((t) => (
           <button
@@ -474,6 +504,129 @@ export const GoldAnalysisPage: React.FC<Props> = ({
           </button>
         ))}
       </div>
+
+      {/* ========================================================= */}
+      {/* SUBTAB 0: กลยุทธ์ TLaB v3.08 (4 Regimes + 5 Playbooks + CME Options) */}
+      {/* ========================================================= */}
+      {subtab === 'v308' && v308Suite && (
+        <div className="stack-md">
+          {/* Live 4-Regime + Weighted Directional Bias + Anti-Chase Banner */}
+          <div className="card-tint stack-sm">
+            <div className="row-between" style={{ flexWrap: 'wrap', gap: 12 }}>
+              <div>
+                <div className="wrap" style={{ marginBottom: 4 }}>
+                  <span
+                    className={`tag mono ${
+                      v308Suite.regime === 'REGIME_TREND'
+                        ? 'tag-green'
+                        : v308Suite.regime === 'REGIME_SHOCK'
+                          ? 'tag-red'
+                          : 'tag-gold'
+                    }`}
+                  >
+                    {v308Suite.regime}
+                  </span>
+                  <span className="tag tag-muted mono">SPOT {Number(spotNow).toFixed(2)}</span>
+                  <span className="tag tag-muted mono">H1 ATR ${v308Suite.h1_atr}</span>
+                  <span className="tag tag-muted mono">ADX {v308Suite.adx_h1}</span>
+                  <span className={`tag mono ${v308Suite.anti_chase_blocked ? 'tag-red' : 'tag-green'}`}>
+                    Anti-Chase (2.6×ATR): {v308Suite.anti_chase_blocked ? 'BLOCKED!' : 'CLEAR'}
+                  </span>
+                </div>
+                <div style={{ fontWeight: 800, fontSize: 16 }}>{v308Suite.regime_label_th}</div>
+                <div className="text-muted" style={{ fontSize: 12.5 }}>{v308Suite.regime_advice_th}</div>
+              </div>
+
+              {/* Weighted Directional Bias (GEMINI.md 200-Channel Model) */}
+              <div className="card-soft mono" style={{ minWidth: 270 }}>
+                <div className="row-between" style={{ fontSize: 11.5, marginBottom: 4 }}>
+                  <span className="text-green" style={{ fontWeight: 800 }}>BULL {v308Suite.bull_weight_pct}%</span>
+                  <span className="text-muted">Invalidation {v308Suite.invalidation_price}</span>
+                  <span className="text-red" style={{ fontWeight: 800 }}>BEAR {v308Suite.bear_weight_pct}%</span>
+                </div>
+                <div style={{ display: 'flex', height: 8, borderRadius: 999, overflow: 'hidden', background: 'var(--border)' }}>
+                  <div style={{ width: `${v308Suite.bull_weight_pct}%`, background: 'var(--green)' }} />
+                  <div style={{ width: `${v308Suite.bear_weight_pct}%`, background: 'var(--red)' }} />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {tgStatus && (
+            <div className="card-soft" style={{ fontSize: 12.5, borderColor: 'var(--gold)', fontWeight: 600 }}>
+              {tgStatus}
+            </div>
+          )}
+
+          {/* 5 TLaB v3.08 Playbooks + Institutional CME Options/GEX Strategies Grid */}
+          <div className="grid-2">
+            {v308Suite.playbooks.map((pb) => (
+              <div
+                key={pb.id}
+                className="card stack-sm"
+                style={{
+                  borderColor: pb.active_now ? 'var(--gold)' : 'var(--border)',
+                  boxShadow: pb.active_now ? '0 6px 24px rgba(245, 184, 0, 0.12)' : undefined,
+                }}
+              >
+                <div className="row-between" style={{ flexWrap: 'wrap', gap: 6 }}>
+                  <div className="wrap" style={{ gap: 6 }}>
+                    <span className={`tag mono ${pb.active_now ? 'tag-gold' : 'tag-muted'}`}>
+                      {pb.active_now ? '● ACTIVE NOW' : 'STANDBY'}
+                    </span>
+                    <span className="tag tag-ai mono">{pb.code}</span>
+                    <span className={`tag mono ${pb.side === 'Buy' ? 'tag-green' : 'tag-red'}`}>
+                      {pb.side.toUpperCase()} · {pb.confirm_mode}
+                    </span>
+                  </div>
+                  <span className="mono text-muted" style={{ fontSize: 11 }}>
+                    Risk {pb.risk_mult}× · BE +{pb.be_points}pt
+                  </span>
+                </div>
+
+                <div style={{ fontWeight: 800, fontSize: 15 }}>{pb.name_th}</div>
+                <div className="text-muted" style={{ fontSize: 12 }}>{pb.rationale_th}</div>
+
+                <div className="grid-4 mono" style={{ fontSize: 11.5 }}>
+                  <div className="card-soft" style={{ padding: '7px 8px' }}>
+                    <div className="text-muted" style={{ fontSize: 10 }}>Spot Zone</div>
+                    <strong>{pb.zone_low}–{pb.zone_high}</strong>
+                  </div>
+                  <div className="card-soft" style={{ padding: '7px 8px' }}>
+                    <div className="text-muted" style={{ fontSize: 10 }}>Stop Loss</div>
+                    <strong className="text-red">{pb.sl}</strong>
+                  </div>
+                  <div className="card-soft" style={{ padding: '7px 8px' }}>
+                    <div className="text-muted" style={{ fontSize: 10 }}>TP1 ({pb.rr_tp1}R)</div>
+                    <strong className="text-green">{pb.tp1}</strong>
+                  </div>
+                  <div className="card-soft" style={{ padding: '7px 8px' }}>
+                    <div className="text-muted" style={{ fontSize: 10 }}>TP2 / TP3</div>
+                    <strong className="text-green">{pb.tp2} / {pb.tp3}</strong>
+                  </div>
+                </div>
+
+                <div className="wrap" style={{ gap: 6, marginTop: 2 }}>
+                  <button
+                    className="pill active"
+                    style={{ fontSize: 11.5 }}
+                    onClick={() => copyPipeLine(pb.v308_pipe_line, pb.code)}
+                  >
+                    คัดลอกแถว v3.08 ({pb.code === 'PB_SWITCH' ? 'SWITCH|' : 'PLAN|'})
+                  </button>
+                  <button
+                    className="pill"
+                    style={{ fontSize: 11.5 }}
+                    onClick={() => pushPlaybookToSheet(pb)}
+                  >
+                    ส่งเข้า Apps Script (EA v3.08)
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ========================================================= */}
       {/* SUBTAB 1 & 2: ภาพรวม / โซนกลับตัว AI                      */}

@@ -38,8 +38,10 @@ export const OiWallPage: React.FC<Props> = ({
   onRefreshTerminal,
 }) => {
   const chartRef = useRef<HTMLDivElement | null>(null);
+  const tvContainerRef = useRef<HTMLDivElement | null>(null);
   const seriesRef = useRef<any>(null);
   const lastCandleRef = useRef<any>(null);
+  const [chartEngine, setChartEngine] = useState<'tlab_spot' | 'tradingview_oanda'>('tlab_spot');
   const [barMode, setBarMode] = useState<'live' | 'eod' | 'gex' | 'vol'>('live');
   const [selectedStrike, setSelectedStrike] = useState<number | null>(null);
   const [offsetInput, setOffsetInput] = useState<string>(() => String(getBrokerOffset()));
@@ -53,7 +55,53 @@ export const OiWallPage: React.FC<Props> = ({
     onRefreshTerminal?.();
   };
 
+  // Optional 1-Click Native TradingView OANDA:XAUUSD Live Spot Widget
   useEffect(() => {
+    if (chartEngine !== 'tradingview_oanda') return;
+    const container = tvContainerRef.current;
+    if (!container) return;
+    container.innerHTML = '';
+    const widgetId = `tlab_tv_oanda_${Date.now()}`;
+    const div = document.createElement('div');
+    div.id = widgetId;
+    div.style.width = '100%';
+    div.style.height = '430px';
+    container.appendChild(div);
+
+    const tvInterval = timeframe === 'M5' ? '5' : timeframe === 'H1' ? '60' : timeframe === 'H4' ? '240' : '15';
+    const mountWidget = () => {
+      const TV = (window as any).TradingView;
+      if (TV && TV.widget) {
+        new TV.widget({
+          autosize: true,
+          symbol: 'OANDA:XAUUSD',
+          interval: tvInterval,
+          timezone: 'Asia/Bangkok',
+          theme: theme === 'dark' ? 'dark' : 'light',
+          style: '1',
+          locale: 'th_TH',
+          toolbar_bg: theme === 'dark' ? '#111724' : '#ffffff',
+          enable_publishing: false,
+          hide_side_toolbar: false,
+          allow_symbol_change: true,
+          container_id: widgetId,
+        });
+      }
+    };
+
+    if ((window as any).TradingView) {
+      mountWidget();
+    } else {
+      const s = document.createElement('script');
+      s.src = 'https://s3.tradingview.com/tv.js';
+      s.async = true;
+      s.onload = mountWidget;
+      document.head.appendChild(s);
+    }
+  }, [chartEngine, timeframe, theme]);
+
+  useEffect(() => {
+    if (chartEngine !== 'tlab_spot') return;
     const el = chartRef.current;
     if (!el || !market?.candles?.length) return;
     const isDark = theme === 'dark';
@@ -119,6 +167,37 @@ export const OiWallPage: React.FC<Props> = ({
         axisLabelVisible: true,
         title: 'Gamma Flip',
       });
+      if (oiGex.max_pain?.cfd_price) {
+        cs.createPriceLine({
+          price: oiGex.max_pain.cfd_price,
+          color: '#10b981',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: `Max Pain (GC ${oiGex.max_pain.futures_strike})`,
+        });
+      }
+      // Plot top secondary OI strikes projected onto the Spot price axis
+      const secondaries = (oiGex.strikes || [])
+        .filter(
+          (s: any) =>
+            s.futures_strike !== oiGex.call_wall.futures_strike &&
+            s.futures_strike !== oiGex.put_wall.futures_strike &&
+            Math.abs(s.cfd_price - oiGex.spot_price) <= 85
+        )
+        .sort((a: any, b: any) => (b.call_oi + b.put_oi) - (a.call_oi + a.put_oi))
+        .slice(0, 2);
+      secondaries.forEach((s: any) => {
+        const isCallDom = s.call_oi >= s.put_oi;
+        cs.createPriceLine({
+          price: s.cfd_price,
+          color: isCallDom ? 'rgba(239,68,68,0.45)' : 'rgba(59,130,246,0.45)',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          axisLabelVisible: true,
+          title: `${isCallDom ? 'OI ต้านรอง' : 'OI รับรอง'} (GC ${s.futures_strike})`,
+        });
+      });
       if (oiGex.upper_1sd && oiGex.lower_1sd) {
         cs.createPriceLine({
           price: oiGex.upper_1sd,
@@ -168,11 +247,11 @@ export const OiWallPage: React.FC<Props> = ({
       ro.disconnect();
       chart.remove();
     };
-  }, [market, oiGex, asiaRange, theme]);
+  }, [chartEngine, market, oiGex, asiaRange, theme]);
 
   // Real-time tick-by-tick candle update with exact timeframe rollover & 1.5% glitch guard
   useEffect(() => {
-    if (!livePrice || !seriesRef.current || !lastCandleRef.current) return;
+    if (chartEngine !== 'tlab_spot' || !livePrice || !seriesRef.current || !lastCandleRef.current) return;
     const prev = lastCandleRef.current;
     // Glitch guard: never draw fake spike wicks from stale/bad tick
     if (Math.abs(livePrice - prev.close) / Math.max(1, prev.close) > 0.015) return;
@@ -203,7 +282,7 @@ export const OiWallPage: React.FC<Props> = ({
     } catch {
       // ignore if chart unmounted
     }
-  }, [livePrice, timeframe]);
+  }, [chartEngine, livePrice, timeframe]);
 
   if (!oiGex) {
     return <div className="card text-muted">กำลังโหลดข้อมูลกำแพง CME Gold Options OI &amp; GEX...</div>;
@@ -253,19 +332,32 @@ export const OiWallPage: React.FC<Props> = ({
         <div className="row-between" style={{ flexWrap: 'wrap' }}>
           <div className="wrap">
             <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
-              กราฟ Spot ทองคำกับกำแพง CME OI &amp; GEX (หัก Basis จริงอัตโนมัติ)
+              กราฟ Spot ทองคำ (OANDA:XAUUSD) กับกำแพง CME OI &amp; GEX
             </h1>
             <span className="tag tag-green mono">
               <span className="dot" style={{ background: 'var(--green)' }} />
-              XAUUSD SPOT {spotNow.toFixed(2)}
+              SPOT {spotNow.toFixed(2)}
             </span>
-            <span className="tag tag-muted mono">{expiryMode.toUpperCase()} · {timeframe}</span>
+            <span className="tag tag-muted mono">{liveQuote?.source || market?.source || 'OANDA:XAUUSD Spot'}</span>
             <span className={`tag ${oiGex.dealer_regime === 'POSITIVE_GAMMA' ? 'tag-green' : 'tag-red'}`}>
               {oiGex.dealer_regime === 'POSITIVE_GAMMA' ? 'Positive GEX (คุมกรอบ)' : 'Negative GEX (เร่งเทรนด์)'}
             </span>
           </div>
 
           <div className="wrap" style={{ gap: 6 }}>
+            <button
+              className={`pill ${chartEngine === 'tlab_spot' ? 'active' : ''}`}
+              onClick={() => setChartEngine('tlab_spot')}
+            >
+              กราฟ Spot + เส้นกำแพง OI
+            </button>
+            <button
+              className={`pill ${chartEngine === 'tradingview_oanda' ? 'active' : ''}`}
+              onClick={() => setChartEngine('tradingview_oanda')}
+            >
+              TradingView OANDA สด
+            </button>
+            <span className="text-muted">|</span>
             {[
               { id: 'live', label: 'OI ตอนนี้' },
               { id: 'eod', label: 'OI สิ้นวัน' },
@@ -440,7 +532,11 @@ export const OiWallPage: React.FC<Props> = ({
               background: 'var(--chart-bg)',
             }}
           >
-            <div ref={chartRef} style={{ width: '100%', height: 430 }} />
+            {chartEngine === 'tlab_spot' ? (
+              <div ref={chartRef} style={{ width: '100%', height: 430 }} />
+            ) : (
+              <div ref={tvContainerRef} style={{ width: '100%', height: 430 }} />
+            )}
 
             {/* Right-Attached Interactive CME OI / GEX Horizontal Histogram Ladder */}
             <div

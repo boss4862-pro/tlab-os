@@ -7,14 +7,15 @@ import { GoldAnalysisPage } from './components/GoldAnalysisPage';
 import { MarketComparePage } from './components/MarketComparePage';
 import { JournalPage } from './components/JournalPage';
 import { McpQuantPage } from './components/McpQuantPage';
+import { TlabEcosystemHub } from './components/TlabEcosystemHub';
 import { BossCopilotDrawer } from './components/BossCopilotDrawer';
 
-type PageKey = 'analysis' | 'oi' | 'market' | 'journal' | 'mcp';
+type PageKey = 'analysis' | 'oi' | 'market' | 'journal' | 'mcp' | 'studio';
 
 export function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [page, setPage] = useState<PageKey>('oi');
-  const [analysisSubtab, setAnalysisSubtab] = useState('chart');
+  const [analysisSubtab, setAnalysisSubtab] = useState('v308');
   const [symbol, setSymbol] = useState('XAUUSD');
   const [timeframe, setTimeframe] = useState('M15');
   const [expiryMode, setExpiryMode] = useState('all');
@@ -62,6 +63,7 @@ export function App() {
   const vix = xau?.vix ?? gm?.vix;
   const silver = xau?.silver ?? gm?.silver;
   const gsr = xau?.gold_silver_ratio ?? gm?.gold_silver_ratio;
+  const thaiGold = xau?.thai_gold ?? gm?.thai_gold;
   const macroBias = xau?.macro_bias ?? gm?.macro_bias;
   const killzone = termData?.killzone;
   const adr = termData?.adr;
@@ -87,28 +89,31 @@ export function App() {
 
           <nav className="nav-links" aria-label="TLaB OS Workspace">
             <button className={`nav-item ${page === 'oi' ? 'active' : ''}`} onClick={() => setPage('oi')}>
-              ระบบ OI &amp; GEX
+              OI &amp; GEX
             </button>
             <button
               className={`nav-item ${page === 'analysis' && analysisSubtab !== 'patterns' ? 'active' : ''}`}
-              onClick={() => { setPage('analysis'); setAnalysisSubtab('chart'); }}
+              onClick={() => { setPage('analysis'); setAnalysisSubtab('v308'); }}
             >
-              กราฟ &amp; วิเคราะห์ทอง
+              กลยุทธ์ v3.08 &amp; กราฟ
             </button>
             <button
               className={`nav-item ${page === 'analysis' && analysisSubtab === 'patterns' ? 'active' : ''}`}
               onClick={() => { setPage('analysis'); setAnalysisSubtab('patterns'); }}
             >
-              รูปแบบกราฟ 25 แบบ
+              25 แพตเทิร์น
             </button>
             <button className={`nav-item ${page === 'market' ? 'active' : ''}`} onClick={() => setPage('market')}>
               ตลาด &amp; ข่าวแรง
             </button>
             <button className={`nav-item ${page === 'journal' ? 'active' : ''}`} onClick={() => setPage('journal')}>
-              บันทึกเทรด &amp; คุมพอร์ต
+              พอร์ต &amp; Firewall
             </button>
             <button className={`nav-item ${page === 'mcp' ? 'active' : ''}`} onClick={() => setPage('mcp')}>
-              Quant, Backtest &amp; ตัวเชื่อม
+              Quant &amp; Backtest
+            </button>
+            <button className={`nav-item ${page === 'studio' ? 'active' : ''}`} onClick={() => setPage('studio')}>
+              TLaB Studio &amp; เชื่อมระบบ
             </button>
           </nav>
 
@@ -122,7 +127,7 @@ export function App() {
                 background: xauDir === 'up' ? 'var(--green-soft)' : xauDir === 'down' ? 'var(--red-soft)' : 'var(--surface)',
                 transition: 'all 0.15s ease',
               }}
-              title={xau?.bid && xau?.ask ? `Bid ${xau.bid} / Ask ${xau.ask} (${xau.source || 'Spot'})` : 'Real-Time XAU/USD Spot'}
+              title={xau?.bid && xau?.ask ? `Bid ${xau.bid} / Ask ${xau.ask} (${xau.source || 'OANDA:XAUUSD Spot'})` : 'Real-Time XAU/USD Spot'}
             >
               <span className="dot" style={{ background: xauDir === 'down' ? 'var(--red)' : 'var(--green)' }} />
               <span>XAU SPOT</span>
@@ -137,7 +142,7 @@ export function App() {
             <button
               className="icon-circle"
               onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-              title="สลับโหมดสว่าง/มืด"
+              title="สลับโหมดสว่าง / Noir Dark"
             >
               {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
             </button>
@@ -145,19 +150,26 @@ export function App() {
         </div>
       </header>
 
-      {/* Institutional Gold Macro, Real Futures–Spot Basis & Killzone Strip */}
+      {/* Institutional Gold Macro, Real Futures–Spot Basis, Thai Gold & Killzone Strip */}
       <div className="macro-strip">
         <div className="macro-strip-inner mono">
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             {futuresGc && (
               <span className="macro-chip" title="COMEX Gold Futures หน้าปัจจุบันเทียบกับ XAU/USD Spot">
-                <span className="text-muted">COMEX GC1!</span>
+                <span className="text-muted">GC1!</span>
                 <strong>{Number(futuresGc).toFixed(2)}</strong>
                 {liveBasis !== undefined && liveBasis !== null && (
                   <span className="text-gold" style={{ fontWeight: 700 }}>
                     Basis {Number(liveBasis) >= 0 ? `+${Number(liveBasis).toFixed(2)}` : Number(liveBasis).toFixed(2)}
                   </span>
                 )}
+              </span>
+            )}
+            {thaiGold && (
+              <span className="macro-chip" title={`ทองคำแท่งไทย 96.5% สมาคมค้าทองคำ (${thaiGold.update_time}) · ทุก $10 ≈ ${thaiGold.baht_per_10usd} บ.`}>
+                <span className="text-muted">ทองไทย</span>
+                <strong style={{ color: 'var(--gold)' }}>{thaiGold.bar_sell}</strong>
+                <span className="text-muted">บ.</span>
               </span>
             )}
             {dxy && (
@@ -170,12 +182,9 @@ export function App() {
               </span>
             )}
             {us10y && (
-              <span className="macro-chip" title="US 10-Year Yield (บอนด์ยีลด์ลด = บวกต่อทองคำ)">
+              <span className="macro-chip" title="US 10-Year Yield">
                 <span className="text-muted">US10Y</span>
                 <strong>{Number(us10y.price).toFixed(2)}%</strong>
-                <span className={us10y.change_pct <= 0 ? 'text-green' : 'text-red'}>
-                  {us10y.change_pct >= 0 ? '+' : ''}{us10y.change_pct}%
-                </span>
               </span>
             )}
             {vix && (
@@ -193,7 +202,7 @@ export function App() {
             )}
             {macroBias && (
               <span className={`tag ${macroBias === 'BULLISH' ? 'tag-green' : macroBias === 'BEARISH' ? 'tag-red' : 'tag-muted'}`} style={{ fontSize: 10.5 }}>
-                {macroBias === 'BULLISH' ? 'Macro หนุนทอง ↑' : macroBias === 'BEARISH' ? 'Macro กดดันทอง ↓' : 'Macro ทรงตัว'}
+                {macroBias === 'BULLISH' ? 'Macro หนุน ↑' : macroBias === 'BEARISH' ? 'Macro กด ↓' : 'Macro กลาง'}
               </span>
             )}
           </div>
@@ -201,7 +210,7 @@ export function App() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             {killzone && (
               <span
-                className={`macro-chip`}
+                className="macro-chip"
                 style={{
                   borderColor: killzone.active ? 'var(--gold)' : 'var(--border)',
                   background: killzone.active ? 'var(--gold-soft)' : 'var(--surface)',
@@ -266,6 +275,7 @@ export function App() {
         {page === 'market' && <MarketComparePage symbol={symbol} />}
         {page === 'journal' && <JournalPage />}
         {page === 'mcp' && <McpQuantPage symbol={symbol} timeframe={timeframe} />}
+        {page === 'studio' && <TlabEcosystemHub termData={termData} livePrice={quotes.XAUUSD?.price} liveQuote={quotes.XAUUSD} />}
       </main>
 
       <BossCopilotDrawer termData={termData} symbol={symbol} livePrice={quotes[symbol]?.price} />

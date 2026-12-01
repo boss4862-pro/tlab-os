@@ -236,9 +236,9 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe }) => {
 
           <div className="wrap">
             {[
-              { id: 'london_sweep_fvg', l: 'Liquidity Sweep + EMA' },
-              { id: 'gex_breakout', l: '12-Bar Momentum Breakout' },
-              { id: 'oi_wall_fade', l: 'RSI Mean-Reversion Fade' },
+              { id: 'london_sweep_fvg', l: 'PB_M15: Asia Sweep + FVG' },
+              { id: 'gex_breakout', l: 'PB_SWITCH: Breakout Phase 2' },
+              { id: 'oi_wall_fade', l: 'PB_RANGE: OI Wall Pinbar Fade' },
             ].map((p) => (
               <button
                 key={p.id}
@@ -248,6 +248,18 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe }) => {
                 {p.l}
               </button>
             ))}
+            <button
+              className="pill"
+              onClick={() => { setCustomPrompt('PB_TREND EMA pullback 2.2R'); runBacktest('london_sweep_fvg', 'PB_TREND EMA pullback 2.2R'); }}
+            >
+              PB_TREND: H1 Pullback (2.2R)
+            </button>
+            <button
+              className="pill"
+              onClick={() => { setCustomPrompt('PB_RECLAIM sweep fade 2.5R'); runBacktest('oi_wall_fade', 'PB_RECLAIM sweep fade 2.5R'); }}
+            >
+              PB_RECLAIM: Gamma Flip Reclaim (2.5R)
+            </button>
           </div>
 
           <div style={{ display: 'flex', gap: 8 }}>

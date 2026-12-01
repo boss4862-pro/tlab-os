@@ -117,6 +117,10 @@ async def fetch_live_quotes() -> dict[str, dict[str, Any]]:
     xau_q["vix"] = macro.get("vix")
     xau_q["silver"] = macro.get("silver")
     xau_q["gold_silver_ratio"] = macro.get("gold_silver_ratio")
+    xau_q["usdthb"] = macro.get("usdthb")
+    xau_q["thai_gold"] = macro.get("thai_gold")
+    xau_q["spot_atr_h1"] = macro.get("spot_atr_h1")
+    xau_q["spot_adx_h1"] = macro.get("spot_adx_h1")
     xau_q["macro_bias"] = macro.get("macro_bias")
     xau_q["macro_verdict_th"] = macro.get("macro_verdict_th")
     xau_q["ts"] = int(time.time() * 1000)
@@ -130,6 +134,33 @@ async def fetch_live_quotes() -> dict[str, dict[str, Any]]:
     return _cache_set("live_quotes_all", quotes)
 
 
+async def fetch_thai_gold_live() -> dict[str, Any] | None:
+    cached = _cache_get("thai_gold_latest", ttl=60.0)
+    if cached is not None:
+        return cached
+    try:
+        async with httpx.AsyncClient(timeout=5.0, headers=HEADERS) as client:
+            r = await client.get("https://api.chnwt.dev/thai-gold-api/latest")
+            if r.status_code == 200:
+                resp = r.json().get("response", {})
+                gb = resp.get("price", {}).get("gold_bar", {})
+                go = resp.get("price", {}).get("gold", {})
+                if gb:
+                    data = {
+                        "bar_buy": str(gb.get("buy", "—")),
+                        "bar_sell": str(gb.get("sell", "—")),
+                        "ornament_buy": str(go.get("buy", "—")),
+                        "ornament_sell": str(go.get("sell", "—")),
+                        "update_date": str(resp.get("update_date", "")),
+                        "update_time": str(resp.get("update_time", "")),
+                        "baht_per_10usd": 160,
+                    }
+                    return _cache_set("thai_gold_latest", data)
+    except Exception:
+        pass
+    return None
+
+
 async def fetch_global_macro_spot() -> dict[str, Any]:
     cached = _cache_get("tv_global_macro_spot", ttl=2.0)
     if cached is not None:
@@ -138,6 +169,10 @@ async def fetch_global_macro_spot() -> dict[str, Any]:
         "spot_xau": None,
         "futures_gc": None,
         "real_basis": None,
+        "usdthb": 33.85,
+        "thai_gold": await fetch_thai_gold_live(),
+        "spot_atr_h1": None,
+        "spot_adx_h1": None,
         "dxy": {"price": 104.35, "change_pct": 0.0},
         "us10y": {"price": 4.50, "change_pct": 0.0},
         "vix": {"price": 18.0, "change_pct": 0.0},
@@ -151,17 +186,30 @@ async def fetch_global_macro_spot() -> dict[str, Any]:
             r = await client.post(
                 "https://scanner.tradingview.com/global/scan",
                 json={
-                    "symbols": {"tickers": ["OANDA:XAUUSD", "TVC:GOLD", "COMEX:GC1!", "TVC:DXY", "TVC:US10Y", "TVC:VIX", "TVC:SILVER"], "query": {"types": []}},
-                    "columns": ["close", "change", "high", "low", "open"],
+                    "symbols": {"tickers": ["OANDA:XAUUSD", "FOREXCOM:XAUUSD", "TVC:GOLD", "COMEX:GC1!", "FX_IDC:USDTHB", "TVC:DXY", "TVC:US10Y", "TVC:VIX", "TVC:SILVER"], "query": {"types": []}},
+                    "columns": ["close", "change", "high", "low", "open", "ATR|60", "ADX|60"],
                 },
             )
             if r.status_code == 200:
                 rows = {row["s"]: row["d"] for row in r.json().get("data", []) if row.get("d")}
-                spot_row = rows.get("OANDA:XAUUSD") if (rows.get("OANDA:XAUUSD") and rows["OANDA:XAUUSD"][0]) else rows.get("TVC:GOLD")
+                spot_row = (
+                    rows.get("OANDA:XAUUSD")
+                    if (rows.get("OANDA:XAUUSD") and rows["OANDA:XAUUSD"][0])
+                    else (rows.get("FOREXCOM:XAUUSD") if (rows.get("FOREXCOM:XAUUSD") and rows["FOREXCOM:XAUUSD"][0]) else rows.get("TVC:GOLD"))
+                )
                 if spot_row and spot_row[0]:
                     out["spot_xau"] = round(float(spot_row[0]), 2)
+                    if len(spot_row) > 6:
+                        if spot_row[5]:
+                            out["spot_atr_h1"] = round(float(spot_row[5]), 2)
+                        if spot_row[6]:
+                            out["spot_adx_h1"] = round(float(spot_row[6]), 1)
                 if "COMEX:GC1!" in rows and rows["COMEX:GC1!"][0]:
                     out["futures_gc"] = round(float(rows["COMEX:GC1!"][0]), 2)
+                if "FX_IDC:USDTHB" in rows and rows["FX_IDC:USDTHB"][0]:
+                    out["usdthb"] = round(float(rows["FX_IDC:USDTHB"][0]), 3)
+                    if out["thai_gold"]:
+                        out["thai_gold"]["baht_per_10usd"] = round(10 * out["usdthb"] * 0.473)
                 if out["spot_xau"] and out["futures_gc"]:
                     out["real_basis"] = round(out["futures_gc"] - out["spot_xau"], 2)
                 for key, sym in [("dxy", "TVC:DXY"), ("us10y", "TVC:US10Y"), ("vix", "TVC:VIX"), ("silver", "TVC:SILVER")]:

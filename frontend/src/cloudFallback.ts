@@ -12,8 +12,10 @@ const LS_AGENTS = 'tlab_real_agents_v2';
 const LS_PLANS = 'tlab_real_plans_v2';
 const LS_PRESET = 'tlab_real_preset_v2';
 const LS_TG = 'tlab_real_tg_v2';
+const LS_ECOSYSTEM = 'tlab_ecosystem_cfg_v1';
 
 const PRESETS: Record<string, any> = {
+  tlab_v308_live: { name: 'TLAB v3.08 Live (TMGM)', account_balance: 10000, max_risk_per_trade_pct: 1.0, daily_dd_limit_pct: 3.0, max_dd_limit_pct: 8.0, max_consecutive_losses: 3, news_blackout_minutes: 10, max_gold_spread_points: 80, max_concurrent_risk_pct: 2.5, max_trades_per_day: 6, max_scalp_per_day: 2 },
   ftmo_100k: { name: 'FTMO $100,000', account_balance: 100000, max_risk_per_trade_pct: 1.0, daily_dd_limit_pct: 5.0, max_dd_limit_pct: 10.0, max_consecutive_losses: 3, news_blackout_minutes: 5, max_gold_spread_points: 35 },
   fundednext_50k: { name: 'FundedNext $50,000', account_balance: 50000, max_risk_per_trade_pct: 0.8, daily_dd_limit_pct: 5.0, max_dd_limit_pct: 10.0, max_consecutive_losses: 3, news_blackout_minutes: 5, max_gold_spread_points: 30 },
   fivepercenters_20k: { name: 'The5ers $20,000', account_balance: 20000, max_risk_per_trade_pct: 1.0, daily_dd_limit_pct: 5.0, max_dd_limit_pct: 10.0, max_consecutive_losses: 2, news_blackout_minutes: 3, max_gold_spread_points: 30 },
@@ -41,6 +43,40 @@ export function setBrokerOffset(val: number): void {
   cachedBasisXauVsPaxg = null;
 }
 
+export interface EcosystemConfig {
+  apps_script_url: string;
+  webhook_secret: string;
+  github_pat: string;
+  telegram_chat_id: string;
+  mt5_account_label: string;
+}
+
+export function getEcosystemConfig(): EcosystemConfig {
+  return readLS<EcosystemConfig>(LS_ECOSYSTEM, {
+    apps_script_url: '',
+    webhook_secret: '',
+    github_pat: '',
+    telegram_chat_id: '521501344',
+    mt5_account_label: 'TMGM Live (EA v3.08)',
+  });
+}
+
+export function saveEcosystemConfig(cfg: Partial<EcosystemConfig>): EcosystemConfig {
+  const next = { ...getEcosystemConfig(), ...cfg };
+  writeLS(LS_ECOSYSTEM, next);
+  return next;
+}
+
+export interface ThaiGoldLive {
+  bar_buy: string;
+  bar_sell: string;
+  ornament_buy: string;
+  ornament_sell: string;
+  update_date: string;
+  update_time: string;
+  baht_per_10usd: number;
+}
+
 export interface GlobalMacroSpot {
   price: number;
   bid: number;
@@ -49,6 +85,11 @@ export interface GlobalMacroSpot {
   source: string;
   futures_gc: number | null;
   real_basis: number;
+  usdthb: number;
+  thai_gold: ThaiGoldLive | null;
+  spot_bars?: Record<string, { open: number; high: number; low: number; close: number }>;
+  spot_adx_h1?: number;
+  spot_atr_h1?: number;
   dxy: { price: number; change_pct: number };
   us10y: { price: number; change_pct: number };
   vix: { price: number; change_pct: number };
@@ -61,6 +102,7 @@ export interface GlobalMacroSpot {
 
 let cachedSpotXau: GlobalMacroSpot | null = null;
 let cachedBasisXauVsPaxg: number | null = null;
+let cachedThaiGold: { data: ThaiGoldLive; ts: number } | null = null;
 
 export function getCachedXauBasis(): number | null {
   return cachedBasisXauVsPaxg;
@@ -70,24 +112,61 @@ export function setCachedXauBasis(basis: number): void {
   cachedBasisXauVsPaxg = basis;
 }
 
+export async function fetchThaiGoldLive(): Promise<ThaiGoldLive | null> {
+  if (cachedThaiGold && Date.now() - cachedThaiGold.ts < 60000) {
+    return cachedThaiGold.data;
+  }
+  try {
+    const r = await fetch('https://api.chnwt.dev/thai-gold-api/latest');
+    if (r.ok) {
+      const j = await r.json();
+      const resp = j?.response;
+      if (resp?.price?.gold_bar) {
+        const data: ThaiGoldLive = {
+          bar_buy: String(resp.price.gold_bar.buy || '—'),
+          bar_sell: String(resp.price.gold_bar.sell || '—'),
+          ornament_buy: String(resp.price.gold?.buy || '—'),
+          ornament_sell: String(resp.price.gold?.sell || '—'),
+          update_date: String(resp.update_date || ''),
+          update_time: String(resp.update_time || ''),
+          baht_per_10usd: 160,
+        };
+        cachedThaiGold = { data, ts: Date.now() };
+        return data;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return cachedThaiGold?.data ?? null;
+}
+
 export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalMacroSpot | null> {
   if (cachedSpotXau && Date.now() - cachedSpotXau.ts < maxAgeMs) {
     return cachedSpotXau;
   }
   const brokerAdj = getBrokerOffset();
+  const thaiGoldPromise = fetchThaiGoldLive();
 
-  // Primary: Single CORS-verified global scan for exact OANDA:XAUUSD Spot CLOSE (NOT stale bid/ask!)
-  // PLUS real COMEX:GC1! Gold Futures (for exact Futures-Spot Basis!) + DXY + US10Y + VIX + SILVER!
+  // Primary: CORS-Simple POST (Content-Type: text/plain avoids OPTIONS preflight block on TradingView!)
+  // Fetches EXACT live OANDA:XAUUSD Spot close + real M5/M15/H1/H4 OHLC + COMEX:GC1! + USDTHB + DXY + US10Y + VIX + SILVER!
   try {
     const r = await fetch('https://scanner.tradingview.com/global/scan', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({
         symbols: {
-          tickers: ['OANDA:XAUUSD', 'TVC:GOLD', 'COMEX:GC1!', 'TVC:DXY', 'TVC:US10Y', 'TVC:VIX', 'TVC:SILVER'],
+          tickers: ['OANDA:XAUUSD', 'FOREXCOM:XAUUSD', 'TVC:GOLD', 'COMEX:GC1!', 'FX_IDC:USDTHB', 'TVC:DXY', 'TVC:US10Y', 'TVC:VIX', 'TVC:SILVER'],
           query: { types: [] },
         },
-        columns: ['close', 'change', 'high', 'low', 'open'],
+        columns: [
+          'close', 'change', 'high', 'low', 'open',
+          'open|5', 'high|5', 'low|5', 'close|5',
+          'open|15', 'high|15', 'low|15', 'close|15',
+          'open|60', 'high|60', 'low|60', 'close|60',
+          'open|240', 'high|240', 'low|240', 'close|240',
+          'ATR|60', 'ADX|60',
+        ],
       }),
     });
     if (r.ok) {
@@ -96,14 +175,28 @@ export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalM
       (j?.data || []).forEach((row: any) => {
         if (row?.s && row?.d) map[row.s] = row.d;
       });
-      const spotRow = map['OANDA:XAUUSD']?.[0] > 500 ? map['OANDA:XAUUSD'] : map['TVC:GOLD'];
-      const spotSrc = map['OANDA:XAUUSD']?.[0] > 500 ? 'OANDA:XAUUSD Spot' : 'TVC:GOLD Spot';
+      const spotKey = map['OANDA:XAUUSD']?.[0] > 500 ? 'OANDA:XAUUSD' : map['FOREXCOM:XAUUSD']?.[0] > 500 ? 'FOREXCOM:XAUUSD' : 'TVC:GOLD';
+      const spotRow = map[spotKey];
       if (spotRow && Number(spotRow[0]) > 500) {
         const rawSpot = Number(spotRow[0]);
         const spotPrice = +(rawSpot + brokerAdj).toFixed(2);
         const chg = +(Number(spotRow[1] || 0)).toFixed(2);
         const gcFut = map['COMEX:GC1!']?.[0] > 500 ? +Number(map['COMEX:GC1!'][0]).toFixed(2) : null;
         const realBasis = gcFut ? +(gcFut - spotPrice).toFixed(2) : +(spotPrice * 0.0062).toFixed(2);
+        const usdthb = +(Number(map['FX_IDC:USDTHB']?.[0] || 33.85)).toFixed(3);
+
+        const mkBar = (oIdx: number) => {
+          const o = Number(spotRow[oIdx]), h = Number(spotRow[oIdx + 1]), l = Number(spotRow[oIdx + 2]), c = Number(spotRow[oIdx + 3]);
+          if (o > 500 && h > 500 && l > 500 && c > 500) {
+            return { open: +(o + brokerAdj).toFixed(2), high: +(h + brokerAdj).toFixed(2), low: +(l + brokerAdj).toFixed(2), close: +(c + brokerAdj).toFixed(2) };
+          }
+          return null;
+        };
+        const spot_bars: Record<string, { open: number; high: number; low: number; close: number }> = {};
+        const b5 = mkBar(5); if (b5) spot_bars.M5 = b5;
+        const b15 = mkBar(9); if (b15) spot_bars.M15 = b15;
+        const b60 = mkBar(13); if (b60) spot_bars.H1 = b60;
+        const b240 = mkBar(17); if (b240) spot_bars.H4 = b240;
 
         const dxy = { price: +(Number(map['TVC:DXY']?.[0] || 104.3)).toFixed(3), change_pct: +(Number(map['TVC:DXY']?.[1] || 0)).toFixed(2) };
         const us10y = { price: +(Number(map['TVC:US10Y']?.[0] || 4.5)).toFixed(3), change_pct: +(Number(map['TVC:US10Y']?.[1] || 0)).toFixed(2) };
@@ -111,7 +204,6 @@ export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalM
         const silver = { price: +(Number(map['TVC:SILVER']?.[0] || 38.0)).toFixed(2), change_pct: +(Number(map['TVC:SILVER']?.[1] || 0)).toFixed(2) };
         const gsr = silver.price > 0 ? +(spotPrice / silver.price).toFixed(2) : 83.5;
 
-        // Macro Tailwind/Headwind score for Gold: DXY down + US10Y down + Silver up + VIX up = Bullish Gold
         let score = 0;
         if (dxy.change_pct < -0.05) score += 1; else if (dxy.change_pct > 0.1) score -= 1;
         if (us10y.change_pct < -0.2) score += 1; else if (us10y.change_pct > 0.3) score -= 1;
@@ -126,14 +218,22 @@ export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalM
               ? 'Macro Headwind (กดดันทองคำ — DXY หรือ US10Y แข็งตัว)'
               : 'Macro Mixed (ปัจจัยมหภาคทรงตัว — โฟกัสกำแพง OI & โครงสร้าง)';
 
+        const thaiGold = await thaiGoldPromise;
+        if (thaiGold) thaiGold.baht_per_10usd = Math.round(10 * usdthb * 0.473);
+
         cachedSpotXau = {
           price: spotPrice,
           bid: +(spotPrice - 0.12).toFixed(2),
           ask: +(spotPrice + 0.12).toFixed(2),
           change: chg,
-          source: brokerAdj !== 0 ? `${spotSrc} (${brokerAdj > 0 ? '+' : ''}${brokerAdj})` : spotSrc,
+          source: brokerAdj !== 0 ? `${spotKey} Spot (${brokerAdj > 0 ? '+' : ''}${brokerAdj})` : `${spotKey} Spot Live`,
           futures_gc: gcFut,
           real_basis: realBasis,
+          usdthb,
+          thai_gold: thaiGold,
+          spot_bars,
+          spot_atr_h1: Number(spotRow[21]) > 0 ? +Number(spotRow[21]).toFixed(2) : undefined,
+          spot_adx_h1: Number(spotRow[22]) > 0 ? +Number(spotRow[22]).toFixed(1) : undefined,
           dxy,
           us10y,
           vix,
@@ -147,8 +247,49 @@ export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalM
       }
     }
   } catch {
+    // failover to Kitco Spot
+  }
+
+  // Secondary Independent Real Spot Failover: Kitco Live Spot XAU/USD (ACAO: *)
+  try {
+    const kr = await fetch('https://proxy.kitco.com/getPM?symbol=AU&currency=USD&unit=ounce');
+    if (kr.ok) {
+      const txt = (await kr.text()).trim();
+      const parts = txt.split(',');
+      // Format: AU,USD,OUNCE,timestamp,bid,mid,ask,chg,chgPct,low,high
+      const bid = parseFloat(parts[4]);
+      const mid = parseFloat(parts[5]);
+      const ask = parseFloat(parts[6]);
+      const chgPct = parseFloat(parts[8]) || 0;
+      if (mid > 500) {
+        const spotPrice = +(mid + brokerAdj).toFixed(2);
+        const thaiGold = await thaiGoldPromise;
+        cachedSpotXau = {
+          price: spotPrice,
+          bid: +(bid + brokerAdj).toFixed(2),
+          ask: +(ask + brokerAdj).toFixed(2),
+          change: +chgPct.toFixed(2),
+          source: 'Kitco XAU/USD Spot Live',
+          futures_gc: null,
+          real_basis: +(spotPrice * 0.0062).toFixed(2),
+          usdthb: 33.85,
+          thai_gold: thaiGold,
+          dxy: { price: 104.35, change_pct: 0 },
+          us10y: { price: 4.5, change_pct: 0 },
+          vix: { price: 18.0, change_pct: 0 },
+          silver: { price: 38.0, change_pct: 0 },
+          gold_silver_ratio: 83.5,
+          macro_verdict_th: 'อ้างอิงราคา Spot สดจาก Kitco',
+          macro_bias: 'NEUTRAL',
+          ts: Date.now(),
+        };
+        return cachedSpotXau;
+      }
+    }
+  } catch {
     // ignore
   }
+
   return cachedSpotXau;
 }
 
@@ -200,9 +341,33 @@ export async function fetchLiveCandlesBrowser(symbol: string, tf: string, limit 
   const bitgetInt = ({ M5: '5min', M15: '15min', H1: '1h', H4: '4h' } as any)[tf] || '15min';
   const okxInt = ({ M5: '5m', M15: '15m', H1: '1H', H4: '4H' } as any)[tf] || '15m';
 
-  const realSpotXau = sym === 'XAUUSD' ? await fetchRealSpotXau() : null;
+  const spotDetail = sym === 'XAUUSD' ? await fetchRealSpotXauDetailed(1000) : null;
+  const realSpotXau = spotDetail?.price ?? null;
+  const liveSpotBar = spotDetail?.spot_bars?.[tf];
 
-  // Layer 1: Binance Vision CDN (ACAO: *)
+  const snapToRealSpot = (candles: any[], lastRaw: number) => {
+    if (sym !== 'XAUUSD' || !realSpotXau) return candles;
+    const shift = realSpotXau - lastRaw;
+    cachedBasisXauVsPaxg = shift;
+    const out = candles.map((c) => ({
+      ...c,
+      open: +(c.open + shift).toFixed(digits),
+      high: +(c.high + shift).toFixed(digits),
+      low: +(c.low + shift).toFixed(digits),
+      close: +(c.close + shift).toFixed(digits),
+    }));
+    // Snap active live candle to exact OANDA:XAUUSD Spot OHLC so chart matches Spot down to the cent!
+    if (out.length > 0 && liveSpotBar) {
+      const last = out[out.length - 1];
+      last.open = liveSpotBar.open;
+      last.high = Math.max(liveSpotBar.high, realSpotXau);
+      last.low = Math.min(liveSpotBar.low, realSpotXau);
+      last.close = realSpotXau;
+    }
+    return out;
+  };
+
+  // Layer 1: Binance Vision CDN (ACAO: *) calibrated & snapped to REAL OANDA:XAUUSD Spot
   const binanceMap: Record<string, string> = { XAUUSD: 'PAXGUSDT', BTCUSD: 'BTCUSDT', EURUSD: 'EURUSDT' };
   if (binanceMap[sym]) {
     try {
@@ -211,20 +376,19 @@ export async function fetchLiveCandlesBrowser(symbol: string, tf: string, limit 
         const raw = await r.json();
         if (Array.isArray(raw) && raw.length > 20) {
           const lastRaw = Number(raw[raw.length - 1][4]);
-          const basis = sym === 'XAUUSD' && realSpotXau ? realSpotXau - lastRaw : 0;
-          if (sym === 'XAUUSD') cachedBasisXauVsPaxg = basis;
-          const candles = raw.map((row: any) => ({
+          const baseCandles = raw.map((row: any) => ({
             time: Math.floor(Number(row[0]) / 1000),
-            open: +(Number(row[1]) + basis).toFixed(digits),
-            high: +(Number(row[2]) + basis).toFixed(digits),
-            low: +(Number(row[3]) + basis).toFixed(digits),
-            close: +(Number(row[4]) + basis).toFixed(digits),
+            open: Number(row[1]),
+            high: Number(row[2]),
+            low: Number(row[3]),
+            close: Number(row[4]),
             volume: Number(row[5]),
           }));
+          const candles = snapToRealSpot(baseCandles, lastRaw);
           return {
             candles,
             source: sym === 'XAUUSD'
-              ? `Real-Time XAU/USD Spot + Binance Live Gold`
+              ? `${spotDetail?.source || 'OANDA:XAUUSD Spot Live'}`
               : `Binance Vision Live (${binanceMap[sym]})`,
           };
         }
@@ -246,17 +410,16 @@ export async function fetchLiveCandlesBrowser(symbol: string, tf: string, limit 
       if (key && Array.isArray(res[key]) && res[key].length > 20) {
         const rows = res[key].slice(-limit);
         const lastRaw = Number(rows[rows.length - 1][4]);
-        const basis = sym === 'XAUUSD' && realSpotXau ? realSpotXau - lastRaw : 0;
-        if (sym === 'XAUUSD') cachedBasisXauVsPaxg = basis;
-        const candles = rows.map((row: any) => ({
+        const baseCandles = rows.map((row: any) => ({
           time: Number(row[0]),
-          open: +(Number(row[1]) + basis).toFixed(digits),
-          high: +(Number(row[2]) + basis).toFixed(digits),
-          low: +(Number(row[3]) + basis).toFixed(digits),
-          close: +(Number(row[4]) + basis).toFixed(digits),
+          open: Number(row[1]),
+          high: Number(row[2]),
+          low: Number(row[3]),
+          close: Number(row[4]),
           volume: Number(row[6]),
         }));
-        return { candles, source: sym === 'XAUUSD' ? 'Real-Time XAU/USD Spot + Kraken Gold' : `Kraken Live (${kpair})` };
+        const candles = snapToRealSpot(baseCandles, lastRaw);
+        return { candles, source: sym === 'XAUUSD' ? (spotDetail?.source || 'OANDA:XAUUSD Spot Live') : `Kraken Live (${kpair})` };
       }
     }
   } catch {
@@ -1102,6 +1265,10 @@ export async function handleCloudFallback(method: string, path: string, body?: a
             spot_xau: spotDetail.price,
             futures_gc: spotDetail.futures_gc,
             real_basis: liveRealBasis ?? spotDetail.real_basis,
+            usdthb: spotDetail.usdthb,
+            thai_gold: spotDetail.thai_gold,
+            spot_atr_h1: spotDetail.spot_atr_h1,
+            spot_adx_h1: spotDetail.spot_adx_h1,
             dxy: spotDetail.dxy,
             us10y: spotDetail.us10y,
             vix: spotDetail.vix,
