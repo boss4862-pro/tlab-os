@@ -639,13 +639,7 @@ def _load_morning_intel() -> dict[str, Any] | None:
     snap = get_admin_snapshot("morning_intel")
     if snap:
         return snap
-    path = BASE_DIR / "frontend" / "public" / "morning_intel.json"
-    if path.exists():
-        try:
-            return json.loads(path.read_text(encoding="utf-8"))
-        except Exception:
-            pass
-    return None
+    return _load_public_json("morning_intel.json")
 
 
 def _load_public_json(rel_path: str) -> dict[str, Any] | None:
