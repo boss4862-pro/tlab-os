@@ -1,6 +1,6 @@
 {
   "source": "FRED Official Public CSV",
-  "updated_at": "2026-12-01 17:39 น.",
+  "updated_at": "2026-12-01 23:46 น.",
   "series": {
     "fed_rate": {
       "series_id": "DFF",
@@ -66,10 +66,10 @@
       "series_id": "VIXCLS",
       "label": "CBOE Volatility Index (VIX)",
       "unit": "idx",
-      "value": 23.81,
-      "prev_value": 26.8,
-      "delta": -2.99,
-      "date": "2026-11-27",
+      "value": 21.96,
+      "prev_value": 23.81,
+      "delta": -1.85,
+      "date": "2026-11-30",
       "is_live": true
     },
     "fed_balance_sheet": {
@@ -89,7 +89,7 @@
       "value": 2.5,
       "prev_value": 2.5,
       "delta": 0.0,
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "is_live": true
     }
   }
