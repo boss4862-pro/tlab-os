@@ -9,6 +9,7 @@ import {
 import { computeVolumeProfile, getDataDrivenSessions } from '../tlabAnalytics';
 import { useAuth } from '../auth';
 import { ThaiGoldConverter } from './ThaiGoldConverter';
+import { MorningBriefCard } from './MorningBriefCard';
 import { buildTlabV308Strategies } from '../tlabStrategies';
 import { TvTechnicalGauge } from './TradingViewWidgets';
 
@@ -64,8 +65,8 @@ export const GoldCommandDashboard: React.FC<Props> = ({
 
   const futuresGc = liveQuote?.futures_gc ?? gm?.futures_gc ?? oi?.futures_equiv;
   const liveBasis = futuresGc && spotNow ? +(Number(futuresGc) - spotNow).toFixed(2) : Number(oi?.basis_offset || 0);
-  const callSpot = oi ? +(oi.call_wall.futures_strike - liveBasis).toFixed(2) : null;
-  const putSpot = oi ? +(oi.put_wall.futures_strike - liveBasis).toFixed(2) : null;
+  const callSpot = oi ? (oi.is_estimated === false ? oi.call_wall.cfd_price : +(oi.call_wall.futures_strike - liveBasis).toFixed(2)) : null;
+  const putSpot = oi ? (oi.is_estimated === false ? oi.put_wall.cfd_price : +(oi.put_wall.futures_strike - liveBasis).toFixed(2)) : null;
   const activePb = suite?.playbooks.find((p) => p.active_now) || suite?.playbooks[0];
 
   const pbLots = activePb
@@ -196,6 +197,11 @@ export const GoldCommandDashboard: React.FC<Props> = ({
           </div>
         </div>
       </div>
+
+      {/* ========================================================= */}
+      {/* ROW 1.5: REAL BOSS MORNING DESK (H1 PLAN · COT · SPDR · XAU DAILY) */}
+      {/* ========================================================= */}
+      <MorningBriefCard morningIntel={termData?.morning_intel} />
 
       {/* ========================================================= */}
       {/* ROW 2: 6 WORLD HEDGE-FUND GOLD MACRO DRIVERS (100% LIVE)  */}

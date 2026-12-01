@@ -100,16 +100,23 @@ def test_auth_admin_and_member_isolation(client: TestClient):
     assert m_row["tier"] == "pro"
 
 
-def test_cme_honest_model_and_real_snapshot_upgrade(client: TestClient):
-    from backend.connectors.cme_oi_gex import build_cme_oi_gex
+def test_cme_honest_model_and_real_snapshot_upgrade(client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    import backend.connectors.cme_oi_gex as cme_mod
 
-    # Without real snapshot -> MUST honestly declare MODEL EST.
-    est = build_cme_oi_gex(3625.0, 14.0, real_basis_override=32.0)
+    # 1. With real synced frontend/public/cme_snapshot.json -> MUST report REAL exchange OI
+    live_default = cme_mod.build_cme_oi_gex(3625.0, 14.0, real_basis_override=25.0)
+    assert live_default["is_estimated"] is False
+    assert live_default["data_badge"] == "LIVE GLD OPTIONS OI"
+    assert live_default["put_call_ratio"] is not None
+
+    # 2. When snapshot file is absent -> MUST honestly declare MODEL EST.
+    monkeypatch.setattr(cme_mod, "BASE_DIR", tmp_path)
+    est = cme_mod.build_cme_oi_gex(3625.0, 14.0, real_basis_override=32.0)
     assert est["is_estimated"] is True
     assert est["data_badge"] == "MODEL EST."
     assert est["mode"] == "spot_anchored_estimated_model"
 
-    # Admin uploads real CME strikes -> switches to CME SNAPSHOT
+    # 3. Admin uploads direct CME strikes -> overrides to CME SNAPSHOT
     r = client.post("/api/auth/setup-admin", json={"username": "boss", "password": "SuperStrongBossPassword123!"})
     headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
     snap_res = client.post(
@@ -127,11 +134,21 @@ def test_cme_honest_model_and_real_snapshot_upgrade(client: TestClient):
     )
     assert snap_res.status_code == 200
 
-    real = build_cme_oi_gex(3625.0, 14.0, real_basis_override=32.0)
+    real = cme_mod.build_cme_oi_gex(3625.0, 14.0, real_basis_override=32.0)
     assert real["is_estimated"] is False
     assert real["data_badge"] == "CME SNAPSHOT"
     assert real["call_wall"]["futures_strike"] == 3700
     assert real["put_wall"]["futures_strike"] == 3600
+
+
+def test_morning_intel_endpoint_sanitized(client: TestClient):
+    res = client.get("/api/morning-intel")
+    assert res.status_code == 200
+    data = res.json()
+    assert data.get("has_morning_brief") is True
+    assert "[EA_DIRECTIVE]" not in (data.get("buy_setup") or "")
+    assert "[EA_DIRECTIVE]" not in (data.get("sell_setup") or "")
+    assert data.get("xaudaily", {}).get("attribution_url") == "https://xaudaily.com/"
 
 
 def test_admin_ops_sync_strips_mt5_credentials(client: TestClient):

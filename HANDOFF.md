@@ -1,6 +1,18 @@
 # HANDOFF.md — Shared Progress Log (OpenBot ↔ Antigravity)
 
-## Latest Milestone: P0 → P2 Member/Admin Architecture Complete (2026-12-01 · OpenBot `@Head`)
+## Latest Milestone: Real Options OI/GEX + Boss Morning Desk Live Integration (2026-12-01 · OpenBot `@Head`)
+
+### Added Real-Data Upgrade (Zero Synthetic Data!)
+- **Real Exchange Options OI/GEX (`frontend/public/cme_snapshot.json` + `backend/connectors/cme_oi_gex.py` + `frontend/src/cloudFallback.ts`):**
+  - Replaced synthetic Gaussian OI walls with live **Nasdaq GLD Options Chain** (`0DTE`, `Weekly`, `Monthly`) converted to exact XAU/USD Spot strikes via physical GLD NAV ratio (`10.84475`, matching Boss's morning analysis: `GLD 320 = $3,470`, `GLD 330 = $3,579`, `GLD 340 = $3,687`, `GLD 350 = $3,796`, real PCR `1.56`).
+  - Transparently labeled `LIVE GLD OPTIONS OI` (since `cmegroup.com` returns HTTP 403 against automated fetch), while retaining Admin direct CME Bulletin JSON upload override (`CME SNAPSHOT`).
+- **Boss Morning Desk (`frontend/public/morning_intel.json` + `MorningBriefCard.tsx` + `/api/morning-intel`):**
+  - Synced Boss's sanitized Morning Gold Analysis (Weighted Bias `65% Bear / 35% Bull`, H1 Plan, Breakout Switches, Key Levels, No-Trade Windows, Trader Trap, Full Boss Voice editorial), real **CFTC COT Managed Money** (`101,411` Net / `21,471` Short = `2.6x`), **SPDR Gold Trust** (`1,027.88 t`), and **XAU Daily Macro** (`SGE Au99.99 781.0 CNY/g`, `CPI 3.7%`, `Core PCE 3.26%`, `PPI 6.52%`, `NFP +165k`, `FOMC Dec 97.4% Hike` with mandatory `https://xaudaily.com/` attribution).
+- **Auto-Refresh Pipeline:** `scripts/sync_tlab_feeds.py` runs in GitHub Actions every 6 hours to refresh live Nasdaq GLD Options OI, XAU Daily readings, and FRED yields automatically.
+
+---
+
+## Earlier Milestone: P0 → P2 Member/Admin Architecture Complete (2026-12-01 · OpenBot `@Head`)
 
 ### Completed in This Release
 1. **P0 Security, Auth & Compliance Hardening:**

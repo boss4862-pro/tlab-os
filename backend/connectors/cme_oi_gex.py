@@ -11,7 +11,7 @@ THAI_TZ = timezone(timedelta(hours=7))
 
 
 def _load_real_cme_snapshot() -> dict[str, Any] | None:
-    """Load real CME OI strikes from Admin DB snapshot or static public snapshot if present."""
+    """Load real Options OI strikes from Admin DB snapshot or live synced public snapshot."""
     snap = get_admin_snapshot("cme_oi_snapshot")
     if snap and isinstance(snap.get("strikes"), list) and len(snap["strikes"]) >= 3:
         return snap
@@ -33,45 +33,54 @@ def build_cme_oi_gex(
     real_basis_override: float | None = None,
 ) -> dict[str, Any]:
     """
-    CME Gold Options (GC/OG) Open Interest + Dealer Gamma Exposure (GEX) engine.
-    - Priority 1: Real CME OI snapshot uploaded via /api/admin/cme-snapshot or cme_snapshot.json.
+    Gold Options Open Interest + Dealer Gamma Exposure (GEX) engine.
+    - Priority 1: Real Exchange OI snapshot (Admin CME Bulletin upload OR live synced Nasdaq GLD Options -> Spot XAU/USD).
     - Priority 2: Spot-anchored Black-Scholes estimated model (explicitly labeled is_estimated=True).
-    - Converts every Futures Strike K to exact Spot equivalent via Spot = K - Real_Live_Basis.
     """
     basis_offset = round(real_basis_override, 2) if real_basis_override is not None else round(spot_price * 0.006, 2)
     futures_equiv = round(spot_price + basis_offset, 2)
 
-    dte_days = 3 if expiry_mode == "0dte" else (9 if expiry_mode == "weekly" else 22)
-    t_years = dte_days / 365.0
+    dte_days = 1 if expiry_mode == "0dte" else (5 if expiry_mode == "weekly" else 18)
+    t_years = max(1, dte_days) / 365.0
 
-    # Derive annualized IV proxy from live H1 ATR
     daily_vol_pct = max(0.006, min(0.025, (atr_h1 * math.sqrt(24.0)) / max(1.0, spot_price)))
     iv = round(daily_vol_pct * math.sqrt(252.0), 4)
     one_sd_move = round(spot_price * iv * math.sqrt(1.0 / 252.0), 2)
 
     real_snap = _load_real_cme_snapshot()
-    is_real_cme = False
+    is_real_oi = False
     snapshot_as_of = None
-    snapshot_source = "Spot-Anchored Black-Scholes Model (Estimated — Not Live CME Feed)"
+    snapshot_source = "Spot-Anchored Black-Scholes Model (Estimated — No Live OI Snapshot)"
+    data_badge = "MODEL EST."
+    put_call_ratio = None
+    gld_last = None
     strikes_list: list[dict[str, Any]] = []
 
     if real_snap:
-        is_real_cme = True
+        is_real_oi = True
         snapshot_as_of = real_snap.get("as_of") or real_snap.get("updated_at")
-        snapshot_source = real_snap.get("source", "CME Daily Bulletin / XAUDaily Snapshot")
-        exp_mult = 0.45 if expiry_mode == "0dte" else (0.72 if expiry_mode == "weekly" else 1.0)
-        for row in real_snap["strikes"]:
+        snapshot_source = real_snap.get("source", "CME / Nasdaq GLD Real Options OI")
+        data_badge = real_snap.get("data_badge") or "CME SNAPSHOT"
+        put_call_ratio = real_snap.get("put_call_ratio")
+        gld_last = real_snap.get("gld_last")
+
+        mode_map = real_snap.get("strikes_by_mode") or {}
+        raw_strikes = mode_map.get(expiry_mode) if isinstance(mode_map.get(expiry_mode), list) and len(mode_map[expiry_mode]) >= 3 else real_snap["strikes"]
+
+        for row in raw_strikes:
             fut_strike = float(row["futures_strike"])
-            cfd_price = round(fut_strike - basis_offset, 2)
-            call_oi = int(round(float(row.get("call_oi", 0)) * exp_mult))
-            put_oi = int(round(float(row.get("put_oi", 0)) * exp_mult))
-            call_delta_oi = int(round(float(row.get("call_delta_oi", 0)) * exp_mult))
-            put_delta_oi = int(round(float(row.get("put_delta_oi", 0)) * exp_mult))
-            intraday_vol = int(row.get("intraday_volume", round((call_oi + put_oi) * 0.2)))
-            _, gamma = black_scholes_gamma(futures_equiv, fut_strike, t_years, iv)
-            net_gex_m = round(((call_oi - put_oi) * gamma * (futures_equiv ** 2) * 0.01 * 100.0) / 1e6, 2)
+            # When real GLD->Spot strike is pre-computed with physical NAV ratio, honor it directly!
+            cfd_price = round(float(row["spot_strike"]), 2) if row.get("spot_strike") else round(fut_strike - basis_offset, 2)
+            call_oi = int(round(float(row.get("call_oi", 0))))
+            put_oi = int(round(float(row.get("put_oi", 0))))
+            call_delta_oi = int(round(float(row.get("call_delta_oi", 0))))
+            put_delta_oi = int(round(float(row.get("put_delta_oi", 0))))
+            intraday_vol = int(row.get("intraday_volume", call_delta_oi + put_delta_oi))
+            _, gamma = black_scholes_gamma(spot_price, cfd_price, t_years, iv)
+            net_gex_m = round(((call_oi - put_oi) * gamma * (spot_price ** 2) * 0.01 * 100.0) / 1e6, 2)
             strikes_list.append({
-                "futures_strike": int(fut_strike) if fut_strike.is_integer() else fut_strike,
+                "gld_strike": row.get("gld_strike"),
+                "futures_strike": int(fut_strike) if fut_strike.is_integer() else round(fut_strike, 1),
                 "cfd_price": cfd_price,
                 "call_oi": call_oi,
                 "put_oi": put_oi,
@@ -79,9 +88,9 @@ def build_cme_oi_gex(
                 "put_delta_oi": put_delta_oi,
                 "intraday_volume": intraday_vol,
                 "net_gex_m": net_gex_m,
-                "is_major_round": int(fut_strike) % 100 == 0,
+                "is_major_round": int(round(fut_strike)) % 100 == 0,
             })
-        strikes_list.sort(key=lambda s: s["futures_strike"])
+        strikes_list.sort(key=lambda s: s["cfd_price"])
     else:
         center_strike = int(round(futures_equiv / 25.0) * 25)
         for step in range(-6, 7):
@@ -121,13 +130,13 @@ def build_cme_oi_gex(
     call_wall = max(above, key=lambda x: x["call_oi"]) if above else strikes_list[-1]
     put_wall = max(below, key=lambda x: x["put_oi"]) if below else strikes_list[0]
 
-    def total_pain(k_fut: float) -> float:
+    def total_pain(k_spot: float) -> float:
         return sum(
-            max(0.0, k_fut - s["futures_strike"]) * s["call_oi"] +
-            max(0.0, s["futures_strike"] - k_fut) * s["put_oi"]
+            max(0.0, k_spot - s["cfd_price"]) * s["call_oi"] +
+            max(0.0, s["cfd_price"] - k_spot) * s["put_oi"]
             for s in strikes_list
         )
-    max_pain_row = min(strikes_list, key=lambda x: total_pain(x["futures_strike"]))
+    max_pain_row = min(strikes_list, key=lambda x: total_pain(x["cfd_price"]))
 
     gamma_flip = round(spot_price - (one_sd_move * 0.45), 2)
     for i in range(len(strikes_list) - 1):
@@ -147,19 +156,27 @@ def build_cme_oi_gex(
     total_put_delta = sum(s["put_delta_oi"] for s in strikes_list)
     max_inc = max(strikes_list, key=lambda s: s["call_delta_oi"] + s["put_delta_oi"])
 
-    prefix_tag = "[CME จริง]" if is_real_cme else "[โมเดลประมาณการ]"
+    if put_call_ratio is None:
+        tc = sum(s["call_oi"] for s in strikes_list)
+        tp = sum(s["put_oi"] for s in strikes_list)
+        put_call_ratio = round(tp / max(1, tc), 2)
+
+    prefix_tag = f"[{data_badge}]" if is_real_oi else "[โมเดลประมาณการ]"
     summary_th = (
-        f"{prefix_tag} โซนต้าน Call {call_wall['cfd_price']:.2f} (+{total_call_delta/1000:.1f}K) · "
-        f"โซนรับ Put {put_wall['cfd_price']:.2f} (+{total_put_delta/1000:.1f}K) · "
+        f"{prefix_tag} โซนต้าน Call {call_wall['cfd_price']:.2f} ({call_wall['call_oi']:,} สัญญา) · "
+        f"โซนรับ Put {put_wall['cfd_price']:.2f} ({put_wall['put_oi']:,} สัญญา) · "
+        f"PCR {put_call_ratio} · "
         f"{('Positive GEX บีบกรอบวิ่ง' if dealer_regime == 'POSITIVE_GAMMA' else 'Negative GEX เร่งเทรนด์แรง')}"
     )
 
     return {
-        "mode": "cme_snapshot" if is_real_cme else "spot_anchored_estimated_model",
-        "is_estimated": not is_real_cme,
-        "data_badge": "CME SNAPSHOT" if is_real_cme else "MODEL EST.",
+        "mode": "real_options_oi" if is_real_oi else "spot_anchored_estimated_model",
+        "is_estimated": not is_real_oi,
+        "data_badge": data_badge,
         "data_source": snapshot_source,
         "snapshot_as_of": snapshot_as_of,
+        "put_call_ratio": put_call_ratio,
+        "gld_last": gld_last,
         "expiry_mode": expiry_mode,
         "dte_days": dte_days,
         "spot_price": round(spot_price, 2),
@@ -173,6 +190,7 @@ def build_cme_oi_gex(
         "upper_2sd": round(spot_price + 2 * one_sd_move, 2),
         "lower_2sd": round(spot_price - 2 * one_sd_move, 2),
         "call_wall": {
+            "gld_strike": call_wall.get("gld_strike"),
             "futures_strike": call_wall["futures_strike"],
             "cfd_price": call_wall["cfd_price"],
             "zone_low": round(call_wall["cfd_price"] - 8.0, 2),
@@ -181,6 +199,7 @@ def build_cme_oi_gex(
             "distance": round(call_wall["cfd_price"] - spot_price, 2),
         },
         "put_wall": {
+            "gld_strike": put_wall.get("gld_strike"),
             "futures_strike": put_wall["futures_strike"],
             "cfd_price": put_wall["cfd_price"],
             "zone_low": round(put_wall["cfd_price"] - 8.0, 2),
@@ -189,6 +208,7 @@ def build_cme_oi_gex(
             "distance": round(put_wall["cfd_price"] - spot_price, 2),
         },
         "max_pain": {
+            "gld_strike": max_pain_row.get("gld_strike"),
             "futures_strike": max_pain_row["futures_strike"],
             "cfd_price": max_pain_row["cfd_price"],
         },

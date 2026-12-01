@@ -178,7 +178,7 @@ export const OiWallPage: React.FC<Props> = ({
         lineWidth: 2,
         lineStyle: LineStyle.Solid,
         axisLabelVisible: true,
-        title: `Call Wall (GC ${oiGex.call_wall.futures_strike})`,
+        title: oiGex.call_wall.gld_strike ? `Call Wall (GLD ${oiGex.call_wall.gld_strike})` : `Call Wall (GC ${oiGex.call_wall.futures_strike})`,
       });
       cs.createPriceLine({
         price: oiGex.put_wall.cfd_price,
@@ -186,7 +186,7 @@ export const OiWallPage: React.FC<Props> = ({
         lineWidth: 2,
         lineStyle: LineStyle.Solid,
         axisLabelVisible: true,
-        title: `Put Wall (GC ${oiGex.put_wall.futures_strike})`,
+        title: oiGex.put_wall.gld_strike ? `Put Wall (GLD ${oiGex.put_wall.gld_strike})` : `Put Wall (GC ${oiGex.put_wall.futures_strike})`,
       });
       // Breakout / Breakdown H1 Close Levels (TLaB Data-Driven Signature!)
       cs.createPriceLine({

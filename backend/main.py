@@ -635,6 +635,24 @@ async def api_macro_fred() -> dict[str, Any]:
     return await fetch_fred_macro()
 
 
+def _load_morning_intel() -> dict[str, Any] | None:
+    snap = get_admin_snapshot("morning_intel")
+    if snap:
+        return snap
+    path = BASE_DIR / "frontend" / "public" / "morning_intel.json"
+    if path.exists():
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return None
+
+
+@app.get("/api/morning-intel")
+async def api_morning_intel() -> dict[str, Any]:
+    return _load_morning_intel() or {"has_morning_brief": False}
+
+
 # =========================================================
 # CORE TERMINAL: CHART + SMC + CME OI/GEX + CONFLUENCE
 # =========================================================
@@ -715,6 +733,7 @@ async def api_terminal(
         "oi_gex": oi_gex,
         "global_macro": gm_payload,
         "fred_macro": fred,
+        "morning_intel": _load_morning_intel(),
         "killzone": session_intel["killzone"],
         "adr": session_intel["adr"],
         "asia_range": session_intel["asia_range"],
