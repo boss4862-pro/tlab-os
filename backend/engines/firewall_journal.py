@@ -7,7 +7,7 @@ from backend.database import get_conn
 
 PROP_PRESETS: dict[str, dict[str, Any]] = {
     "tlab_v308_live": {
-        "name": "TLAB v3.08 Live (TMGM)",
+        "name": "TLAB v3.08 Standard ($10K)",
         "account_balance": 10000.0,
         "max_risk_per_trade_pct": 1.0,
         "daily_dd_limit_pct": 3.0,

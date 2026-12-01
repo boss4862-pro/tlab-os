@@ -145,7 +145,7 @@ export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) =
 
   const { kpis, forensics, equity_curve, daily_calendar, trades } = journal;
 
-  // KuyTrade-Style Analytics Breakdown: Setup, Session & Mistake Cost ($)
+  // TLaB Institutional Analytics Breakdown: Setup, Session & Mistake Cost ($)
   const setupMap: Record<string, { trades: number; wins: number; pnl: number }> = {};
   const sessionMap: Record<string, { trades: number; wins: number; pnl: number }> = {};
   const mistakeMap: Record<string, { count: number; cost: number }> = {};
@@ -364,7 +364,7 @@ export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) =
         </div>
       </div>
 
-      {/* KuyTrade-Style Analytics: Setup Performance + Session Breakdown + Mistake Cost ($) */}
+      {/* TLaB Institutional Analytics: Setup Performance + Session Breakdown + Mistake Cost ($) */}
       <div className="grid-3">
         <div className="card stack-sm">
           <strong style={{ fontSize: 14 }}>สถิติแยกตาม Setup (ทำเงินจากท่าไหน?)</strong>

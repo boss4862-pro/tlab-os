@@ -7,7 +7,7 @@ import {
   build5StepAiInsights,
   fetchGlobalMarketBoard,
   type GlobalBoardItem,
-} from '../kuytradeAnalytics';
+} from '../tlabAnalytics';
 import { TvEconomicCalendarWidget, TvForexCrossRates } from './TradingViewWidgets';
 
 interface Props {
@@ -35,7 +35,7 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, livePrice
   const [impactFilter, setImpactFilter] = useState<'ALL' | 'High'>('ALL');
   const [currencyFilter, setCurrencyFilter] = useState('ALL');
 
-  // KuyTrade-Style Ask Boss AI 3-Depth Bar (อัตโนมัติ / เร็ว / ละเอียด + Optional Gemini 2.5 Flash)
+  // TLaB Institutional Ask Boss AI 3-Depth Bar (อัตโนมัติ / เร็ว / ละเอียด)
   const [aiDepth, setAiDepth] = useState<'auto' | 'fast' | 'deep'>('auto');
   const [aiQuery, setAiQuery] = useState('');
   const [aiAnswer, setAiAnswer] = useState('');
@@ -161,7 +161,7 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, livePrice
       )}
 
       {/* ========================================================= */}
-      {/* KUYTRADE-STYLE AI INSIGHTS (5-STEP EVIDENCE + ASK BOSS AI) */}
+      {/* TLAB INSTITUTIONAL AI INSIGHTS (5-STEP EVIDENCE + ASK BOSS AI) */}
       {/* ========================================================= */}
       {subtab === 'insights' && (
         <div className="stack-md">
@@ -171,7 +171,7 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, livePrice
               <div>
                 <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>TLaB AI Insights — ถามตลาด &amp; วิเคราะห์ข่าว 5 ขั้นตอน</h2>
                 <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
-                  ระบุแหล่งที่มาทุกชิ้น · แยกข้อเท็จจริงกับสถานการณ์ 2 ฝั่ง (A/B) · รองรับทั้ง TLaB Engine ฟรี และ Gemini 2.5 Flash (ตั้งค่าคีย์ได้ในหน้า TLaB Studio)
+                  ระบุแหล่งที่มาทุกชิ้น · แยกข้อเท็จจริงกับสถานการณ์ 2 ฝั่ง (A/B) · ดึงตัวเลขสดจากตลาดและ FRED
                 </p>
               </div>
               <div className="wrap" style={{ gap: 5 }}>
@@ -324,7 +324,7 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, livePrice
             <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
               <div>
                 <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>ราคาตลาดโลกสด (14 สินทรัพย์หลัก)</h2>
-                <div className="text-muted" style={{ fontSize: 12 }}>ดึงสดตรงจาก TradingView Scanner · แยกตามกลุ่มสินทรัพย์แบบ KuyTrade</div>
+                <div className="text-muted" style={{ fontSize: 12 }}>ดึงสดตรงจาก TradingView Scanner · แยกตามกลุ่มสินทรัพย์ระดับสถาบัน</div>
               </div>
               <div className="wrap" style={{ gap: 5 }}>
                 {[
@@ -360,20 +360,33 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, livePrice
           <div className="card stack-md">
             <div>
               <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>ภาพรวม 8 ธนาคารกลางหลักของโลก &amp; ผลกระทบต่อทองคำ</h2>
-              <div className="text-muted" style={{ fontSize: 12 }}>อัตราดอกเบี้ยนโยบาย, ทิศทาง (Hawkish/Dovish) และกลไกส่งผ่านสู่ XAUUSD</div>
+              <div className="text-muted" style={{ fontSize: 12 }}>
+                อัตราดอกเบี้ยนโยบาย (Fed/ECB เชื่อม FRED Official API · อื่นๆ เป็นค่าอ้างอิง), ทิศทาง และกลไกส่งผ่านสู่ XAUUSD
+              </div>
             </div>
             <div className="grid-4">
-              {MAJOR_CENTRAL_BANKS.map((cb) => (
-                <div key={cb.ccy} className="card-soft stack-sm" style={{ gap: 5 }}>
-                  <div className="row-between">
-                    <strong className="mono" style={{ fontSize: 15 }}>{cb.ccy}</strong>
-                    <span className="tag tag-gold mono">{cb.rate}</span>
+              {MAJOR_CENTRAL_BANKS.map((cb) => {
+                const fredSeries = data?.fred_macro?.series || termData?.fred_macro?.series;
+                const liveFed = cb.ccy === 'USD' ? fredSeries?.fed_rate : cb.ccy === 'EUR' ? fredSeries?.ecb_rate : null;
+                const rateDisplay = liveFed?.value !== undefined ? `${Number(liveFed.value).toFixed(2)}%` : cb.rate;
+                const isLiveFred = Boolean(liveFed?.date);
+                return (
+                  <div key={cb.ccy} className="card-soft stack-sm" style={{ gap: 5 }}>
+                    <div className="row-between">
+                      <strong className="mono" style={{ fontSize: 15 }}>{cb.ccy}</strong>
+                      <span className="tag tag-gold mono">{rateDisplay}</span>
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: 12.5 }}>{cb.bank}</div>
+                    <div className="wrap" style={{ gap: 4 }}>
+                      <span className="tag tag-muted" style={{ fontSize: 10 }}>{cb.bias}</span>
+                      <span className={`tag ${isLiveFred ? 'tag-green' : 'tag-muted'} mono`} style={{ fontSize: 9.5 }}>
+                        {isLiveFred ? `FRED ${liveFed.date}` : 'REF'}
+                      </span>
+                    </div>
+                    <div className="text-muted" style={{ fontSize: 11.5 }}>{cb.goldImpact}</div>
                   </div>
-                  <div style={{ fontWeight: 700, fontSize: 12.5 }}>{cb.bank}</div>
-                  <span className="tag tag-muted" style={{ fontSize: 10.5, alignSelf: 'flex-start' }}>{cb.bias}</span>
-                  <div className="text-muted" style={{ fontSize: 11.5 }}>{cb.goldImpact}</div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

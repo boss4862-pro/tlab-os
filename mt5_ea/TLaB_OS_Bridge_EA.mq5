@@ -1,19 +1,18 @@
 //+------------------------------------------------------------------+
 //|                                          TLaB_OS_Bridge_EA.mq5   |
-//|                    Trade Like a Boss (TLaB OS) Closed-Loop EA    |
-//|  Connects MetaTrader 5 <-> TLaB OS Backend:                      |
-//|   1. Pushes live Equity, Balance, Spread, Positions Heartbeat    |
-//|   2. Enforces Local Pre-Trade Risk Firewall & Prop-Firm Guards   |
-//|   3. Executes Approved Boss Trade Plans (Auto-BE + Partial TP)   |
+//|  [DEPRECATED / OPTIONAL LEGACY BRIDGE]                           |
+//|  Production TLaB execution uses ONE single pipe:                 |
+//|    TLAB_v3.08_Live (Apps Script Trading Bridge -> VPS MT5 EA).   |
+//|  Do NOT attach this EA on the same account as TLAB_v3.08_Live!   |
 //+------------------------------------------------------------------+
 #property copyright "Trade Like a Boss (TLaB OS)"
-#property version   "1.00"
+#property version   "1.01"
 #property strict
 
 #include <Trade/Trade.mqh>
 
 input string InpApiBaseUrl        = "http://127.0.0.1:8000";         // TLaB OS API URL (Add to MT5 Allowed URLs!)
-input string InpBridgeToken       = "tlab_mt5_bridge_secret_2026";   // Bridge Token from TLaB OS Integrations tab
+input string InpBridgeToken       = "";                              // Paste your random Bridge Token from Boss Admin Studio
 input int    InpPollSeconds       = 5;                               // Heartbeat & Plan Poll Interval (sec)
 input double InpMaxDailyDDPct     = 4.5;                             // Local Hard Daily DD Stop (%)
 input int    InpMaxGoldSpreadPts  = 35;                              // Max XAUUSD Spread (points)

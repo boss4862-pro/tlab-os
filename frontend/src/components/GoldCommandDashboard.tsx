@@ -6,7 +6,9 @@ import {
   computeSignalIndicators,
   scanCandlestickPatterns,
 } from '../goldQuantPatterns';
-import { computeVolumeProfile, getDataDrivenSessions } from '../kuytradeAnalytics';
+import { computeVolumeProfile, getDataDrivenSessions } from '../tlabAnalytics';
+import { useAuth } from '../auth';
+import { ThaiGoldConverter } from './ThaiGoldConverter';
 import { buildTlabV308Strategies } from '../tlabStrategies';
 import { TvTechnicalGauge } from './TradingViewWidgets';
 
@@ -27,6 +29,7 @@ export const GoldCommandDashboard: React.FC<Props> = ({
   timeframe,
   onNavigate,
 }) => {
+  const { isAdmin } = useAuth();
   const [tvInterval, setTvInterval] = useState<'5m' | '15m' | '1h' | '4h' | '1D'>('15m');
   const [copiedPipe, setCopiedPipe] = useState(false);
 
@@ -146,7 +149,12 @@ export const GoldCommandDashboard: React.FC<Props> = ({
         {/* 4 Key Intraday Telemetry Strips */}
         <div className="grid-4 mono" style={{ fontSize: 12 }}>
           <div className="card-soft">
-            <div className="text-muted" style={{ fontSize: 10.5 }}>กำแพง CME (หัก Basis แล้ว)</div>
+            <div className="row-between" style={{ fontSize: 10.5 }}>
+              <span className="text-muted">กำแพง CME (หัก Basis แล้ว)</span>
+              <span className={`tag ${oi?.is_estimated === false ? 'tag-green' : 'tag-gold'} mono`} style={{ fontSize: 9, padding: '1px 5px' }}>
+                {oi?.data_badge || 'MODEL EST.'}
+              </span>
+            </div>
             <div style={{ marginTop: 2 }}>
               <span className="text-red" style={{ fontWeight: 800 }}>ต้าน {callSpot ?? '—'}</span> ·{' '}
               <span className="text-blue" style={{ fontWeight: 800 }}>รับ {putSpot ?? '—'}</span>
@@ -208,7 +216,9 @@ export const GoldCommandDashboard: React.FC<Props> = ({
         <div className="grid-3 mono">
           <div className="card-soft stack-sm" style={{ gap: 3 }}>
             <div className="row-between">
-              <span className="text-muted" style={{ fontSize: 11 }}>US 10Y &amp; Real Yield (ประมาณ)</span>
+              <span className="text-muted" style={{ fontSize: 11 }}>
+                US 10Y &amp; Real Yield ({gm?.real_yield_is_live ? 'FRED DFII10 สด' : 'ประมาณการ'})
+              </span>
               <span className={(gm?.us10y?.change_pct ?? 0) <= 0 ? 'tag tag-green' : 'tag tag-red'}>
                 {(gm?.us10y?.change_pct ?? 0) <= 0 ? 'หนุนทอง' : 'กดทอง'}
               </span>
@@ -431,14 +441,20 @@ export const GoldCommandDashboard: React.FC<Props> = ({
               <div className="card-soft"><div className="text-muted" style={{ fontSize: 10 }}>TP1</div><strong className="text-green">{activePb.tp1}</strong></div>
               <div className="card-soft"><div className="text-muted" style={{ fontSize: 10 }}>TP2</div><strong className="text-green">{activePb.tp2}</strong></div>
             </div>
-            <div className="wrap" style={{ gap: 8 }}>
-              <button className="btn btn-gold btn-sm" onClick={copyActivePlan}>
-                {copiedPipe ? 'คัดลอกแถว EA v3.08 แล้ว ✓' : 'คัดลอกแถว PLAN| เข้า EA v3.08'}
-              </button>
-              <button className="btn btn-sm" onClick={() => onNavigate('studio')}>
-                <ShieldCheck size={13} /> ไป TLaB Studio &amp; ส่งเข้า Apps Script
-              </button>
-            </div>
+            {isAdmin ? (
+              <div className="wrap" style={{ gap: 8 }}>
+                <button className="btn btn-gold btn-sm" onClick={copyActivePlan}>
+                  {copiedPipe ? 'คัดลอกแถว EA v3.08 แล้ว ✓' : 'คัดลอกแถว PLAN| เข้า EA v3.08'}
+                </button>
+                <button className="btn btn-sm" onClick={() => onNavigate('admin')}>
+                  <ShieldCheck size={13} /> ไป Boss Admin &amp; ส่งเข้า Trading Bridge v3.08
+                </button>
+              </div>
+            ) : (
+              <div className="text-muted" style={{ fontSize: 11.5 }}>
+                โซนอ้างอิงเพื่อการศึกษาตามโครงสร้างตลาด — บริหารความเสี่ยงก่อนตัดสินใจทุกครั้ง
+              </div>
+            )}
           </div>
         )}
 
@@ -480,6 +496,9 @@ export const GoldCommandDashboard: React.FC<Props> = ({
           </div>
         )}
       </div>
+
+      {/* Member Signature Tool: Live Thai Gold 96.5% World-to-Baht Converter */}
+      <ThaiGoldConverter termData={termData} livePrice={livePrice} liveQuote={liveQuote} />
     </div>
   );
 };

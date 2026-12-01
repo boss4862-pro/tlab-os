@@ -9,8 +9,12 @@ from backend.config import settings
 
 def sign_payload(payload: dict[str, Any]) -> str:
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    key = settings.calc_signing_key
+    if not key:
+        from backend.auth import get_jwt_secret
+        key = get_jwt_secret()
     return hmac.new(
-        settings.calc_signing_key.encode("utf-8"),
+        key.encode("utf-8"),
         canonical.encode("utf-8"),
         hashlib.sha256,
     ).hexdigest()[:16]

@@ -15,7 +15,7 @@ const LS_TG = 'tlab_real_tg_v2';
 const LS_ECOSYSTEM = 'tlab_ecosystem_cfg_v1';
 
 const PRESETS: Record<string, any> = {
-  tlab_v308_live: { name: 'TLAB v3.08 Live (TMGM)', account_balance: 10000, max_risk_per_trade_pct: 1.0, daily_dd_limit_pct: 3.0, max_dd_limit_pct: 8.0, max_consecutive_losses: 3, news_blackout_minutes: 10, max_gold_spread_points: 80, max_concurrent_risk_pct: 2.5, max_trades_per_day: 6, max_scalp_per_day: 2 },
+  tlab_v308_live: { name: 'TLAB v3.08 Standard ($10K)', account_balance: 10000, max_risk_per_trade_pct: 1.0, daily_dd_limit_pct: 3.0, max_dd_limit_pct: 8.0, max_consecutive_losses: 3, news_blackout_minutes: 10, max_gold_spread_points: 80, max_concurrent_risk_pct: 2.5, max_trades_per_day: 6, max_scalp_per_day: 2 },
   ftmo_100k: { name: 'FTMO $100,000', account_balance: 100000, max_risk_per_trade_pct: 1.0, daily_dd_limit_pct: 5.0, max_dd_limit_pct: 10.0, max_consecutive_losses: 3, news_blackout_minutes: 5, max_gold_spread_points: 35 },
   fundednext_50k: { name: 'FundedNext $50,000', account_balance: 50000, max_risk_per_trade_pct: 0.8, daily_dd_limit_pct: 5.0, max_dd_limit_pct: 10.0, max_consecutive_losses: 3, news_blackout_minutes: 5, max_gold_spread_points: 30 },
   fivepercenters_20k: { name: 'The5ers $20,000', account_balance: 20000, max_risk_per_trade_pct: 1.0, daily_dd_limit_pct: 5.0, max_dd_limit_pct: 10.0, max_consecutive_losses: 2, news_blackout_minutes: 3, max_gold_spread_points: 30 },
@@ -43,13 +43,20 @@ export function setBrokerOffset(val: number): void {
   cachedBasisXauVsPaxg = null;
 }
 
+export interface PrivateLinkItem {
+  label: string;
+  url: string;
+}
+
 export interface EcosystemConfig {
   apps_script_url: string;
   webhook_secret: string;
   github_pat: string;
+  cloud_repo: string;
   telegram_chat_id: string;
   mt5_account_label: string;
   gemini_api_key?: string;
+  private_links?: PrivateLinkItem[];
 }
 
 export function getEcosystemConfig(): EcosystemConfig {
@@ -57,9 +64,11 @@ export function getEcosystemConfig(): EcosystemConfig {
     apps_script_url: '',
     webhook_secret: '',
     github_pat: '',
-    telegram_chat_id: '521501344',
-    mt5_account_label: 'TMGM Live (EA v3.08)',
+    cloud_repo: '',
+    telegram_chat_id: '',
+    mt5_account_label: 'TLAB v3.08 Account',
     gemini_api_key: '',
+    private_links: [],
   });
 }
 
@@ -629,7 +638,10 @@ function buildOiGex(spot: number, atrH1: number, expiryMode: string, realBasisOv
   const regime = spot >= flip ? 'POSITIVE_GAMMA' : 'NEGATIVE_GAMMA';
 
   return {
-    mode: 'live_spot_anchored_oi_gex',
+    mode: 'spot_anchored_estimated_model',
+    is_estimated: true,
+    data_badge: 'MODEL EST.',
+    data_source: 'Spot-Anchored Black-Scholes Model (Estimated — Upload CME Snapshot in Admin for Live OI)',
     expiry_mode: expiryMode,
     spot_price: +spot.toFixed(2),
     futures_equiv: fut,
@@ -647,9 +659,27 @@ function buildOiGex(spot: number, atrH1: number, expiryMode: string, realBasisOv
     net_call_delta: netCall,
     net_put_delta: netPut,
     max_activity_strike: cw.futures_strike,
-    summary_th: `หัก Basis จริง ${basis >= 0 ? '-' : '+'}${Math.abs(basis).toFixed(2)} จาก COMEX GC → Call Wall ต้าน ${cw.cfd_price.toFixed(2)} (GC ${cw.futures_strike}) · Put Wall รับ ${pw.cfd_price.toFixed(2)} (GC ${pw.futures_strike}) · ${regime === 'POSITIVE_GAMMA' ? 'Positive GEX (เด้งตามกรอบ)' : 'Negative GEX (ระวัง Breakout แรง)'}`,
+    summary_th: `[โมเดลประมาณการ] หัก Basis จริง ${basis >= 0 ? '-' : '+'}${Math.abs(basis).toFixed(2)} จาก COMEX GC → โซนต้าน Call ${cw.cfd_price.toFixed(2)} (GC ${cw.futures_strike}) · โซนรับ Put ${pw.cfd_price.toFixed(2)} (GC ${pw.futures_strike}) · ${regime === 'POSITIVE_GAMMA' ? 'Positive GEX (เด้งตามกรอบ)' : 'Negative GEX (ระวัง Breakout แรง)'}`,
     strikes,
   };
+}
+
+let cachedFredSnap: any = null;
+export async function fetchFredSnapshotBrowser(): Promise<any> {
+  if (cachedFredSnap) return cachedFredSnap;
+  try {
+    const r = await fetch('./macro_snapshot.json');
+    if (r.ok) {
+      const data = await r.json();
+      if (data && data.series) {
+        cachedFredSnap = data;
+        return data;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
 }
 
 function computeGoldSessionIntelBrowser(candles: any[]) {
@@ -1199,7 +1229,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const sym = (q.get('symbol') || 'XAUUSD').toUpperCase();
     const tf = (q.get('timeframe') || 'M15').toUpperCase();
     const exp = q.get('expiry_mode') || 'all';
-    const [spotDetail, { candles, source }, cal, mtfVotes] = await Promise.all([
+    const [spotDetail, { candles, source }, cal, mtfVotes, fredSnap] = await Promise.all([
       fetchRealSpotXauDetailed(1000),
       fetchLiveCandlesBrowser(sym, tf, 180),
       fetchRealCalendarBrowser(),
@@ -1216,7 +1246,13 @@ export async function handleCloudFallback(method: string, path: string, body?: a
           }
         })
       ),
+      fetchFredSnapshotBrowser(),
     ]);
+    if (spotDetail && fredSnap?.series?.real_yield_10y?.value !== undefined) {
+      (spotDetail as any).real_yield_10y = fredSnap.series.real_yield_10y.value;
+      (spotDetail as any).real_yield_source = `FRED DFII10 (${fredSnap.series.real_yield_10y.date})`;
+      (spotDetail as any).real_yield_is_live = true;
+    }
 
     const n = candles.length;
     const closes = candles.map((c) => c.close);
@@ -1462,7 +1498,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
   }
 
   if (p === '/api/macro') {
-    const [spotDetail, cot, calendar, xauH1, eurH1, jpyH1, btcH1] = await Promise.all([
+    const [spotDetail, cot, calendar, xauH1, eurH1, jpyH1, btcH1, fredSnap] = await Promise.all([
       fetchRealSpotXauDetailed(1500),
       fetchLiveCftcCotBrowser(),
       fetchRealCalendarBrowser(),
@@ -1470,6 +1506,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
       fetchLiveCandlesBrowser('EURUSD', 'H1', 72),
       fetchLiveCandlesBrowser('USDJPY', 'H1', 72),
       fetchLiveCandlesBrowser('BTCUSD', 'H1', 72),
+      fetchFredSnapshotBrowser(),
     ]);
 
     const seriesMap: Record<string, any[]> = { XAUUSD: xauH1.candles, EURUSD: eurH1.candles, USDJPY: jpyH1.candles, BTCUSD: btcH1.candles };
@@ -1538,6 +1575,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const dxyChg = spotDetail?.dxy ? spotDetail.dxy.change_pct : +(-0.65 * eur24 + 0.35 * jpy24).toFixed(2);
 
     return {
+      fred_macro: fredSnap,
       global_macro: spotDetail
         ? {
             spot_xau: spotDetail.price,
@@ -1823,9 +1861,9 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     return {
       telegram: { configured: Boolean(tg.token && tg.chatId), chat_id: tg.chatId, bot_token_masked: tg.token ? `${tg.token.slice(0, 6)}...${tg.token.slice(-4)}` : '' },
       mt5_bridge: {
-        endpoint_heartbeat: 'https://<your-render-or-railway-url>/api/mt5/heartbeat',
-        token: 'tlab_mt5_bridge_secret_2026',
-        ea_download_url: 'https://raw.githubusercontent.com/boss4862-pro/tlab-os/main/mt5_ea/TLaB_OS_Bridge_EA.mq5',
+        endpoint_heartbeat: 'https://<your-backend-url>/api/mt5/heartbeat',
+        token: '(Configured on Backend / Admin Only)',
+        production_pipe: 'Trading Bridge v3.08 (Apps Script + VPS EA v3.08)',
         mcp_download_url: 'https://raw.githubusercontent.com/boss4862-pro/tlab-os/main/mcp_server/tlab_mcp_server.py',
       },
     };

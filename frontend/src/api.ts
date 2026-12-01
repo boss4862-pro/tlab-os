@@ -7,62 +7,135 @@ import {
   setCachedXauBasis,
 } from './cloudFallback';
 
-function getApiBase(): string {
+let authTokenGetter: () => string | null = () => null;
+
+export function setAuthTokenProvider(fn: () => string | null) {
+  authTokenGetter = fn;
+}
+
+export function getConfiguredBackendUrl(): string {
   try {
     const custom = localStorage.getItem('tlab_backend_url');
-    if (custom) return custom.replace(/\/$/, '');
+    if (custom) return custom.trim().replace(/\/$/, '');
   } catch {
     // ignore
   }
-  return (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
+  return (import.meta.env.VITE_API_BASE || '').trim().replace(/\/$/, '');
+}
+
+export function setConfiguredBackendUrl(url: string): void {
+  try {
+    const clean = url.trim().replace(/\/$/, '');
+    if (clean) localStorage.setItem('tlab_backend_url', clean);
+    else localStorage.removeItem('tlab_backend_url');
+  } catch {
+    // ignore
+  }
+}
+
+function buildAuthHeaders(extra?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = { ...(extra || {}) };
+  const tok = authTokenGetter();
+  if (tok && !tok.startsWith('local:')) {
+    headers.Authorization = `Bearer ${tok}`;
+  }
+  return headers;
 }
 
 const isGithubPages = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
 
-export async function apiGet<T = any>(path: string): Promise<T> {
-  const base = getApiBase();
-  if (isGithubPages && !base) return handleCloudFallback('GET', path);
+// Lightweight in-memory GET cache for heavy multi-source routes like /api/macro
+const GET_CACHE = new Map<string, { ts: number; data: any }>();
+const MACRO_CACHE_MS = 45_000;
+
+export async function apiGet<T = any>(path: string, bypassCache = false): Promise<T> {
+  const isCacheable = path.startsWith('/api/macro');
+  if (isCacheable && !bypassCache) {
+    const hit = GET_CACHE.get(path);
+    if (hit && Date.now() - hit.ts < MACRO_CACHE_MS) {
+      return hit.data as T;
+    }
+  }
+  const base = getConfiguredBackendUrl();
+  if (isGithubPages && !base) {
+    const data = await handleCloudFallback('GET', path);
+    if (isCacheable) GET_CACHE.set(path, { ts: Date.now(), data });
+    return data;
+  }
   try {
-    const res = await fetch(`${base}${path}`);
+    const res = await fetch(`${base}${path}`, { headers: buildAuthHeaders() });
+    if (res.status === 401 || res.status === 403) {
+      const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const ct = res.headers.get('content-type') || '';
     if (!ct.includes('application/json')) throw new Error('Non-JSON response');
-    return res.json();
-  } catch {
-    return handleCloudFallback('GET', path);
+    const data = await res.json();
+    if (isCacheable) GET_CACHE.set(path, { ts: Date.now(), data });
+    return data;
+  } catch (e: any) {
+    if (path.startsWith('/api/admin')) throw e;
+    const data = await handleCloudFallback('GET', path);
+    if (isCacheable) GET_CACHE.set(path, { ts: Date.now(), data });
+    return data;
   }
 }
 
 export async function apiPost<T = any>(path: string, body?: any): Promise<T> {
-  const base = getApiBase();
+  const base = getConfiguredBackendUrl();
   if (isGithubPages && !base) return handleCloudFallback('POST', path, body);
   try {
     const res = await fetch(`${base}${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
+    if (res.status === 401 || res.status === 403) {
+      const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
-  } catch {
+  } catch (e: any) {
+    if (path.startsWith('/api/admin')) throw e;
     return handleCloudFallback('POST', path, body);
   }
 }
 
+export async function apiPatch<T = any>(path: string, body?: any): Promise<T> {
+  const base = getConfiguredBackendUrl();
+  const res = await fetch(`${base}${path}`, {
+    method: 'PATCH',
+    headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+    throw new Error(err.detail || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
 export async function apiDelete<T = any>(path: string): Promise<T> {
-  const base = getApiBase();
+  const base = getConfiguredBackendUrl();
   if (isGithubPages && !base) return handleCloudFallback('DELETE', path);
   try {
-    const res = await fetch(`${base}${path}`, { method: 'DELETE' });
+    const res = await fetch(`${base}${path}`, { method: 'DELETE', headers: buildAuthHeaders() });
+    if (res.status === 401 || res.status === 403) {
+      const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
-  } catch {
+  } catch (e: any) {
+    if (path.startsWith('/api/admin')) throw e;
     return handleCloudFallback('DELETE', path);
   }
 }
 
 export async function apiUploadFile<T = any>(path: string, file: File): Promise<T> {
-  const base = getApiBase();
+  const base = getConfiguredBackendUrl();
   if (isGithubPages && !base) {
     const text = await file.text();
     return parseMt5FileBrowser(text) as T;
@@ -70,7 +143,7 @@ export async function apiUploadFile<T = any>(path: string, file: File): Promise<
   try {
     const form = new FormData();
     form.append('file', file);
-    const res = await fetch(`${base}${path}`, { method: 'POST', body: form });
+    const res = await fetch(`${base}${path}`, { method: 'POST', headers: buildAuthHeaders(), body: form });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   } catch {
@@ -80,12 +153,8 @@ export async function apiUploadFile<T = any>(path: string, file: File): Promise<
 }
 
 export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => void): () => void {
-  const base = getApiBase();
+  const base = getConfiguredBackendUrl();
 
-  // Zero-Jump, Zero-Delay Real-Time Spot XAU/USD Stream:
-  // 1) Fetches exact OANDA:XAUUSD Spot close + COMEX:GC1! Futures + DXY/US10Y/VIX/Silver every 1.5s
-  // 2) Locks exact basis = (Spot_OANDA - PAXG_BookMid) BEFORE emitting any WebSocket tick (ZERO $10 jump bug!)
-  // 3) Streams sub-second @bookTicker + @aggTrade micro-ticks calibrated seamlessly to exact Spot XAU/USD
   if (isGithubPages && !base) {
     let closed = false;
     let ws: WebSocket | null = null;
@@ -126,6 +195,8 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
           dxy: spot.dxy,
           us10y: spot.us10y,
           real_yield_10y: spot.real_yield_10y,
+          real_yield_source: (spot as any).real_yield_source,
+          real_yield_is_live: (spot as any).real_yield_is_live,
           vix: spot.vix,
           silver: spot.silver,
           oil_wti: spot.oil_wti,
@@ -164,7 +235,6 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
               const midRaw = (bidRaw + askRaw) / 2;
               lastPaxgMid = midRaw;
 
-              // Wait until Spot anchor is locked so we NEVER emit uncalibrated PAXG prices!
               if (spotAnchorPrice <= 500) return;
               let basis = getCachedXauBasis();
               if (basis === null) {
@@ -172,7 +242,6 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
                 setCachedXauBasis(basis);
               }
               const spotMid = +(midRaw + basis).toFixed(2);
-              // Sanity guard: never allow > $8 instant glitch relative to anchor
               if (Math.abs(spotMid - spotAnchorPrice) > 8.0) {
                 setCachedXauBasis(spotAnchorPrice - midRaw);
                 return;
@@ -222,7 +291,6 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
     };
   }
 
-  // Full-Stack FastAPI Backend Sub-Second WebSocket
   const targetHost = base ? base.replace(/^https?:\/\//, '') : window.location.host;
   const proto = (base ? base.startsWith('https') : window.location.protocol === 'https:') ? 'wss:' : 'ws:';
   const wsUrl = `${proto}//${targetHost}/ws/live`;

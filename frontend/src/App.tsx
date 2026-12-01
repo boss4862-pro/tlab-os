@@ -6,14 +6,19 @@ import {
   Compass,
   Globe2,
   LayoutDashboard,
+  Lock,
+  LogIn,
+  LogOut,
   Moon,
   RefreshCw,
-  Sliders,
+  ShieldCheck,
   Sparkles,
   Sun,
   TrendingUp,
+  User,
 } from 'lucide-react';
 import { apiGet, connectLiveQuotes } from './api';
+import { useAuth } from './auth';
 import { getActiveFirewallConfig, getBrokerOffset } from './cloudFallback';
 import { GoldCommandDashboard } from './components/GoldCommandDashboard';
 import { OiWallPage } from './components/OiWallPage';
@@ -22,12 +27,14 @@ import { GoldAnalysisPage } from './components/GoldAnalysisPage';
 import { MarketComparePage } from './components/MarketComparePage';
 import { JournalPage } from './components/JournalPage';
 import { McpQuantPage } from './components/McpQuantPage';
-import { TlabEcosystemHub } from './components/TlabEcosystemHub';
+import { AdminStudioPage } from './components/AdminStudioPage';
 import { BossCopilotDrawer } from './components/BossCopilotDrawer';
+import { AuthModal } from './components/AuthModal';
+import { ComplianceFooter } from './components/ComplianceFooter';
 
-type PageKey = 'hq' | 'oi' | 'signals' | 'analysis' | 'market' | 'mcp' | 'journal' | 'studio';
+type PageKey = 'hq' | 'oi' | 'signals' | 'analysis' | 'market' | 'mcp' | 'journal' | 'admin';
 
-const NAV_ITEMS: { id: PageKey; label: string; icon: React.ReactNode }[] = [
+const MEMBER_NAV_ITEMS: { id: PageKey; label: string; icon: React.ReactNode }[] = [
   { id: 'hq', label: 'แดชบอร์ดทอง', icon: <LayoutDashboard size={14} /> },
   { id: 'oi', label: 'กราฟ & OI', icon: <BarChart3 size={14} /> },
   { id: 'signals', label: 'สัญญาณ & แพตเทิร์น', icon: <Sparkles size={14} /> },
@@ -35,11 +42,11 @@ const NAV_ITEMS: { id: PageKey; label: string; icon: React.ReactNode }[] = [
   { id: 'market', label: 'ตลาด & ข่าว', icon: <Globe2 size={14} /> },
   { id: 'mcp', label: 'Quant Lab', icon: <Activity size={14} /> },
   { id: 'journal', label: 'พอร์ต & Firewall', icon: <BookOpen size={14} /> },
-  { id: 'studio', label: 'TLaB Studio', icon: <Sliders size={14} /> },
 ];
 
 export function App() {
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const { user, isAdmin, openAuthModal, logout } = useAuth();
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [page, setPage] = useState<PageKey>('hq');
   const [symbol, setSymbol] = useState('XAUUSD');
   const [timeframe, setTimeframe] = useState('M15');
@@ -52,6 +59,13 @@ export function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  // If user logs out from Admin while on admin page, redirect to public dashboard immediately
+  useEffect(() => {
+    if (page === 'admin' && !isAdmin) {
+      setPage('hq');
+    }
+  }, [page, isAdmin]);
 
   useEffect(() => {
     apiGet('/api/quotes').then(setQuotes).catch(() => {});
@@ -68,15 +82,20 @@ export function App() {
     apiGet(`/api/terminal?symbol=${sym}&timeframe=${tf}&expiry_mode=${exp}&broker_offset=${offset}&balance=${bal}&risk_pct=${rPct}`)
       .then(setTermData)
       .catch(() => {})
-      .finally(() => { if (!silent) setLoading(false); });
+      .finally(() => {
+        if (!silent) setLoading(false);
+      });
   };
 
   useEffect(() => {
     loadTerminal(symbol, timeframe, expiryMode, false);
-    // Keep OI Walls, ADR, Killzone & SMC fresh automatically every 60s without UI flicker
     const autoTimer = setInterval(() => loadTerminal(symbol, timeframe, expiryMode, true), 60000);
     return () => clearInterval(autoTimer);
   }, [symbol, timeframe, expiryMode]);
+
+  const navItems = isAdmin
+    ? [...MEMBER_NAV_ITEMS, { id: 'admin' as PageKey, label: 'Boss Admin', icon: <Lock size={14} /> }]
+    : MEMBER_NAV_ITEMS;
 
   const xau = quotes.XAUUSD;
   const xauPrice = xau?.price ?? termData?.market?.price;
@@ -101,7 +120,6 @@ export function App() {
 
   return (
     <div>
-      {/* Clean Executive Institutional Top Navbar */}
       <header className="navbar">
         <div className="navbar-inner">
           <button className="brand-btn" onClick={() => setPage('hq')}>
@@ -112,12 +130,14 @@ export function App() {
               <div className="brand-title">
                 <span>TLAB</span> OS
               </div>
-              <span className="text-muted mono" style={{ fontSize: 9.5, letterSpacing: '0.04em' }}>GOLD DESK v4</span>
+              <span className="text-muted mono" style={{ fontSize: 9.5, letterSpacing: '0.04em' }}>
+                GOLD DESK v4
+              </span>
             </div>
           </button>
 
           <nav className="nav-links" aria-label="TLaB OS Workspace">
-            {NAV_ITEMS.map((item) => (
+            {navItems.map((item) => (
               <button
                 key={item.id}
                 className={`nav-item ${page === item.id ? 'active' : ''}`}
@@ -149,13 +169,35 @@ export function App() {
               </strong>
               {tickClock && <span className="text-muted" style={{ fontSize: 10 }}>{tickClock}</span>}
             </div>
+
+            {user ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <button
+                  className={`pill ${isAdmin ? 'active' : ''}`}
+                  style={{ fontSize: 11.5 }}
+                  onClick={() => (isAdmin ? setPage('admin') : openAuthModal('login'))}
+                  title={`เข้าสู่ระบบแล้วในชื่อ ${user.display_name} (${user.role})`}
+                >
+                  {isAdmin ? <ShieldCheck size={13} /> : <User size={13} />}
+                  <span>{isAdmin ? 'Boss Admin' : user.display_name}</span>
+                </button>
+                <button className="icon-circle" onClick={logout} title="ออกจากระบบ">
+                  <LogOut size={14} />
+                </button>
+              </div>
+            ) : (
+              <button className="pill" style={{ fontSize: 11.5 }} onClick={() => openAuthModal('login')}>
+                <LogIn size={13} /> เข้าสู่ระบบ
+              </button>
+            )}
+
             <button className="icon-circle" onClick={() => loadTerminal()} title="รีเฟรชข้อมูลตลาดสด">
               <RefreshCw size={15} className={loading ? 'spin' : ''} />
             </button>
             <button
               className="icon-circle"
               onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-              title="สลับโหมดสว่าง / Noir Dark"
+              title="สลับโหมด Noir Dark / สว่าง"
             >
               {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
             </button>
@@ -163,7 +205,6 @@ export function App() {
         </div>
       </header>
 
-      {/* Institutional Gold Macro, Real Futures–Spot Basis, Thai Gold & Killzone Strip */}
       <div className="macro-strip">
         <div className="macro-strip-inner mono">
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -179,7 +220,7 @@ export function App() {
               </span>
             )}
             {thaiGold && (
-              <span className="macro-chip" title={`ทองคำแท่งไทย 96.5% สมาคมค้าทองคำ (${thaiGold.update_time}) · ทุก $10 ≈ ${thaiGold.baht_per_10usd} บ.`}>
+              <span className="macro-chip" title={`ทองคำแท่งไทย 96.5% สมาคมค้าทองคำ (${thaiGold.update_time})`}>
                 <span className="text-muted">ทองไทย</span>
                 <strong style={{ color: 'var(--gold)' }}>{thaiGold.bar_sell}</strong>
                 <span className="text-muted">บ.</span>
@@ -261,7 +302,7 @@ export function App() {
             liveQuote={quotes.XAUUSD}
             theme={theme}
             timeframe={timeframe}
-            onNavigate={(p) => setPage(p as PageKey)}
+            onNavigate={(p) => setPage((p === 'studio' ? (isAdmin ? 'admin' : 'hq') : p) as PageKey)}
           />
         )}
 
@@ -332,13 +373,16 @@ export function App() {
           />
         )}
 
-        {page === 'studio' && <TlabEcosystemHub termData={termData} livePrice={quotes.XAUUSD?.price} liveQuote={quotes.XAUUSD} />}
+        {page === 'admin' && isAdmin && (
+          <AdminStudioPage termData={termData} livePrice={quotes.XAUUSD?.price} liveQuote={quotes.XAUUSD} />
+        )}
       </main>
 
+      <ComplianceFooter />
       <BossCopilotDrawer termData={termData} symbol={symbol} livePrice={quotes[symbol]?.price} liveQuote={quotes[symbol]} />
+      <AuthModal />
     </div>
   );
 }
 
 export default App;
-

@@ -17,7 +17,7 @@ import {
   playAlertChime,
   savePriceAlerts,
   type SpotPriceAlert,
-} from '../kuytradeAnalytics';
+} from '../tlabAnalytics';
 
 import { TvSuperchartWidget } from './TradingViewWidgets';
 
@@ -188,7 +188,7 @@ export const OiWallPage: React.FC<Props> = ({
         axisLabelVisible: true,
         title: `Put Wall (GC ${oiGex.put_wall.futures_strike})`,
       });
-      // Breakout / Breakdown H1 Close Levels (KuyTrade Data-Driven Signature!)
+      // Breakout / Breakdown H1 Close Levels (TLaB Data-Driven Signature!)
       cs.createPriceLine({
         price: +(oiGex.call_wall.cfd_price + 6).toFixed(2),
         color: '#dc2626',
@@ -243,7 +243,7 @@ export const OiWallPage: React.FC<Props> = ({
       }
     }
 
-    // Live Order Flow Volume Profile (POC / VAH / VAL) — Beats KuyTrade Coming Soon Ultimate!
+    // Live Order Flow Volume Profile (POC / VAH / VAL) — Institutional Volume Profile
     if (showOrderFlow && volProfile) {
       cs.createPriceLine({
         price: volProfile.poc,
@@ -398,7 +398,7 @@ export const OiWallPage: React.FC<Props> = ({
         </div>
       )}
 
-      {/* KuyTrade-Style 4 Thai-Time Data-Driven Sessions Bar (08:00 · 13:00 · 18:30 · 21:00 น.) */}
+      {/* TLaB Institutional 4 Thai-Time Data-Driven Sessions Bar (08:00 · 13:00 · 18:30 · 21:00 น.) */}
       <div className="card row-between" style={{ flexWrap: 'wrap', gap: 10, padding: '10px 16px' }}>
         <div className="wrap" style={{ gap: 6 }}>
           <span className="tag tag-gold mono" style={{ fontWeight: 800 }}>DATA-DRIVEN 4 รอบ/วัน</span>
@@ -436,6 +436,9 @@ export const OiWallPage: React.FC<Props> = ({
             <span className="tag tag-muted mono">{liveQuote?.source || market?.source || 'OANDA:XAUUSD Spot'}</span>
             <span className={`tag ${oiGex.dealer_regime === 'POSITIVE_GAMMA' ? 'tag-green' : 'tag-red'}`}>
               {oiGex.dealer_regime === 'POSITIVE_GAMMA' ? 'Positive GEX (คุมกรอบ)' : 'Negative GEX (เร่งเทรนด์)'}
+            </span>
+            <span className={`tag ${oiGex.is_estimated === false ? 'tag-green' : 'tag-gold'} mono`} title={oiGex.data_source || 'Spot-Anchored Black-Scholes Model'}>
+              {oiGex.data_badge || 'MODEL EST.'}
             </span>
           </div>
 
@@ -505,7 +508,7 @@ export const OiWallPage: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* Interactive Spot Price Alerts Drawer (KuyTrade "ตั้งแจ้งเตือน" + Audio Chime + Telegram!) */}
+        {/* Interactive Spot Price Alerts Drawer (TLaB "ตั้งแจ้งเตือน" + Audio Chime + Telegram!) */}
         {showAlerts && (
           <div className="card-soft stack-sm" style={{ borderLeft: '4px solid #ec4899' }}>
             <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
@@ -921,7 +924,7 @@ export const OiWallPage: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* KuyTrade-Style Transparent Plan Result Scorecard (TLaB-Result 1.0 / kt-result 1.0 Rules) + Order Flow Absorption */}
+      {/* TLaB Institutional Transparent Plan Result Scorecard (TLaB-Result 1.0 Rules) + Order Flow Absorption */}
       {planScorecard && (
         <div className="grid-2">
           <div className="card stack-sm">
