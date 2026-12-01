@@ -225,7 +225,7 @@ def get_journal_analytics(symbol_filter: str = "ALL", days: int = 90) -> dict[st
         else:
             break
 
-    # TLaB Tilt Forensics (Solves AI SIGNAL's blind spot!)
+    # TLaB Tilt Forensics (Discipline & Anti-Tilt Guard)
     plan_trades = [t for t in trades if t["followed_plan"] == 1]
     tilt_trades = [t for t in trades if t["followed_plan"] == 0]
     median_risk = sorted([t["risk_usd"] for t in trades])[len(trades) // 2] if trades else 100.0

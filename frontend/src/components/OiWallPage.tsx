@@ -224,6 +224,16 @@ export const OiWallPage: React.FC<Props> = ({
         });
       }
       if (oiGex.upper_1sd && oiGex.lower_1sd) {
+        const meanDay = +((oiGex.upper_1sd + oiGex.lower_1sd) / 2).toFixed(2);
+        const sdStep = Math.max(8, (oiGex.upper_1sd - oiGex.lower_1sd) / 2);
+        cs.createPriceLine({
+          price: +(meanDay + sdStep * 2).toFixed(2),
+          color: '#64748b',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          axisLabelVisible: true,
+          title: '+2SD',
+        });
         cs.createPriceLine({
           price: oiGex.upper_1sd,
           color: '#94a3b8',
@@ -233,12 +243,28 @@ export const OiWallPage: React.FC<Props> = ({
           title: '+1SD (68%)',
         });
         cs.createPriceLine({
+          price: meanDay,
+          color: '#64748b',
+          lineWidth: 1,
+          lineStyle: LineStyle.LargeDashed,
+          axisLabelVisible: true,
+          title: 'ค่าเฉลี่ยวัน',
+        });
+        cs.createPriceLine({
           price: oiGex.lower_1sd,
           color: '#94a3b8',
           lineWidth: 1,
           lineStyle: LineStyle.Dotted,
           axisLabelVisible: true,
           title: '-1SD (68%)',
+        });
+        cs.createPriceLine({
+          price: +(meanDay - sdStep * 2).toFixed(2),
+          color: '#64748b',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          axisLabelVisible: true,
+          title: '-2SD',
         });
       }
     }
@@ -365,10 +391,20 @@ export const OiWallPage: React.FC<Props> = ({
     spot_price_live: +(s.futures_strike - liveBasis).toFixed(2),
   }));
   const strikesDesc = [...mappedStrikes].reverse();
-  const maxOi = Math.max(1, ...strikesDesc.map((s: any) => Math.max(s.call_oi, s.put_oi)));
+  const maxOi = Math.max(1, ...strikesDesc.map((s: any) => Math.max(s.call_oi + (s.call_delta_oi || 0) * 0.5, s.put_oi + (s.put_delta_oi || 0) * 0.5)));
+  const maxVol = Math.max(1, ...strikesDesc.map((s: any) => Math.max(s.call_delta_oi || 0, s.put_delta_oi || 0)));
   const maxGex = Math.max(0.5, ...strikesDesc.map((s: any) => Math.abs(s.net_gex_m)));
   const deltaStrikes = mappedStrikes;
-  const maxDelta = Math.max(1, ...deltaStrikes.map((s: any) => Math.max(s.call_delta_oi, s.put_delta_oi)));
+  const maxDelta = Math.max(1, ...deltaStrikes.map((s: any) => Math.max(Math.abs(s.call_delta_oi || 0), Math.abs(s.put_delta_oi || 0))));
+
+  const topAddStrike = [...deltaStrikes].sort(
+    (a: any, b: any) => (b.call_delta_oi + b.put_delta_oi) - (a.call_delta_oi + a.put_delta_oi)
+  )[0];
+  const minDeltaStrike = [...deltaStrikes].sort(
+    (a: any, b: any) => Math.min(a.call_delta_oi, a.put_delta_oi) - Math.min(b.call_delta_oi, b.put_delta_oi)
+  )[0];
+
+  const fmtK = (n: number) => (Math.abs(n) >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(Math.round(n)));
 
   const callWallSpot = +(oiGex.call_wall.futures_strike - liveBasis).toFixed(2);
   const putWallSpot = +(oiGex.put_wall.futures_strike - liveBasis).toFixed(2);
@@ -471,6 +507,8 @@ export const OiWallPage: React.FC<Props> = ({
             <span className="text-muted">|</span>
             {[
               { id: 'live', label: 'OI ตอนนี้' },
+              { id: 'eod', label: 'OI สิ้นวัน' },
+              { id: 'vol', label: 'Volume วันนี้' },
               { id: 'gex', label: 'GEX Flow' },
             ].map((m) => (
               <button
@@ -636,6 +674,8 @@ export const OiWallPage: React.FC<Props> = ({
         <div className="wrap" style={{ fontSize: 12, color: 'var(--muted)', gap: 14 }}>
           <span className="wrap" style={{ gap: 5 }}><span className="dot" style={{ background: '#3b82f6' }} /> Put OI (แนวรับ)</span>
           <span className="wrap" style={{ gap: 5 }}><span className="dot" style={{ background: '#ef4444' }} /> Call OI (แนวต้าน)</span>
+          <span className="wrap" style={{ gap: 5 }}><span className="dot" style={{ background: 'rgba(148,163,184,0.6)' }} /> เทรดเพิ่มวันนี้ (นับครึ่งหนึ่ง)</span>
+          <span className="wrap" style={{ gap: 5 }}><span className="dot" style={{ background: '#94a3b8' }} /> กรอบ ±1SD / ±2SD ของวัน</span>
           <span className="wrap" style={{ gap: 5 }}><span className="dot" style={{ background: '#f5b800' }} /> Gamma Flip (<strong className="mono" style={{ color: 'var(--fg)' }}>{gammaFlipSpot.toFixed(2)}</strong>)</span>
           <span className="wrap" style={{ gap: 5 }}><span className="dot" style={{ background: '#8b5cf6' }} /> Asia Range: <strong className="mono" style={{ color: 'var(--fg)' }}>{asiaRange ? `${asiaRange.low}–${asiaRange.high}` : '—'}</strong></span>
           <span className="wrap" style={{ gap: 5 }}>Max Pain Spot: <strong className="mono" style={{ color: 'var(--fg)' }}>{maxPainSpot.toFixed(2)}</strong> <span className="mono" style={{ fontSize: 11 }}>(GC {oiGex.max_pain.futures_strike})</span></span>
@@ -714,7 +754,7 @@ export const OiWallPage: React.FC<Props> = ({
               />
             )}
 
-            {/* Right-Attached Interactive CME OI / GEX Horizontal Histogram Ladder */}
+            {/* Right-Attached Interactive OI / Volume / GEX Horizontal Histogram Ladder */}
             <div
               style={{
                 borderLeft: '1px solid var(--border)',
@@ -726,14 +766,29 @@ export const OiWallPage: React.FC<Props> = ({
               }}
             >
               <div className="row-between mono" style={{ fontSize: 10.5, color: 'var(--muted)', paddingBottom: 4, borderBottom: '1px solid var(--border)' }}>
-                <span>{barMode === 'gex' ? 'Net GEX ($M)' : 'Call / Put OI'}</span>
-                <span>Spot (GC Strike)</span>
+                <span>
+                  {barMode === 'gex'
+                    ? 'Net GEX ($M)'
+                    : barMode === 'vol'
+                      ? 'Volume วันนี้ (C/P)'
+                      : barMode === 'eod'
+                        ? 'OI สิ้นวัน (EOD)'
+                        : 'OI ตอนนี้ + ½Vol'}
+                </span>
+                <span>Spot (Strike)</span>
               </div>
               {strikesDesc.map((s: any) => {
-                const isSpot = Math.abs(s.spot_price_live - spotNow) <= 13;
+                const isSpot = Math.abs(s.spot_price_live - spotNow) <= 18;
+                const isCallWall = s.futures_strike === oiGex.call_wall.futures_strike;
+                const isPutWall = s.futures_strike === oiGex.put_wall.futures_strike;
+                const isMaxPain = s.futures_strike === oiGex.max_pain.futures_strike;
                 const isSelected = inspectedStrike?.futures_strike === s.futures_strike;
-                const callW = (s.call_oi / maxOi) * 100;
-                const putW = (s.put_oi / maxOi) * 100;
+                const callBaseW = (s.call_oi / maxOi) * 100;
+                const putBaseW = (s.put_oi / maxOi) * 100;
+                const callAddW = barMode === 'live' ? (((s.call_delta_oi || 0) * 0.5) / maxOi) * 100 : 0;
+                const putAddW = barMode === 'live' ? (((s.put_delta_oi || 0) * 0.5) / maxOi) * 100 : 0;
+                const callVolW = ((s.call_delta_oi || 0) / maxVol) * 100;
+                const putVolW = ((s.put_delta_oi || 0) / maxVol) * 100;
                 const gexW = (Math.abs(s.net_gex_m) / maxGex) * 100;
                 return (
                   <div
@@ -747,9 +802,15 @@ export const OiWallPage: React.FC<Props> = ({
                       gap: 6,
                       padding: '2px 5px',
                       borderRadius: 6,
-                      background: isSpot ? 'var(--gold-soft)' : 'transparent',
+                      background: isSpot
+                        ? 'var(--gold-soft)'
+                        : isCallWall
+                          ? 'var(--red-soft)'
+                          : isPutWall
+                            ? 'var(--blue-soft)'
+                            : 'transparent',
                     }}
-                    title={`คลิกเพื่อดูระยะห่างจากราคาสด — CME GC ${s.futures_strike} → Spot ${s.spot_price_live.toFixed(2)}`}
+                    title={`คลิกเพื่อดูรายละเอียด — ${s.gld_strike ? `GLD ${s.gld_strike} / ` : ''}GC ${s.futures_strike} → Spot ${s.spot_price_live.toFixed(2)} | Call ${s.call_oi.toLocaleString()} · Put ${s.put_oi.toLocaleString()}`}
                   >
                     {barMode === 'gex' ? (
                       <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 4 }}>
@@ -765,18 +826,53 @@ export const OiWallPage: React.FC<Props> = ({
                           }}
                         />
                       </div>
+                    ) : barMode === 'vol' ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'flex-end' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 3, width: '100%', justifyContent: 'flex-end' }}>
+                          {(isCallWall || isPutWall || isSpot) && (
+                            <span className="mono text-muted" style={{ fontSize: 8.5 }}>C {fmtK(s.call_delta_oi || 0)}</span>
+                          )}
+                          <div style={{ width: `${Math.max(4, callVolW * 0.75)}%`, height: 6, borderRadius: 3, background: '#f43f5e' }} />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 3, width: '100%', justifyContent: 'flex-end' }}>
+                          {(isCallWall || isPutWall || isSpot) && (
+                            <span className="mono text-muted" style={{ fontSize: 8.5 }}>P {fmtK(s.put_delta_oi || 0)}</span>
+                          )}
+                          <div style={{ width: `${Math.max(4, putVolW * 0.75)}%`, height: 6, borderRadius: 3, background: '#3b82f6' }} />
+                        </div>
+                      </div>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'flex-end' }}>
-                        <div style={{ width: `${Math.max(4, callW)}%`, height: 6, borderRadius: 3, background: '#f43f5e' }} />
-                        <div style={{ width: `${Math.max(4, putW)}%`, height: 6, borderRadius: 3, background: '#3b82f6' }} />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%', justifyContent: 'flex-end' }}>
+                          {(isCallWall || isPutWall || isMaxPain) && (
+                            <span className="mono" style={{ fontSize: 8.5, color: isCallWall ? 'var(--red)' : 'var(--muted)' }}>
+                              C {fmtK(s.call_oi)}
+                            </span>
+                          )}
+                          {callAddW > 0.5 && (
+                            <div style={{ width: `${Math.min(25, callAddW * 0.7)}%`, height: 6, borderRadius: '3px 0 0 3px', background: 'rgba(244, 63, 94, 0.35)' }} />
+                          )}
+                          <div style={{ width: `${Math.max(4, callBaseW * 0.72)}%`, height: 6, borderRadius: 3, background: '#f43f5e' }} />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%', justifyContent: 'flex-end' }}>
+                          {(isCallWall || isPutWall || isMaxPain) && (
+                            <span className="mono" style={{ fontSize: 8.5, color: isPutWall ? 'var(--blue)' : 'var(--muted)' }}>
+                              P {fmtK(s.put_oi)}
+                            </span>
+                          )}
+                          {putAddW > 0.5 && (
+                            <div style={{ width: `${Math.min(25, putAddW * 0.7)}%`, height: 6, borderRadius: '3px 0 0 3px', background: 'rgba(59, 130, 246, 0.35)' }} />
+                          )}
+                          <div style={{ width: `${Math.max(4, putBaseW * 0.72)}%`, height: 6, borderRadius: 3, background: '#3b82f6' }} />
+                        </div>
                       </div>
                     )}
                     <div className="mono" style={{ textAlign: 'right', lineHeight: 1.15 }}>
-                      <div style={{ fontSize: 11.5, fontWeight: isSpot ? 800 : 600 }}>
-                        {s.spot_price_live.toFixed(1)}
+                      <div style={{ fontSize: 11.5, fontWeight: isSpot || isCallWall || isPutWall ? 800 : 600 }}>
+                        {s.spot_price_live.toFixed(1)}{isMaxPain ? ' ★' : ''}
                       </div>
                       <div className="text-muted" style={{ fontSize: 9.5 }}>
-                        GC {s.futures_strike}
+                        {s.gld_strike ? `GLD ${s.gld_strike}` : `GC ${s.futures_strike}`}
                       </div>
                     </div>
                   </div>
@@ -817,9 +913,18 @@ export const OiWallPage: React.FC<Props> = ({
             </p>
           </div>
           <div className="wrap mono" style={{ fontSize: 12 }}>
-            <span className="tag tag-red">Call สุทธิ +{((oiGex.net_call_delta || 5400) / 1000).toFixed(1)}K</span>
-            <span className="tag tag-blue">Put สุทธิ +{((oiGex.net_put_delta || 5200) / 1000).toFixed(1)}K</span>
-            <span className="tag tag-muted">เด่นสุด GC {oiGex.max_activity_strike || oiGex.call_wall.futures_strike}</span>
+            <span className="tag tag-red">Call สุทธิ +{((oiGex.net_call_delta || 0) / 1000).toFixed(1)}K</span>
+            <span className="tag tag-blue">Put สุทธิ +{((oiGex.net_put_delta || 0) / 1000).toFixed(1)}K</span>
+            {topAddStrike && (
+              <span className="tag tag-green">
+                เพิ่มมากสุด Spot {topAddStrike.spot_price_live.toFixed(0)} ({topAddStrike.call_delta_oi >= topAddStrike.put_delta_oi ? `Call +${topAddStrike.call_delta_oi}` : `Put +${topAddStrike.put_delta_oi}`})
+              </span>
+            )}
+            {minDeltaStrike && (
+              <span className="tag tag-muted">
+                เบาบางสุด Spot {minDeltaStrike.spot_price_live.toFixed(0)} ({Math.min(minDeltaStrike.call_delta_oi, minDeltaStrike.put_delta_oi)})
+              </span>
+            )}
           </div>
         </div>
 
@@ -882,23 +987,37 @@ export const OiWallPage: React.FC<Props> = ({
                       <span className="tag tag-red" style={{ position: 'absolute', top: -18, fontSize: 10 }}>แนวต้าน</span>
                     )}
                     {isSpot && (
-                      <span
-                        className="mono"
-                        style={{
-                          position: 'absolute',
-                          top: -22,
-                          background: '#141821',
-                          color: '#facc15',
-                          padding: '2px 8px',
-                          borderRadius: 999,
-                          fontSize: 10.5,
-                          fontWeight: 700,
-                          whiteSpace: 'nowrap',
-                          zIndex: 4,
-                        }}
-                      >
-                        Spot {spotNow.toFixed(2)}
-                      </span>
+                      <>
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: -2,
+                            bottom: 24,
+                            left: '50%',
+                            borderLeft: '1.5px dashed #facc15',
+                            pointerEvents: 'none',
+                            zIndex: 3,
+                          }}
+                        />
+                        <span
+                          className="mono"
+                          style={{
+                            position: 'absolute',
+                            top: -22,
+                            background: '#141821',
+                            color: '#facc15',
+                            border: '1px solid rgba(250, 204, 21, 0.45)',
+                            padding: '2px 8px',
+                            borderRadius: 999,
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            whiteSpace: 'nowrap',
+                            zIndex: 4,
+                          }}
+                        >
+                          ราคา {spotNow.toFixed(2)}
+                        </span>
+                      </>
                     )}
 
                     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 140 }}>

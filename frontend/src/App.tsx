@@ -12,6 +12,7 @@ import {
   Moon,
   RefreshCw,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Sun,
   TrendingUp,
@@ -27,12 +28,13 @@ import { GoldAnalysisPage } from './components/GoldAnalysisPage';
 import { MarketComparePage } from './components/MarketComparePage';
 import { JournalPage } from './components/JournalPage';
 import { McpQuantPage } from './components/McpQuantPage';
+import { MemberHubPage } from './components/MemberHubPage';
 import { AdminStudioPage } from './components/AdminStudioPage';
 import { BossCopilotDrawer } from './components/BossCopilotDrawer';
 import { AuthModal } from './components/AuthModal';
 import { ComplianceFooter } from './components/ComplianceFooter';
 
-type PageKey = 'hq' | 'oi' | 'signals' | 'analysis' | 'market' | 'mcp' | 'journal' | 'admin';
+type PageKey = 'hq' | 'oi' | 'signals' | 'analysis' | 'market' | 'mcp' | 'journal' | 'hub' | 'admin';
 
 const MEMBER_NAV_ITEMS: { id: PageKey; label: string; icon: React.ReactNode }[] = [
   { id: 'hq', label: 'แดชบอร์ดทอง', icon: <LayoutDashboard size={14} /> },
@@ -42,12 +44,15 @@ const MEMBER_NAV_ITEMS: { id: PageKey; label: string; icon: React.ReactNode }[] 
   { id: 'market', label: 'ตลาด & ข่าว', icon: <Globe2 size={14} /> },
   { id: 'mcp', label: 'Quant Lab', icon: <Activity size={14} /> },
   { id: 'journal', label: 'พอร์ต & Firewall', icon: <BookOpen size={14} /> },
+  { id: 'hub', label: 'แอป & คอมมูนิตี้', icon: <Smartphone size={14} /> },
 ];
 
 export function App() {
   const { user, isAdmin, openAuthModal, logout } = useAuth();
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [page, setPage] = useState<PageKey>('hq');
+  const [analysisSubtab, setAnalysisSubtab] = useState<string>('v308');
+  const [voiceOpenSignal, setVoiceOpenSignal] = useState<number>(0);
   const [symbol, setSymbol] = useState('XAUUSD');
   const [timeframe, setTimeframe] = useState('M15');
   const [expiryMode, setExpiryMode] = useState('all');
@@ -341,7 +346,7 @@ export function App() {
             theme={theme}
             symbol={symbol}
             timeframe={timeframe}
-            initialSubtab="v308"
+            initialSubtab={analysisSubtab}
             onSymbolChange={setSymbol}
             onTimeframeChange={setTimeframe}
           />
@@ -373,13 +378,31 @@ export function App() {
           />
         )}
 
+        {page === 'hub' && (
+          <MemberHubPage
+            termData={termData}
+            livePrice={quotes[symbol]?.price}
+            onNavigate={(p, sub) => {
+              if (sub) setAnalysisSubtab(sub);
+              setPage(p);
+            }}
+            onOpenVoice={() => setVoiceOpenSignal((v) => v + 1)}
+          />
+        )}
+
         {page === 'admin' && isAdmin && (
           <AdminStudioPage termData={termData} livePrice={quotes.XAUUSD?.price} liveQuote={quotes.XAUUSD} />
         )}
       </main>
 
       <ComplianceFooter />
-      <BossCopilotDrawer termData={termData} symbol={symbol} livePrice={quotes[symbol]?.price} liveQuote={quotes[symbol]} />
+      <BossCopilotDrawer
+        termData={termData}
+        symbol={symbol}
+        livePrice={quotes[symbol]?.price}
+        liveQuote={quotes[symbol]}
+        voiceOpenSignal={voiceOpenSignal}
+      />
       <AuthModal />
     </div>
   );
