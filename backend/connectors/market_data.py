@@ -316,11 +316,11 @@ def compute_gold_session_intel(candles: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def _okx_bar(tf: str) -> str:
-    return {"M5": "5m", "M15": "15m", "H1": "1H", "H4": "4H", "D1": "1D"}.get(tf.upper(), "15m")
+    return {"M1": "1m", "M5": "5m", "M15": "15m", "H1": "1H", "H4": "4H", "D1": "1D"}.get(tf.upper(), "15m")
 
 
 def _kraken_interval(tf: str) -> int:
-    return {"M5": 5, "M15": 15, "H1": 60, "H4": 240, "D1": 1440}.get(tf.upper(), 15)
+    return {"M1": 1, "M5": 5, "M15": 15, "H1": 60, "H4": 240, "D1": 1440}.get(tf.upper(), 15)
 
 
 async def fetch_candles(symbol: str = "XAUUSD", timeframe: str = "M15", limit: int = 160) -> dict[str, Any]:

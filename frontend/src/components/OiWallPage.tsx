@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CandlestickSeries,
   ColorType,
@@ -6,7 +6,18 @@ import {
   createChart,
   type UTCTimestamp,
 } from 'lightweight-charts';
+import { Bell, Trash2 } from 'lucide-react';
+import { apiPost } from '../api';
 import { getBrokerOffset, setBrokerOffset } from '../cloudFallback';
+import {
+  computeVolumeProfile,
+  evaluatePlanScorecard,
+  getDataDrivenSessions,
+  getPriceAlerts,
+  playAlertChime,
+  savePriceAlerts,
+  type SpotPriceAlert,
+} from '../kuytradeAnalytics';
 
 interface Props {
   market: any;
@@ -43,9 +54,23 @@ export const OiWallPage: React.FC<Props> = ({
   const lastCandleRef = useRef<any>(null);
   const [chartEngine, setChartEngine] = useState<'tlab_spot' | 'tradingview_oanda'>('tlab_spot');
   const [barMode, setBarMode] = useState<'live' | 'eod' | 'gex' | 'vol'>('live');
+  const [showOrderFlow, setShowOrderFlow] = useState(true);
+  const [showAlerts, setShowAlerts] = useState(false);
+  const [alerts, setAlerts] = useState<SpotPriceAlert[]>(() => getPriceAlerts());
+  const [alertPrice, setAlertPrice] = useState('');
+  const [alertDir, setAlertDir] = useState<'above' | 'below'>('above');
+  const [alertLabel, setAlertLabel] = useState('');
+  const [triggeredBanner, setTriggeredBanner] = useState('');
   const [selectedStrike, setSelectedStrike] = useState<number | null>(null);
   const [offsetInput, setOffsetInput] = useState<string>(() => String(getBrokerOffset()));
   const [offsetSaved, setOffsetSaved] = useState(false);
+
+  const volProfile = useMemo(() => computeVolumeProfile(market?.candles || []), [market?.candles]);
+  const sessionCycle = useMemo(() => getDataDrivenSessions(), [livePrice]);
+  const planScorecard = useMemo(
+    () => evaluatePlanScorecard(market?.candles || [], globalMacro?.spot_atr_h1 || 8.0),
+    [market?.candles, globalMacro?.spot_atr_h1]
+  );
 
   const applyBrokerOffset = (val: number) => {
     setBrokerOffset(val);
@@ -54,6 +79,54 @@ export const OiWallPage: React.FC<Props> = ({
     setTimeout(() => setOffsetSaved(false), 1800);
     onRefreshTerminal?.();
   };
+
+  const addAlert = (e: React.FormEvent) => {
+    e.preventDefault();
+    const px = parseFloat(alertPrice);
+    if (!Number.isFinite(px) || px < 500) return;
+    const item: SpotPriceAlert = {
+      id: String(Date.now()),
+      price: +px.toFixed(2),
+      direction: alertDir,
+      label: alertLabel.trim() || `${alertDir === 'above' ? 'ทะลุขึ้น' : 'หลุดลง'} ${px.toFixed(2)}`,
+      triggered: false,
+      createdAt: new Date().toLocaleTimeString('th-TH', { hour12: false }),
+    };
+    const next = [item, ...alerts];
+    setAlerts(next);
+    savePriceAlerts(next);
+    setAlertPrice('');
+    setAlertLabel('');
+  };
+
+  const removeAlert = (id: string) => {
+    const next = alerts.filter((a) => a.id !== id);
+    setAlerts(next);
+    savePriceAlerts(next);
+  };
+
+  // Monitor live Spot ticks against active user price alerts
+  useEffect(() => {
+    if (!livePrice || alerts.length === 0) return;
+    let changed = false;
+    const updated = alerts.map((a) => {
+      if (a.triggered) return a;
+      const hit = (a.direction === 'above' && livePrice >= a.price) || (a.direction === 'below' && livePrice <= a.price);
+      if (hit) {
+        changed = true;
+        playAlertChime();
+        const msg = `🔔 แจ้งเตือนราคา Spot แตะระดับ! XAUUSD ${livePrice.toFixed(2)} (${a.label})`;
+        setTriggeredBanner(msg);
+        apiPost('/api/integrations/telegram-test', { message: `🔔 <b>TLaB Price Alert Triggered!</b>\nXAUUSD Spot: <b>${livePrice.toFixed(2)}</b>\nเงื่อนไข: ${a.label}` }).catch(() => {});
+        return { ...a, triggered: true, triggeredAt: new Date().toLocaleTimeString('th-TH', { hour12: false }) };
+      }
+      return a;
+    });
+    if (changed) {
+      setAlerts(updated);
+      savePriceAlerts(updated);
+    }
+  }, [livePrice]);
 
   // Optional 1-Click Native TradingView OANDA:XAUUSD Live Spot Widget
   useEffect(() => {
@@ -68,7 +141,7 @@ export const OiWallPage: React.FC<Props> = ({
     div.style.height = '430px';
     container.appendChild(div);
 
-    const tvInterval = timeframe === 'M5' ? '5' : timeframe === 'H1' ? '60' : timeframe === 'H4' ? '240' : '15';
+    const tvInterval = timeframe === 'M1' ? '1' : timeframe === 'M5' ? '5' : timeframe === 'H1' ? '60' : timeframe === 'H4' ? '240' : '15';
     const mountWidget = () => {
       const TV = (window as any).TradingView;
       if (TV && TV.widget) {
@@ -159,6 +232,23 @@ export const OiWallPage: React.FC<Props> = ({
         axisLabelVisible: true,
         title: `Put Wall (GC ${oiGex.put_wall.futures_strike})`,
       });
+      // Breakout / Breakdown H1 Close Levels (KuyTrade Data-Driven Signature!)
+      cs.createPriceLine({
+        price: +(oiGex.call_wall.cfd_price + 6).toFixed(2),
+        color: '#dc2626',
+        lineWidth: 1,
+        lineStyle: LineStyle.LargeDashed,
+        axisLabelVisible: true,
+        title: 'Breakout (H1 Close)',
+      });
+      cs.createPriceLine({
+        price: +(oiGex.put_wall.cfd_price - 6).toFixed(2),
+        color: '#2563eb',
+        lineWidth: 1,
+        lineStyle: LineStyle.LargeDashed,
+        axisLabelVisible: true,
+        title: 'Breakdown (H1 Close)',
+      });
       cs.createPriceLine({
         price: oiGex.gamma_flip_cfd,
         color: '#f5b800',
@@ -174,30 +264,9 @@ export const OiWallPage: React.FC<Props> = ({
           lineWidth: 1,
           lineStyle: LineStyle.Dashed,
           axisLabelVisible: true,
-          title: `Max Pain (GC ${oiGex.max_pain.futures_strike})`,
+          title: `Pivot / Max Pain (GC ${oiGex.max_pain.futures_strike})`,
         });
       }
-      // Plot top secondary OI strikes projected onto the Spot price axis
-      const secondaries = (oiGex.strikes || [])
-        .filter(
-          (s: any) =>
-            s.futures_strike !== oiGex.call_wall.futures_strike &&
-            s.futures_strike !== oiGex.put_wall.futures_strike &&
-            Math.abs(s.cfd_price - oiGex.spot_price) <= 85
-        )
-        .sort((a: any, b: any) => (b.call_oi + b.put_oi) - (a.call_oi + a.put_oi))
-        .slice(0, 2);
-      secondaries.forEach((s: any) => {
-        const isCallDom = s.call_oi >= s.put_oi;
-        cs.createPriceLine({
-          price: s.cfd_price,
-          color: isCallDom ? 'rgba(239,68,68,0.45)' : 'rgba(59,130,246,0.45)',
-          lineWidth: 1,
-          lineStyle: LineStyle.Dotted,
-          axisLabelVisible: true,
-          title: `${isCallDom ? 'OI ต้านรอง' : 'OI รับรอง'} (GC ${s.futures_strike})`,
-        });
-      });
       if (oiGex.upper_1sd && oiGex.lower_1sd) {
         cs.createPriceLine({
           price: oiGex.upper_1sd,
@@ -205,7 +274,7 @@ export const OiWallPage: React.FC<Props> = ({
           lineWidth: 1,
           lineStyle: LineStyle.Dotted,
           axisLabelVisible: true,
-          title: '+1SD',
+          title: '+1SD (68%)',
         });
         cs.createPriceLine({
           price: oiGex.lower_1sd,
@@ -213,10 +282,50 @@ export const OiWallPage: React.FC<Props> = ({
           lineWidth: 1,
           lineStyle: LineStyle.Dotted,
           axisLabelVisible: true,
-          title: '-1SD',
+          title: '-1SD (68%)',
         });
       }
     }
+
+    // Live Order Flow Volume Profile (POC / VAH / VAL) — Beats KuyTrade Coming Soon Ultimate!
+    if (showOrderFlow && volProfile) {
+      cs.createPriceLine({
+        price: volProfile.poc,
+        color: '#f97316',
+        lineWidth: 2,
+        lineStyle: LineStyle.Solid,
+        axisLabelVisible: true,
+        title: 'Order Flow POC',
+      });
+      cs.createPriceLine({
+        price: volProfile.vah,
+        color: '#fb923c',
+        lineWidth: 1,
+        lineStyle: LineStyle.Dotted,
+        axisLabelVisible: true,
+        title: 'VAH (70%)',
+      });
+      cs.createPriceLine({
+        price: volProfile.val,
+        color: '#fb923c',
+        lineWidth: 1,
+        lineStyle: LineStyle.Dotted,
+        axisLabelVisible: true,
+        title: 'VAL (70%)',
+      });
+    }
+
+    // Plot user active price alerts right on the Spot chart
+    alerts.filter((a) => !a.triggered).forEach((a) => {
+      cs.createPriceLine({
+        price: a.price,
+        color: '#ec4899',
+        lineWidth: 1,
+        lineStyle: LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: `🔔 ${a.label}`,
+      });
+    });
 
     if (asiaRange && asiaRange.high > 0 && asiaRange.low > 0) {
       cs.createPriceLine({
@@ -247,16 +356,15 @@ export const OiWallPage: React.FC<Props> = ({
       ro.disconnect();
       chart.remove();
     };
-  }, [chartEngine, market, oiGex, asiaRange, theme]);
+  }, [chartEngine, market, oiGex, asiaRange, showOrderFlow, volProfile, alerts, theme]);
 
-  // Real-time tick-by-tick candle update with exact timeframe rollover & 1.5% glitch guard
+  // Real-time tick-by-tick candle update with exact timeframe rollover (including M1) & 1.5% glitch guard
   useEffect(() => {
     if (chartEngine !== 'tlab_spot' || !livePrice || !seriesRef.current || !lastCandleRef.current) return;
     const prev = lastCandleRef.current;
-    // Glitch guard: never draw fake spike wicks from stale/bad tick
     if (Math.abs(livePrice - prev.close) / Math.max(1, prev.close) > 0.015) return;
 
-    const tfSec = timeframe === 'M5' ? 300 : timeframe === 'H1' ? 3600 : timeframe === 'H4' ? 14400 : 900;
+    const tfSec = timeframe === 'M1' ? 60 : timeframe === 'M5' ? 300 : timeframe === 'H1' ? 3600 : timeframe === 'H4' ? 14400 : 900;
     const bucket = (Math.floor(Date.now() / 1000 / tfSec) * tfSec) as UTCTimestamp;
 
     let nextBar: any;
@@ -327,12 +435,43 @@ export const OiWallPage: React.FC<Props> = ({
 
   return (
     <div className="stack-md">
+      {triggeredBanner && (
+        <div className="card-soft row-between" style={{ borderColor: 'var(--gold)', background: 'var(--gold-soft)', fontWeight: 700, fontSize: 13 }}>
+          <span>{triggeredBanner}</span>
+          <button className="pill" onClick={() => setTriggeredBanner('')}>รับทราบ</button>
+        </div>
+      )}
+
+      {/* KuyTrade-Style 4 Thai-Time Data-Driven Sessions Bar (08:00 · 13:00 · 18:30 · 21:00 น.) */}
+      <div className="card row-between" style={{ flexWrap: 'wrap', gap: 10, padding: '10px 16px' }}>
+        <div className="wrap" style={{ gap: 6 }}>
+          <span className="tag tag-gold mono" style={{ fontWeight: 800 }}>DATA-DRIVEN 4 รอบ/วัน</span>
+          {sessionCycle.sessions.map((s) => (
+            <span
+              key={s.id}
+              className={`tag mono ${s.status === 'latest' ? 'tag-green' : s.status === 'next' ? 'tag-ai' : 'tag-muted'}`}
+              title={s.title}
+            >
+              {s.label} {s.status === 'latest' ? '● รอบล่าสุด' : s.status === 'next' ? '→ รอบถัดไป' : s.status === 'done' ? '✓' : ''}
+            </span>
+          ))}
+        </div>
+        <div className="wrap mono" style={{ gap: 10, fontSize: 11.5 }}>
+          <span className="text-muted">รอบถัดไป <strong>{sessionCycle.nextSession.label}</strong> (อีก {sessionCycle.countdownText})</span>
+          {volProfile && (
+            <span className="tag tag-muted">
+              Order Flow POC <strong style={{ color: '#f97316' }}>{volProfile.poc}</strong> · VA {volProfile.val}–{volProfile.vah}
+            </span>
+          )}
+        </div>
+      </div>
+
       {/* Main Chart + Right Overlaid CME OI Wall Panel */}
       <div className="card stack-sm" style={{ padding: 16 }}>
         <div className="row-between" style={{ flexWrap: 'wrap' }}>
           <div className="wrap">
             <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
-              กราฟ Spot ทองคำ (OANDA:XAUUSD) กับกำแพง CME OI &amp; GEX
+              กราฟ Spot ทองคำ (OANDA:XAUUSD) กับกำแพง CME OI &amp; Order Flow
             </h1>
             <span className="tag tag-green mono">
               <span className="dot" style={{ background: 'var(--green)' }} />
@@ -349,7 +488,7 @@ export const OiWallPage: React.FC<Props> = ({
               className={`pill ${chartEngine === 'tlab_spot' ? 'active' : ''}`}
               onClick={() => setChartEngine('tlab_spot')}
             >
-              กราฟ Spot + เส้นกำแพง OI
+              กราฟ Spot + OI/POC
             </button>
             <button
               className={`pill ${chartEngine === 'tradingview_oanda' ? 'active' : ''}`}
@@ -357,12 +496,23 @@ export const OiWallPage: React.FC<Props> = ({
             >
               TradingView OANDA สด
             </button>
+            <button
+              className={`pill ${showOrderFlow ? 'active' : ''}`}
+              onClick={() => setShowOrderFlow(!showOrderFlow)}
+              title="แสดง/ซ่อน Order Flow Volume Profile (POC / VAH / VAL)"
+            >
+              Order Flow POC/VA
+            </button>
+            <button
+              className={`pill ${showAlerts ? 'active' : ''}`}
+              onClick={() => setShowAlerts(!showAlerts)}
+            >
+              <Bell size={12} /> ตั้งแจ้งเตือน ({alerts.filter((a) => !a.triggered).length})
+            </button>
             <span className="text-muted">|</span>
             {[
               { id: 'live', label: 'OI ตอนนี้' },
-              { id: 'eod', label: 'OI สิ้นวัน' },
               { id: 'gex', label: 'GEX Flow' },
-              { id: 'vol', label: 'Volume วันนี้' },
             ].map((m) => (
               <button
                 key={m.id}
@@ -373,7 +523,7 @@ export const OiWallPage: React.FC<Props> = ({
               </button>
             ))}
             <span className="text-muted">|</span>
-            {['M5', 'M15', 'H1'].map((tf) => (
+            {['M1', 'M5', 'M15', 'H1', 'H4'].map((tf) => (
               <button
                 key={tf}
                 className={`pill ${timeframe === tf ? 'active' : ''}`}
@@ -398,6 +548,68 @@ export const OiWallPage: React.FC<Props> = ({
             ))}
           </div>
         </div>
+
+        {/* Interactive Spot Price Alerts Drawer (KuyTrade "ตั้งแจ้งเตือน" + Audio Chime + Telegram!) */}
+        {showAlerts && (
+          <div className="card-soft stack-sm" style={{ borderLeft: '4px solid #ec4899' }}>
+            <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <strong style={{ fontSize: 13 }}>ตั้งแจ้งเตือนราคา Spot XAUUSD (เสียงเตือน + แจ้งเข้า Telegram อัตโนมัติ)</strong>
+              <div className="wrap" style={{ gap: 5 }}>
+                <button className="pill" style={{ fontSize: 11 }} onClick={() => { setAlertPrice(callWallSpot.toFixed(2)); setAlertDir('above'); setAlertLabel(`แตะ Call Wall ${callWallSpot.toFixed(0)}`); }}>
+                  + Call Wall ({callWallSpot.toFixed(1)})
+                </button>
+                <button className="pill" style={{ fontSize: 11 }} onClick={() => { setAlertPrice(putWallSpot.toFixed(2)); setAlertDir('below'); setAlertLabel(`แตะ Put Wall ${putWallSpot.toFixed(0)}`); }}>
+                  + Put Wall ({putWallSpot.toFixed(1)})
+                </button>
+                {volProfile && (
+                  <button className="pill" style={{ fontSize: 11 }} onClick={() => { setAlertPrice(volProfile.poc.toFixed(2)); setAlertDir(volProfile.poc >= spotNow ? 'above' : 'below'); setAlertLabel(`แตะ POC ${volProfile.poc}`); }}>
+                    + POC ({volProfile.poc})
+                  </button>
+                )}
+              </div>
+            </div>
+            <form onSubmit={addAlert} className="wrap" style={{ gap: 8 }}>
+              <select className="select" style={{ width: 150 }} value={alertDir} onChange={(e) => setAlertDir(e.target.value as any)}>
+                <option value="above">ราคาขึ้นแตะ ≥</option>
+                <option value="below">ราคาลงแตะ ≤</option>
+              </select>
+              <input
+                className="input mono"
+                style={{ width: 130 }}
+                type="number"
+                step="0.1"
+                placeholder={spotNow.toFixed(2)}
+                value={alertPrice}
+                onChange={(e) => setAlertPrice(e.target.value)}
+                required
+              />
+              <input
+                className="input"
+                style={{ flex: 1, minWidth: 160 }}
+                placeholder="บันทึกช่วยจำ (เช่น รอ H1 ปิดเหนือแนวต้าน)"
+                value={alertLabel}
+                onChange={(e) => setAlertLabel(e.target.value)}
+              />
+              <button type="submit" className="btn btn-gold btn-sm">เพิ่มแจ้งเตือน</button>
+            </form>
+            {alerts.length > 0 && (
+              <div className="wrap" style={{ gap: 6 }}>
+                {alerts.map((a) => (
+                  <span key={a.id} className={`tag mono ${a.triggered ? 'tag-green' : 'tag-ai'}`} style={{ gap: 6 }}>
+                    {a.triggered ? '✓ แตะแล้ว' : a.direction === 'above' ? '▲ ≥' : '▼ ≤'} {a.price.toFixed(2)} · {a.label}
+                    <button
+                      onClick={() => removeAlert(a.id)}
+                      style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, display: 'inline-flex' }}
+                      title="ลบแจ้งเตือน"
+                    >
+                      <Trash2 size={11} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Dedicated Real Futures -> Spot Basis Conversion & Custom MT5 Broker Offset Bar */}
         <div
@@ -747,6 +959,103 @@ export const OiWallPage: React.FC<Props> = ({
           </div>
         </div>
       </div>
+
+      {/* KuyTrade-Style Transparent Plan Result Scorecard (TLaB-Result 1.0 / kt-result 1.0 Rules) + Order Flow Absorption */}
+      {planScorecard && (
+        <div className="grid-2">
+          <div className="card stack-sm">
+            <div className="row-between" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>ผลลัพธ์แผนเทรด (TLaB-Result 1.0)</h2>
+                <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 11.5 }}>
+                  จำลองตรวจผลทีละแท่งบนราคาจริง: แบ่งปิดเท่ากัน TP1/TP2 · แท่งเดียวชน SL+TP นับ SL ก่อน · ผลจำลองไม่ใช่การเทรดจริง
+                </p>
+              </div>
+              <div className="wrap mono" style={{ gap: 6 }}>
+                <span className={`tag ${planScorecard.totalR >= 0 ? 'tag-green' : 'tag-red'}`}>
+                  สุทธิ {planScorecard.totalR >= 0 ? '+' : ''}{planScorecard.totalR}R
+                </span>
+                <span className="tag tag-muted">WR {planScorecard.winRate}% ({planScorecard.wins}W/{planScorecard.losses}L)</span>
+              </div>
+            </div>
+
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }} className="mono">
+                <thead>
+                  <tr style={{ borderBottom: '1px solid var(--border)', color: 'var(--muted)', textAlign: 'left' }}>
+                    <th style={{ padding: 6 }}>รอบ / เวลา</th>
+                    <th style={{ padding: 6 }}>ฝั่ง</th>
+                    <th style={{ padding: 6 }}>Entry / SL</th>
+                    <th style={{ padding: 6 }}>TP1 / TP2</th>
+                    <th style={{ padding: 6 }}>ผลลัพธ์</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {planScorecard.rows.slice(0, 6).map((r, i) => (
+                    <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
+                      <td style={{ padding: 6 }}>{r.sessionLabel} <span className="text-muted">({r.timeStr})</span></td>
+                      <td style={{ padding: 6, fontWeight: 700 }} className={r.side === 'BUY' ? 'text-green' : 'text-red'}>{r.side}</td>
+                      <td style={{ padding: 6 }}>{r.entry} / <span className="text-red">{r.sl}</span></td>
+                      <td style={{ padding: 6 }}>{r.tp1} / {r.tp2}</td>
+                      <td style={{ padding: 6, fontWeight: 800 }} className={r.rResult > 0 ? 'text-green' : r.rResult < 0 ? 'text-red' : 'text-muted'}>
+                        {r.outcome === 'NO_FILL' ? 'ไม่แตะโซน' : `${r.outcome} (${r.rResult >= 0 ? '+' : ''}${r.rResult}R)`}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Live Order Flow Volume Profile (POC · VAH · VAL · Absorption Zones) */}
+          <div className="card stack-sm">
+            <div className="row-between">
+              <div>
+                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Order Flow ทองคำ (Volume Profile &amp; Absorption)</h2>
+                <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 11.5 }}>
+                  คำนวณจริงจาก 120 แท่งล่าสุด: จุดวอลุ่มหนาสุด (POC), กรอบ 70% Value Area (VAH/VAL) และโซนดูดซับสภาพคล่อง
+                </p>
+              </div>
+              <span className="tag tag-gold mono">LIVE NOW</span>
+            </div>
+
+            {volProfile && (
+              <>
+                <div className="grid-3 mono" style={{ fontSize: 12 }}>
+                  <div className="card-soft">
+                    <div className="text-muted" style={{ fontSize: 10.5 }}>VAH (กรอบบน 70%)</div>
+                    <strong style={{ fontSize: 15, color: '#fb923c' }}>{volProfile.vah}</strong>
+                  </div>
+                  <div className="card-soft" style={{ borderColor: '#f97316' }}>
+                    <div className="text-muted" style={{ fontSize: 10.5 }}>POC (วอลุ่มหนาสุด)</div>
+                    <strong style={{ fontSize: 15, color: '#f97316' }}>{volProfile.poc}</strong>
+                  </div>
+                  <div className="card-soft">
+                    <div className="text-muted" style={{ fontSize: 10.5 }}>VAL (กรอบล่าง 70%)</div>
+                    <strong style={{ fontSize: 15, color: '#fb923c' }}>{volProfile.val}</strong>
+                  </div>
+                </div>
+
+                <div className="stack-sm" style={{ gap: 5 }}>
+                  <strong style={{ fontSize: 12 }}>โซนดูดซับสภาพคล่องล่าสุด (Institutional Absorption Zones)</strong>
+                  {volProfile.absorptionZones.length === 0 ? (
+                    <div className="card-soft text-muted" style={{ fontSize: 12 }}>ยังไม่พบแท่งดูดซับวอลุ่มผิดปกติในช่วง 48 แท่งล่าสุด</div>
+                  ) : (
+                    volProfile.absorptionZones.map((az, idx) => (
+                      <div key={idx} className="card-soft row-between mono" style={{ padding: '7px 10px', fontSize: 12 }}>
+                        <span className={az.side === 'BUY_ABSORB' ? 'text-green' : 'text-red'} style={{ fontWeight: 700 }}>
+                          {az.side === 'BUY_ABSORB' ? '▲ Buy Absorption (ดูดซับแรงขาย)' : '▼ Sell Absorption (ดูดซับแรงซื้อ)'}
+                        </span>
+                        <strong>Spot {az.price.toFixed(2)}</strong>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

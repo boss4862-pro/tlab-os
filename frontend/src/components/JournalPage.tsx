@@ -3,6 +3,8 @@ import { Trash2 } from 'lucide-react';
 import { apiDelete, apiGet, apiPost, apiUploadFile } from '../api';
 
 const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+const EMOTIONS = ['สงบตามแผน', 'มั่นใจมีระบบ', 'FOMO / รีบเข้า', 'กลัวตกรถ / ลังเล', 'หัวร้อน / เอาคืน'];
+const MISTAKES = ['ไม่มี (ตามแผน)', 'Over-lot / เสี่ยงเกิน', 'ไล่ราคา / เข้าก่อนปิดแท่ง', 'เลื่อน SL / ไม่ยอมคัต', 'เทรดชนข่าวแรง'];
 
 export const JournalPage: React.FC = () => {
   const [journal, setJournal] = useState<any>(null);
@@ -12,6 +14,7 @@ export const JournalPage: React.FC = () => {
   const [eqUnit, setEqUnit] = useState<'$' | 'R' | '%'>('$');
   const [showAdd, setShowAdd] = useState(false);
   const [notice, setNotice] = useState('');
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
 
   // Dynamic real current month/year for calendar
   const now = new Date();
@@ -22,12 +25,15 @@ export const JournalPage: React.FC = () => {
     symbol: 'XAUUSD',
     side: 'BUY',
     lots: 0.25,
-    entry_price: 3615,
-    exit_price: 3630,
+    entry_price: 3640,
+    exit_price: 3655,
     pnl: 375,
     risk_usd: 200,
     session: 'NY',
-    setup_tag: 'Golden Zone FVG',
+    setup_tag: 'PB_TREND',
+    emotion_pre: 'สงบตามแผน',
+    emotion_post: 'สงบตามแผน',
+    mistake_tag: 'ไม่มี (ตามแผน)',
     followed_plan: true,
     notes: '',
   });
@@ -47,9 +53,10 @@ export const JournalPage: React.FC = () => {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiPost('/api/journal/trade', form);
+    const packedNotes = `[Pre:${form.emotion_pre}|Post:${form.emotion_post}|Mistake:${form.mistake_tag}] ${form.notes}`.trim();
+    await apiPost('/api/journal/trade', { ...form, notes: packedNotes });
     setShowAdd(false);
-    setNotice('บันทึกออเดอร์ใหม่เรียบร้อยแล้ว');
+    setNotice('บันทึกออเดอร์พร้อมอารมณ์และแท็กความผิดพลาดเรียบร้อยแล้ว');
     await refresh();
   };
 
@@ -77,9 +84,9 @@ export const JournalPage: React.FC = () => {
 
   const handleExportCsv = () => {
     if (!journal?.trades?.length) return;
-    const headers = ['Ticket', 'Symbol', 'Side', 'Lots', 'Entry', 'Exit', 'PnL', 'R', 'Setup', 'FollowedPlan', 'ClosedAt'];
+    const headers = ['Ticket', 'Symbol', 'Side', 'Lots', 'Entry', 'Exit', 'PnL', 'R', 'Session', 'Setup', 'FollowedPlan', 'Notes', 'ClosedAt'];
     const rows = journal.trades.map((t: any) =>
-      [t.ticket, t.symbol, t.side, t.lots, t.entry_price, t.exit_price, t.pnl, t.r_multiple, t.setup_tag, t.followed_plan, t.closed_at].join(',')
+      [t.ticket, t.symbol, t.side, t.lots, t.entry_price, t.exit_price, t.pnl, t.r_multiple, t.session, t.setup_tag, t.followed_plan, `"${String(t.notes || '').replace(/"/g, "'")}"`, t.closed_at].join(',')
     );
     const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -93,7 +100,7 @@ export const JournalPage: React.FC = () => {
   const applyPreset = async (preset: string) => {
     const updated = await apiPost('/api/firewall/config', { preset });
     setFw(updated);
-    setNotice(`ตั้งค่า Prop-Firm "${preset}" เรียบร้อย`);
+    setNotice(`ตั้งค่า Prop-Firm / EA "${preset}" เรียบร้อย`);
   };
 
   if (!journal || !fw) {
@@ -101,6 +108,33 @@ export const JournalPage: React.FC = () => {
   }
 
   const { kpis, forensics, equity_curve, daily_calendar, trades } = journal;
+
+  // KuyTrade-Style Analytics Breakdown: Setup, Session & Mistake Cost ($)
+  const setupMap: Record<string, { trades: number; wins: number; pnl: number }> = {};
+  const sessionMap: Record<string, { trades: number; wins: number; pnl: number }> = {};
+  const mistakeMap: Record<string, { count: number; cost: number }> = {};
+  trades.forEach((t: any) => {
+    const sk = t.setup_tag || 'General';
+    if (!setupMap[sk]) setupMap[sk] = { trades: 0, wins: 0, pnl: 0 };
+    setupMap[sk].trades += 1;
+    if (t.pnl > 0) setupMap[sk].wins += 1;
+    setupMap[sk].pnl += Number(t.pnl || 0);
+
+    const se = t.session || 'NY';
+    if (!sessionMap[se]) sessionMap[se] = { trades: 0, wins: 0, pnl: 0 };
+    sessionMap[se].trades += 1;
+    if (t.pnl > 0) sessionMap[se].wins += 1;
+    sessionMap[se].pnl += Number(t.pnl || 0);
+
+    const noteStr = String(t.notes || '');
+    const mMatch = noteStr.match(/Mistake:([^\]|]+)/);
+    const mk = mMatch ? mMatch[1].trim() : (!t.followed_plan ? 'Over-lot / นอกแผน (Tilt)' : 'ไม่มี (ตามแผน)');
+    if (mk !== 'ไม่มี (ตามแผน)') {
+      if (!mistakeMap[mk]) mistakeMap[mk] = { count: 0, cost: 0 };
+      mistakeMap[mk].count += 1;
+      mistakeMap[mk].cost += Number(t.pnl || 0);
+    }
+  });
 
   // Dynamic calendar cells for selected (calYear, calMonth)
   const firstDayOfWeek = new Date(calYear, calMonth, 1).getDay();
@@ -116,10 +150,15 @@ export const JournalPage: React.FC = () => {
     }
   });
 
+  const selectedDayTrades = selectedDay
+    ? trades.filter((t: any) => String(t.closed_at).slice(0, 10) === selectedDay)
+    : [];
+
   const shiftMonth = (delta: number) => {
     const d = new Date(calYear, calMonth + delta, 1);
     setCalYear(d.getFullYear());
     setCalMonth(d.getMonth());
+    setSelectedDay(null);
   };
 
   const eqVals = equity_curve.map((p: any) => (eqUnit === 'R' ? p.equity_pnl / 200 : eqUnit === '%' ? p.equity_pnl / 100 : p.equity_pnl));
@@ -155,9 +194,9 @@ export const JournalPage: React.FC = () => {
       {/* Action Header */}
       <div className="card-tint row-between" style={{ flexWrap: 'wrap' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>บันทึกการเทรด &amp; เกราะคุมพอร์ต MT5</h1>
+          <h1 style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>บันทึกการเทรด (Journal Pro) &amp; เกราะคุมพอร์ต MT5</h1>
           <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12.5 }}>
-            นำเข้าไฟล์ MT5 (CSV/HTML) จริง ส่งออก CSV จริง จับนิสัย Tilt และคุมกฎ Prop-Firm ครบในหน้าเดียว
+            รู้ว่ากำไรมาจาก Setup/Session ไหน · ขาดทุนเพราะอารมณ์หรือความผิดพลาดข้อไหน · กดดูรายวันในปฏิทิน + นำเข้า MT5
           </p>
         </div>
         <div className="wrap">
@@ -166,6 +205,7 @@ export const JournalPage: React.FC = () => {
             <input type="file" accept=".csv,.htm,.html" onChange={handleImport} style={{ display: 'none' }} />
           </label>
           <button className="btn btn-sm" onClick={handleExportCsv}>ส่งออก CSV</button>
+          <button className="btn btn-sm" onClick={() => window.print()}>พิมพ์รายงาน PDF</button>
           <button className="btn btn-sm" onClick={handleReset}>ล้างข้อมูลตัวอย่าง</button>
           <button className="btn btn-sm btn-gold" onClick={() => setShowAdd(!showAdd)}>+ บันทึกเทรด</button>
         </div>
@@ -184,7 +224,7 @@ export const JournalPage: React.FC = () => {
 
       {showAdd && (
         <form onSubmit={handleAdd} className="card stack-sm">
-          <strong>บันทึกออเดอร์ใหม่</strong>
+          <strong>บันทึกออเดอร์ใหม่ (Setup · อารมณ์ก่อน/หลัง · แท็กความผิดพลาด · บทเรียน)</strong>
           <div className="grid-4">
             <select className="select" value={form.symbol} onChange={(e) => setForm({ ...form, symbol: e.target.value })}>
               <option>XAUUSD</option><option>EURUSD</option><option>USDJPY</option><option>BTCUSD</option>
@@ -192,14 +232,34 @@ export const JournalPage: React.FC = () => {
             <select className="select" value={form.side} onChange={(e) => setForm({ ...form, side: e.target.value })}>
               <option>BUY</option><option>SELL</option>
             </select>
-            <input className="input mono" type="number" step="0.01" placeholder="Lots" value={form.lots} onChange={(e) => setForm({ ...form, lots: +e.target.value })} />
+            <select className="select" value={form.session} onChange={(e) => setForm({ ...form, session: e.target.value })}>
+              <option value="Asia">Asia Session</option>
+              <option value="London">London Killzone</option>
+              <option value="NY">NY Overlap</option>
+            </select>
             <input className="input mono" type="number" placeholder="กำไร/ขาดทุน ($)" value={form.pnl} onChange={(e) => setForm({ ...form, pnl: +e.target.value })} />
           </div>
           <div className="grid-4">
+            <input className="input mono" type="number" step="0.01" placeholder="Lots" value={form.lots} onChange={(e) => setForm({ ...form, lots: +e.target.value })} />
             <input className="input mono" type="number" step="0.01" placeholder="ราคาเข้า" value={form.entry_price} onChange={(e) => setForm({ ...form, entry_price: +e.target.value })} />
             <input className="input mono" type="number" step="0.01" placeholder="ราคาออก" value={form.exit_price} onChange={(e) => setForm({ ...form, exit_price: +e.target.value })} />
-            <input className="input mono" type="number" placeholder="ความเสี่ยงที่ตั้ง ($)" value={form.risk_usd} onChange={(e) => setForm({ ...form, risk_usd: +e.target.value })} />
-            <input className="input" placeholder="Setup Tag" value={form.setup_tag} onChange={(e) => setForm({ ...form, setup_tag: e.target.value })} />
+            <input className="input" placeholder="Setup Tag (เช่น PB_TREND)" value={form.setup_tag} onChange={(e) => setForm({ ...form, setup_tag: e.target.value })} />
+          </div>
+          <div className="grid-4">
+            <select className="select" value={form.emotion_pre} onChange={(e) => setForm({ ...form, emotion_pre: e.target.value })}>
+              {EMOTIONS.map((em) => <option key={em} value={em}>อารมณ์ก่อนเข้า: {em}</option>)}
+            </select>
+            <select className="select" value={form.emotion_post} onChange={(e) => setForm({ ...form, emotion_post: e.target.value })}>
+              {EMOTIONS.map((em) => <option key={em} value={em}>อารมณ์หลังปิด: {em}</option>)}
+            </select>
+            <select
+              className="select"
+              value={form.mistake_tag}
+              onChange={(e) => setForm({ ...form, mistake_tag: e.target.value, followed_plan: e.target.value === 'ไม่มี (ตามแผน)' })}
+            >
+              {MISTAKES.map((m) => <option key={m} value={m}>ความผิดพลาด: {m}</option>)}
+            </select>
+            <input className="input" placeholder="บทเรียน / หมายเหตุ" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </div>
           <div className="row-between">
             <label style={{ fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -251,7 +311,44 @@ export const JournalPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Tilt Forensics + Prop-Firm Guardian */}
+      {/* KuyTrade-Style Analytics: Setup Performance + Session Breakdown + Mistake Cost ($) */}
+      <div className="grid-3">
+        <div className="card stack-sm">
+          <strong style={{ fontSize: 14 }}>สถิติแยกตาม Setup (ทำเงินจากท่าไหน?)</strong>
+          {Object.entries(setupMap).map(([name, st]) => (
+            <div key={name} className="card-soft row-between mono" style={{ padding: '7px 10px', fontSize: 12 }}>
+              <span><strong>{name}</strong> ({st.trades} ไม้ · WR {Math.round((st.wins / st.trades) * 100)}%)</span>
+              <strong className={st.pnl >= 0 ? 'text-green' : 'text-red'}>{st.pnl >= 0 ? '+' : ''}${st.pnl.toFixed(0)}</strong>
+            </div>
+          ))}
+        </div>
+
+        <div className="card stack-sm">
+          <strong style={{ fontSize: 14 }}>สถิติแยกตามช่วงตลาด (Session)</strong>
+          {Object.entries(sessionMap).map(([name, st]) => (
+            <div key={name} className="card-soft row-between mono" style={{ padding: '7px 10px', fontSize: 12 }}>
+              <span><strong>{name}</strong> ({st.trades} ไม้ · WR {Math.round((st.wins / st.trades) * 100)}%)</span>
+              <strong className={st.pnl >= 0 ? 'text-green' : 'text-red'}>{st.pnl >= 0 ? '+' : ''}${st.pnl.toFixed(0)}</strong>
+            </div>
+          ))}
+        </div>
+
+        <div className="card stack-sm">
+          <strong style={{ fontSize: 14 }}>ราคาของความผิดพลาด (Mistake Cost)</strong>
+          {Object.keys(mistakeMap).length === 0 ? (
+            <div className="card-soft text-green" style={{ fontSize: 12 }}>ยอดเยี่ยม! ยังไม่มีต้นทุนจากความผิดพลาดนอกแผน</div>
+          ) : (
+            Object.entries(mistakeMap).map(([name, st]) => (
+              <div key={name} className="card-soft row-between mono" style={{ padding: '7px 10px', fontSize: 12, borderLeft: '3px solid var(--red)' }}>
+                <span>⚠ {name} ({st.count} ครั้ง)</span>
+                <strong className="text-red">${st.cost.toFixed(0)}</strong>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* Tilt Forensics + Prop-Firm / TLaB v3.08 Guardian */}
       <div className="grid-2">
         <div className="card stack-sm" style={{ borderLeft: `4px solid ${forensics.has_tilt_warning ? 'var(--red)' : 'var(--green)'}` }}>
           <div className="row-between">
@@ -265,7 +362,7 @@ export const JournalPage: React.FC = () => {
 
         <div className="card stack-sm">
           <div className="row-between" style={{ flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: 15 }}>Prop-Firm Guardian</strong>
+            <strong style={{ fontSize: 15 }}>Prop-Firm &amp; TLaB v3.08 Guardian</strong>
             <div className="wrap" style={{ gap: 4 }}>
               {Object.entries(fw.presets).map(([k, p]: [string, any]) => (
                 <button key={k} className={`pill ${fw.config.preset === k ? 'active' : ''}`} onClick={() => applyPreset(k)}>
@@ -283,7 +380,7 @@ export const JournalPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Equity Curve + Real Interactive Monthly Calendar */}
+      {/* Equity Curve + Interactive Clickable Monthly Calendar */}
       <div className="grid-2">
         <div className="card stack-sm">
           <div className="row-between">
@@ -304,7 +401,9 @@ export const JournalPage: React.FC = () => {
 
         <div className="card stack-sm">
           <div className="row-between">
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>ปฏิทินกำไรขาดทุน</h3>
+            <div>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>ปฏิทินกำไรขาดทุน (กดวันเพื่อดูเทรด)</h3>
+            </div>
             <div className="wrap" style={{ gap: 6 }}>
               <button className="btn btn-sm" onClick={() => shiftMonth(-1)}>‹</button>
               <span className="tag tag-muted">{THAI_MONTHS[calMonth]} {calYear + 543}</span>
@@ -321,15 +420,19 @@ export const JournalPage: React.FC = () => {
             {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
               const pnl = calMap[day];
               const has = pnl !== undefined;
+              const isoDay = `${prefix}-${String(day).padStart(2, '0')}`;
+              const isSel = selectedDay === isoDay;
               return (
                 <div
                   key={day}
                   className="mono"
+                  onClick={() => setSelectedDay(isSel ? null : isoDay)}
                   style={{
                     minHeight: 48,
                     padding: 5,
                     borderRadius: 9,
-                    border: `1px solid ${has ? (pnl >= 0 ? 'var(--green)' : 'var(--red)') : 'var(--border)'}`,
+                    cursor: 'pointer',
+                    border: `1.5px solid ${isSel ? 'var(--gold)' : has ? (pnl >= 0 ? 'var(--green)' : 'var(--red)') : 'var(--border)'}`,
                     background: has ? (pnl >= 0 ? 'var(--green-soft)' : 'var(--red-soft)') : 'var(--surface-2)',
                     display: 'flex',
                     flexDirection: 'column',
@@ -346,6 +449,25 @@ export const JournalPage: React.FC = () => {
               );
             })}
           </div>
+
+          {selectedDay && (
+            <div className="card-soft stack-sm" style={{ gap: 4, borderLeft: '3px solid var(--gold)', fontSize: 12 }}>
+              <div className="row-between">
+                <strong>รายละเอียดวันที่ {selectedDay} ({selectedDayTrades.length} ไม้)</strong>
+                <button className="pill" style={{ fontSize: 10 }} onClick={() => setSelectedDay(null)}>ปิด</button>
+              </div>
+              {selectedDayTrades.length === 0 ? (
+                <div className="text-muted">ไม่มีออเดอร์ที่ปิดในวันนี้</div>
+              ) : (
+                selectedDayTrades.map((t: any) => (
+                  <div key={t.id} className="row-between mono">
+                    <span>{t.symbol} {t.side} {t.lots}L ({t.setup_tag})</span>
+                    <strong className={t.pnl >= 0 ? 'text-green' : 'text-red'}>{t.pnl >= 0 ? '+' : ''}${t.pnl}</strong>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
 
           <div className="row-between mono" style={{ fontSize: 12, paddingTop: 6, borderTop: '1px solid var(--border)' }}>
             <span>รวมเดือนนี้: <strong className={monthNet >= 0 ? 'text-green' : 'text-red'}>${monthNet.toLocaleString()}</strong></span>

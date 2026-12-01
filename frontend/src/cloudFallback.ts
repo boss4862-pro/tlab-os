@@ -336,10 +336,10 @@ function defaultSeedTrades() {
 export async function fetchLiveCandlesBrowser(symbol: string, tf: string, limit = 180) {
   const sym = symbol.toUpperCase();
   const digits = sym === 'EURUSD' ? 5 : sym === 'USDJPY' ? 3 : 2;
-  const binanceInt = ({ M5: '5m', M15: '15m', H1: '1h', H4: '4h' } as any)[tf] || '15m';
-  const krakenInt = ({ M5: 5, M15: 15, H1: 60, H4: 240 } as any)[tf] || 15;
-  const bitgetInt = ({ M5: '5min', M15: '15min', H1: '1h', H4: '4h' } as any)[tf] || '15min';
-  const okxInt = ({ M5: '5m', M15: '15m', H1: '1H', H4: '4H' } as any)[tf] || '15m';
+  const binanceInt = ({ M1: '1m', M5: '5m', M15: '15m', H1: '1h', H4: '4h' } as any)[tf] || '15m';
+  const krakenInt = ({ M1: 1, M5: 5, M15: 15, H1: 60, H4: 240 } as any)[tf] || 15;
+  const bitgetInt = ({ M1: '1min', M5: '5min', M15: '15min', H1: '1h', H4: '4h' } as any)[tf] || '15min';
+  const okxInt = ({ M1: '1m', M5: '5m', M15: '15m', H1: '1H', H4: '4H' } as any)[tf] || '15m';
 
   const spotDetail = sym === 'XAUUSD' ? await fetchRealSpotXauDetailed(1000) : null;
   const realSpotXau = spotDetail?.price ?? null;

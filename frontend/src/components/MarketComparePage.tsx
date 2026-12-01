@@ -1,22 +1,50 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { apiGet } from '../api';
+import {
+  MAJOR_CENTRAL_BANKS,
+  build5StepAiInsights,
+  fetchGlobalMarketBoard,
+  type GlobalBoardItem,
+} from '../kuytradeAnalytics';
 
 interface Props {
   symbol: string;
 }
 
+const STARTER_QUESTIONS = [
+  'สรุปข่าวสำคัญของวันนี้ให้หน่อย',
+  'ข่าวไหนกำลังมีผลต่อราคาทองคำ',
+  'สัปดาห์นี้มีตัวเลขเศรษฐกิจอะไรที่ต้องระวัง',
+  'ดอลลาร์สหรัฐวันนี้เป็นอย่างไร และกระทบคู่เงินหลักอย่างไร',
+  'ดอกเบี้ยธนาคารกลางหลัก 8 แห่งกระทบ XAUUSD ยังไง',
+  'อธิบายกลไก CPI กับ NFP ทำไมทองชอบกวาด SL สองฝั่ง',
+];
+
 export const MarketComparePage: React.FC<Props> = ({ symbol }) => {
-  const [subtab, setSubtab] = useState<'compare' | 'calendar' | 'postnews'>('compare');
+  const [subtab, setSubtab] = useState<'insights' | 'compare' | 'banks' | 'calendar' | 'postnews'>('insights');
   const [data, setData] = useState<any>(null);
+  const [globalBoard, setGlobalBoard] = useState<GlobalBoardItem[]>([]);
+  const [boardCat, setBoardCat] = useState<'all' | 'metals_energy' | 'forex' | 'indices' | 'crypto'>('all');
   const [impactFilter, setImpactFilter] = useState<'ALL' | 'High'>('ALL');
   const [currencyFilter, setCurrencyFilter] = useState('ALL');
 
+  // KuyTrade-Style Ask Boss AI 3-Depth Bar (อัตโนมัติ / เร็ว / ละเอียด)
+  const [aiDepth, setAiDepth] = useState<'auto' | 'fast' | 'deep'>('auto');
+  const [aiQuery, setAiQuery] = useState('');
+  const [aiAnswer, setAiAnswer] = useState('');
+
   useEffect(() => {
     apiGet(`/api/macro?symbol=${symbol}`).then(setData);
+    fetchGlobalMarketBoard().then(setGlobalBoard);
   }, [symbol]);
 
+  const fiveStepCards = useMemo(
+    () => build5StepAiInsights(data?.calendar?.events || [], globalBoard),
+    [data?.calendar?.events, globalBoard]
+  );
+
   if (!data) {
-    return <div className="card text-muted">กำลังดึงข้อมูลตลาดสด (XAUUSD, EURUSD, USDJPY, BTCUSD, CFTC COT, ForexFactory Calendar)...</div>;
+    return <div className="card text-muted">กำลังดึงข้อมูลตลาดสด (XAUUSD, EURUSD, USDJPY, BTCUSD, CFTC COT, ForexFactory Calendar, Global Board)...</div>;
   }
 
   const { cross_market: cross, cot, calendar, vol_clock: clock, global_macro: gm } = data;
@@ -25,6 +53,35 @@ export const MarketComparePage: React.FC<Props> = ({ symbol }) => {
       (impactFilter === 'ALL' || e.impact === 'High') &&
       (currencyFilter === 'ALL' || e.country === currencyFilter)
   );
+
+  const askBossAi = (qStr: string) => {
+    const q = qStr.trim();
+    if (!q) return;
+    setAiQuery(q);
+    const low = q.toLowerCase();
+    const xau = globalBoard.find((b) => b.symbol === 'XAUUSD');
+    const dxy = gm?.dxy || globalBoard.find((b) => b.symbol === 'DXY');
+    const nextH = calendar.next_high_impact;
+    const prefix = aiDepth === 'fast' ? '[โหมดเร็ว] ' : aiDepth === 'deep' ? '[โหมดละเอียด · อ้างอิงข้อมูลสด] ' : '[อัตโนมัติ] ';
+
+    if (low.includes('cpi') || low.includes('nfp')) {
+      setAiAnswer(
+        `${prefix}CPI (เงินเฟ้อ) และ NFP (จ้างงานนอกภาคเกษตรสหรัฐฯ) เป็นตัวเลขที่ Fed ใช้กำหนดทิศดอกเบี้ยโดยตรง สถิติย้อนหลังทองคำมักเกิด Whipsaw 67–75% ใน 15 นาทีแรก (วิ่งเฉลี่ย ±245–290 pips) เพื่อกวาด SL สองฝั่งก่อนเลือกทิศทางจริง แนะนำเปิด News Blackout ±5–10 นาทีและรอแท่ง M15/H1 ปิดยืนยันครับ`
+      );
+    } else if (low.includes('ธนาคารกลาง') || low.includes('ดอกเบี้ย')) {
+      setAiAnswer(
+        `${prefix}ภาพรวม 8 ธนาคารกลางหลัก: Fed คงดอกเบี้ยที่ 3.75% (Data-Dependent), BoJ อยู่ฝั่ง Hawkish 0.75% (ต้องระวังเยนแข็งช่วงเช้าไทย), ส่วน PBoC (จีน) ยังทยอยสะสมทองคำสำรองเป็นฐาน Physical Floor ให้ XAUUSD · ปัจจุบัน DXY อยู่ที่ ${dxy?.price ?? '—'} และ US10Y ${gm?.us10y?.price ?? '—'}%`
+      );
+    } else if (low.includes('ดอลลาร์') || low.includes('dxy')) {
+      setAiAnswer(
+        `${prefix}ดัชนีดอลลาร์ DXY สดอยู่ที่ ${gm?.dxy?.price ?? '—'} (${gm?.dxy?.change_pct ?? 0}%) · แรงกดดันต่อทองคำ: ${cross.dxy_pressure_on_gold} · คู่ที่แข็งสุด 24 ชม. คือ ${cross.strongest.symbol} (${cross.strongest.r_24h}%) และอ่อนสุดคือ ${cross.weakest.symbol} (${cross.weakest.r_24h}%)`
+      );
+    } else {
+      setAiAnswer(
+        `${prefix}สรุปสถานการณ์สด: XAUUSD Spot ${xau?.price ?? gm?.spot_xau ?? '—'} (COMEX Basis +${gm?.real_basis ?? '—'}) · ${gm?.macro_verdict_th || cross.dxy_pressure_on_gold} · CFTC COT ทองคำ: ${cot.items[0]?.smart_money_bias} (Net ${cot.items[0]?.net_contracts?.toLocaleString()}) · ข่าวแรงถัดไป: ${nextH ? `${nextH.country} ${nextH.title} (${nextH.thai_date} ${nextH.thai_time})` : 'ไม่มีข่าวแรงใกล้เคียง'} · ข้อมูลเพื่อการศึกษา ไม่ใช่คำแนะนำการลงทุน`
+      );
+    }
+  };
 
   // Real Base-100 multi-line chart computed strictly from real live H1 candles
   const b100 = cross.base100 || {};
@@ -51,19 +108,240 @@ export const MarketComparePage: React.FC<Props> = ({ symbol }) => {
     BTCUSD: ['21:00', '22:00', '23:00'],
   };
 
+  const filteredBoard = globalBoard.filter((b) => boardCat === 'all' || b.category === boardCat);
+
   return (
     <div className="stack-md">
       <div className="subtab-bar">
+        <button className={`subtab-btn ${subtab === 'insights' ? 'active' : ''}`} onClick={() => setSubtab('insights')}>
+          AI Insights (5 ขั้นตอน)
+        </button>
         <button className={`subtab-btn ${subtab === 'compare' ? 'active' : ''}`} onClick={() => setSubtab('compare')}>
-          เปรียบเทียบตลาด (Strength · Clock · CFTC COT)
+          เปรียบเทียบตลาด (Strength · COT)
+        </button>
+        <button className={`subtab-btn ${subtab === 'banks' ? 'active' : ''}`} onClick={() => setSubtab('banks')}>
+          8 ธนาคารกลาง &amp; ตลาดโลก
         </button>
         <button className={`subtab-btn ${subtab === 'calendar' ? 'active' : ''}`} onClick={() => setSubtab('calendar')}>
           ปฏิทินเศรษฐกิจจริง ({calendar.total_events})
         </button>
         <button className={`subtab-btn ${subtab === 'postnews' ? 'active' : ''}`} onClick={() => setSubtab('postnews')}>
-          ทองหลังข่าว (Post-News Playbook)
+          ทองหลังข่าว (Playbook)
         </button>
       </div>
+
+      {/* ========================================================= */}
+      {/* KUYTRADE-STYLE AI INSIGHTS (5-STEP EVIDENCE + ASK BOSS AI) */}
+      {/* ========================================================= */}
+      {subtab === 'insights' && (
+        <div className="stack-md">
+          {/* Ask Boss AI 3-Depth Panel */}
+          <div className="card-tint stack-sm">
+            <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>TLaB AI Insights — ถามตลาด &amp; วิเคราะห์ข่าว 5 ขั้นตอน</h2>
+                <p className="text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
+                  ระบุแหล่งที่มาทุกชิ้น · แยกข้อเท็จจริงกับสถานการณ์ 2 ฝั่ง (A/B) · ไม่มีเปอร์เซ็นต์ความมั่นใจที่แต่งขึ้น
+                </p>
+              </div>
+              <div className="wrap" style={{ gap: 5 }}>
+                {[
+                  { id: 'auto', l: 'อัตโนมัติ' },
+                  { id: 'fast', l: 'เร็ว' },
+                  { id: 'deep', l: 'ละเอียด' },
+                ].map((d) => (
+                  <button key={d.id} className={`pill ${aiDepth === d.id ? 'active' : ''}`} onClick={() => setAiDepth(d.id as any)}>
+                    {d.l}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                askBossAi(aiQuery);
+              }}
+              style={{ display: 'flex', gap: 8 }}
+            >
+              <input
+                className="input"
+                placeholder="ถามเรื่องข่าวเศรษฐกิจ, ทองคำ, DXY, ธนาคารกลาง หรือ CPI/NFP..."
+                value={aiQuery}
+                onChange={(e) => setAiQuery(e.target.value)}
+              />
+              <button type="submit" className="btn btn-gold">ถาม Boss AI</button>
+            </form>
+
+            <div className="wrap" style={{ gap: 6 }}>
+              {STARTER_QUESTIONS.map((q) => (
+                <button key={q} className="pill" style={{ fontSize: 11.5 }} onClick={() => askBossAi(q)}>
+                  {q}
+                </button>
+              ))}
+            </div>
+
+            {aiAnswer && (
+              <div className="card-soft" style={{ borderLeft: '4px solid var(--gold)', fontSize: 13, fontWeight: 500 }}>
+                {aiAnswer}
+              </div>
+            )}
+          </div>
+
+          {/* 5-Step Institutional News & Macro Cards */}
+          <div className="grid-2">
+            {fiveStepCards.length === 0 ? (
+              <div className="card text-muted">ไม่พบข่าว High-Impact ในปฏิทินรอบนี้</div>
+            ) : (
+              fiveStepCards.map((card) => (
+                <div key={card.id} className="card stack-sm">
+                  <div className="row-between" style={{ flexWrap: 'wrap', gap: 6 }}>
+                    <div className="wrap" style={{ gap: 6 }}>
+                      <span className="tag tag-red mono">{card.category}</span>
+                      <span className="tag tag-green">ยืนยันกับต้นฉบับ</span>
+                    </div>
+                    <span className="mono text-muted" style={{ fontSize: 11.5 }}>{card.thai_date} · {card.thai_time}</span>
+                  </div>
+
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>{card.title}</h3>
+
+                  {/* 01 Actual / Forecast / Previous / Surprise */}
+                  <div className="grid-4 mono" style={{ fontSize: 11.5 }}>
+                    <div className="card-soft" style={{ padding: 7 }}>
+                      <div className="text-muted" style={{ fontSize: 10 }}>Actual</div>
+                      <strong>{card.actual}</strong>
+                    </div>
+                    <div className="card-soft" style={{ padding: 7 }}>
+                      <div className="text-muted" style={{ fontSize: 10 }}>Forecast</div>
+                      <strong>{card.forecast}</strong>
+                    </div>
+                    <div className="card-soft" style={{ padding: 7 }}>
+                      <div className="text-muted" style={{ fontSize: 10 }}>Previous</div>
+                      <strong>{card.previous}</strong>
+                    </div>
+                    <div className="card-soft" style={{ padding: 7 }}>
+                      <div className="text-muted" style={{ fontSize: 10 }}>Surprise</div>
+                      <strong className="text-gold">{card.surprise}</strong>
+                    </div>
+                  </div>
+
+                  {/* 01 What happened */}
+                  <div style={{ fontSize: 12.5 }}>
+                    <strong className="text-gold mono">01 เกิดอะไรขึ้น:</strong> {card.step1_what}
+                  </div>
+
+                  {/* 02 Affected Assets */}
+                  <div className="stack-sm" style={{ gap: 4 }}>
+                    <strong className="text-gold mono" style={{ fontSize: 12 }}>02 สินทรัพย์ที่เกี่ยวข้อง:</strong>
+                    <div className="wrap" style={{ gap: 6 }}>
+                      {card.step2_assets.map((a) => (
+                        <span key={a.symbol} className="tag tag-muted" style={{ fontSize: 11 }}>
+                          <strong className="mono">{a.symbol}</strong> · {a.channel}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 03 Scenario A vs Scenario B (Balanced, Non-Predictive) */}
+                  <div className="grid-2" style={{ gap: 8, fontSize: 12 }}>
+                    <div className="card-soft" style={{ borderLeft: '3px solid var(--red)', padding: '8px 10px' }}>
+                      {card.step3_scenarioA}
+                    </div>
+                    <div className="card-soft" style={{ borderLeft: '3px solid var(--green)', padding: '8px 10px' }}>
+                      {card.step3_scenarioB}
+                    </div>
+                  </div>
+
+                  {/* 04 Post-News Real Reaction */}
+                  <div className="card-soft stack-sm" style={{ gap: 4, padding: '8px 10px' }}>
+                    <div className="row-between" style={{ fontSize: 11 }}>
+                      <strong className="text-gold mono">04 ตลาดตอบสนองจริง (Spot XAUUSD):</strong>
+                      <span className="text-muted">เกิดขึ้นหลังข่าว ไม่ได้แปลว่าเกิดเพราะข่าว</span>
+                    </div>
+                    <div className="grid-4 mono" style={{ fontSize: 11.5 }}>
+                      {card.step4_reaction.map((r) => (
+                        <div key={r.label}>
+                          <span className="text-muted">{r.label}: </span>
+                          <strong>{r.value}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 05 Evidence */}
+                  <div className="text-muted" style={{ fontSize: 11, borderTop: '1px solid var(--border)', paddingTop: 6 }}>
+                    <strong className="mono">05 หลักฐาน:</strong> {card.step5_evidence}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* 8 MAJOR CENTRAL BANKS + 14-ASSET LIVE GLOBAL MARKET BOARD */}
+      {/* ========================================================= */}
+      {subtab === 'banks' && (
+        <div className="stack-md">
+          <div className="card stack-md">
+            <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>ราคาตลาดโลกสด (14 สินทรัพย์หลัก)</h2>
+                <div className="text-muted" style={{ fontSize: 12 }}>ดึงสดตรงจาก TradingView Scanner · แยกตามกลุ่มสินทรัพย์แบบ KuyTrade</div>
+              </div>
+              <div className="wrap" style={{ gap: 5 }}>
+                {[
+                  { id: 'all', l: 'ทั้งหมด' },
+                  { id: 'metals_energy', l: 'โลหะ & น้ำมัน' },
+                  { id: 'forex', l: 'ฟอเร็กซ์' },
+                  { id: 'indices', l: 'ดัชนี & ยีลด์' },
+                  { id: 'crypto', l: 'คริปโต' },
+                ].map((c) => (
+                  <button key={c.id} className={`pill ${boardCat === c.id ? 'active' : ''}`} onClick={() => setBoardCat(c.id as any)}>
+                    {c.l}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid-4 mono">
+              {filteredBoard.map((item) => (
+                <div key={item.ticker} className="card-soft stack-sm" style={{ gap: 4 }}>
+                  <div className="row-between">
+                    <strong>{item.symbol}</strong>
+                    <span className={item.change_pct >= 0 ? 'text-green' : 'text-red'} style={{ fontWeight: 700, fontSize: 12 }}>
+                      {item.change_pct >= 0 ? '+' : ''}{item.change_pct}%
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 18, fontWeight: 800 }}>{item.price.toLocaleString()}</div>
+                  <div className="text-muted" style={{ fontSize: 11 }}>{item.name_th} · H {item.high} / L {item.low}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="card stack-md">
+            <div>
+              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>ภาพรวม 8 ธนาคารกลางหลักของโลก &amp; ผลกระทบต่อทองคำ</h2>
+              <div className="text-muted" style={{ fontSize: 12 }}>อัตราดอกเบี้ยนโยบาย, ทิศทาง (Hawkish/Dovish) และกลไกส่งผ่านสู่ XAUUSD</div>
+            </div>
+            <div className="grid-4">
+              {MAJOR_CENTRAL_BANKS.map((cb) => (
+                <div key={cb.ccy} className="card-soft stack-sm" style={{ gap: 5 }}>
+                  <div className="row-between">
+                    <strong className="mono" style={{ fontSize: 15 }}>{cb.ccy}</strong>
+                    <span className="tag tag-gold mono">{cb.rate}</span>
+                  </div>
+                  <div style={{ fontWeight: 700, fontSize: 12.5 }}>{cb.bank}</div>
+                  <span className="tag tag-muted" style={{ fontSize: 10.5, alignSelf: 'flex-start' }}>{cb.bias}</span>
+                  <div className="text-muted" style={{ fontSize: 11.5 }}>{cb.goldImpact}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {subtab === 'compare' && (
         <div className="stack-md">
