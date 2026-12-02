@@ -7,6 +7,34 @@ import {
   setCachedXauBasis,
 } from './cloudFallback';
 
+export type ConnectionMode = 'live' | 'edge' | 'connecting';
+let currentConnMode: ConnectionMode = 'connecting';
+const connListeners = new Set<(m: ConnectionMode) => void>();
+
+export function subscribeConnectionMode(fn: (m: ConnectionMode) => void): () => void {
+  connListeners.add(fn);
+  fn(currentConnMode);
+  return () => {
+    connListeners.delete(fn);
+  };
+}
+
+function setConnMode(m: ConnectionMode) {
+  if (currentConnMode === m) return;
+  currentConnMode = m;
+  connListeners.forEach((fn) => fn(m));
+}
+
+async function fetchWithTimeout(input: string, init: RequestInit = {}, timeoutMs = 6000): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 let authTokenGetter: () => string | null = () => null;
 
 export function setAuthTokenProvider(fn: () => string | null) {
@@ -63,7 +91,8 @@ export async function apiGet<T = any>(path: string, bypassCache = false): Promis
     return data;
   }
   try {
-    const res = await fetch(`${base}${path}`, { headers: buildAuthHeaders() });
+    const timeoutMs = path.startsWith('/api/admin') ? 15000 : 6500;
+    const res = await fetchWithTimeout(`${base}${path}`, { headers: buildAuthHeaders() }, timeoutMs);
     if (res.status === 401 || res.status === 403) {
       const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
       throw new Error(err.detail || `HTTP ${res.status}`);
@@ -72,10 +101,12 @@ export async function apiGet<T = any>(path: string, bypassCache = false): Promis
     const ct = res.headers.get('content-type') || '';
     if (!ct.includes('application/json')) throw new Error('Non-JSON response');
     const data = await res.json();
+    setConnMode('live');
     if (isCacheable) GET_CACHE.set(path, { ts: Date.now(), data });
     return data;
   } catch (e: any) {
     if (path.startsWith('/api/admin')) throw e;
+    setConnMode('edge');
     const data = await handleCloudFallback('GET', path);
     if (isCacheable) GET_CACHE.set(path, { ts: Date.now(), data });
     return data;
@@ -297,6 +328,44 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
   let ws: WebSocket | null = null;
   let closed = false;
   let prevXauPx = 0;
+  let wsActive = false;
+
+  // Instant Edge quote bootstrap so price ticks within <1s even while Render wakes up!
+  const pullEdgeTick = async () => {
+    if (closed || wsActive) return;
+    try {
+      const spot = await fetchRealSpotXauDetailed(1500);
+      if (spot && !closed && !wsActive) {
+        const px = +(Number(spot.price) + getBrokerOffset()).toFixed(2);
+        const dir = prevXauPx ? (px > prevXauPx ? 'up' : px < prevXauPx ? 'down' : 'flat') : 'flat';
+        prevXauPx = px;
+        onQuotes({
+          XAUUSD: {
+            price: px,
+            bid: +(px - 0.12).toFixed(2),
+            ask: +(px + 0.12).toFixed(2),
+            change_24h_pct: spot.change,
+            futures_gc: spot.futures_gc,
+            real_basis: spot.real_basis,
+            usdthb: spot.usdthb,
+            thai_gold: spot.thai_gold,
+            dxy: spot.dxy,
+            us10y: spot.us10y,
+            vix: spot.vix,
+            silver: spot.silver,
+            macro_bias: spot.macro_bias,
+            dir,
+            source: spot.source,
+            ts: Date.now(),
+          },
+        });
+      }
+    } catch {
+      // ignore
+    }
+  };
+  pullEdgeTick();
+  const edgePoll = setInterval(pullEdgeTick, 4000);
 
   const open = () => {
     if (closed) return;
@@ -306,6 +375,8 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
         try {
           const msg = JSON.parse(ev.data);
           if (msg.type === 'quotes' && msg.data) {
+            wsActive = true;
+            setConnMode('live');
             const d = { ...msg.data };
             if (d.XAUUSD?.price) {
               const adj = getBrokerOffset();
@@ -330,7 +401,8 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
         }
       };
       ws.onclose = () => {
-        if (!closed) setTimeout(open, 2000);
+        wsActive = false;
+        if (!closed) setTimeout(open, 4000);
       };
     } catch {
       // ignore
@@ -339,6 +411,7 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
   open();
   return () => {
     closed = true;
+    clearInterval(edgePoll);
     ws?.close();
   };
 }

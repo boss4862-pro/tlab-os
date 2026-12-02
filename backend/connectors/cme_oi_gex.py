@@ -15,14 +15,17 @@ def _load_real_cme_snapshot() -> dict[str, Any] | None:
     snap = get_admin_snapshot("cme_oi_snapshot")
     if snap and isinstance(snap.get("strikes"), list) and len(snap["strikes"]) >= 3:
         return snap
-    path = BASE_DIR / "frontend" / "public" / "cme_snapshot.json"
-    if path.exists():
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and isinstance(data.get("strikes"), list) and len(data["strikes"]) >= 3:
-                return data
-        except Exception:
-            pass
+    for path in (
+        BASE_DIR / "backend" / "data" / "cme_snapshot.json",
+        BASE_DIR / "frontend" / "public" / "cme_snapshot.json",
+    ):
+        if path.exists():
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(data, dict) and isinstance(data.get("strikes"), list) and len(data["strikes"]) >= 3:
+                    return data
+            except Exception:
+                pass
     return None
 
 

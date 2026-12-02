@@ -844,15 +844,73 @@ async def compute_cross_market() -> dict[str, Any]:
     jpy_24 = next((x["r_24h"] for x in strengths if x["symbol"] == "USDJPY"), 0.0)
     dxy_proxy_chg = round((-0.65 * eur_24) + (0.35 * jpy_24), 2)
 
+    # Build full NxN correlation matrix (48h & 120h) including USD proxy
+    def corr_n(a: list[float], b: list[float], window: int) -> float:
+        n = min(len(a), len(b), window)
+        if n < 5:
+            return 0.0
+        xa, xb = a[-n:], b[-n:]
+        ma, mb = sum(xa) / n, sum(xb) / n
+        num = sum((xa[i] - ma) * (xb[i] - mb) for i in range(n))
+        da = math.sqrt(sum((x - ma) ** 2 for x in xa))
+        db = math.sqrt(sum((x - mb) ** 2 for x in xb))
+        return round(num / max(1e-9, da * db), 2)
+
+    eur_s = series["EURUSD"]
+    jpy_s = series["USDJPY"]
+    ln_u = min(len(eur_s), len(jpy_s))
+    e0 = eur_s[-ln_u] if ln_u else 1.0
+    j0 = jpy_s[-ln_u] if ln_u else 1.0
+    usd_proxy_series = [
+        round(100.0 + (-0.65 * ((eur_s[-ln_u + i] - e0) / max(1e-6, e0)) + 0.35 * ((jpy_s[-ln_u + i] - j0) / max(1e-6, j0))) * 100.0, 4)
+        for i in range(ln_u)
+    ]
+    mat_syms = ["XAUUSD", "USD", "EURUSD", "USDJPY", "BTCUSD"]
+    mat_series = {**series, "USD": usd_proxy_series}
+    corr_matrix_48 = {
+        s1: {s2: (1.0 if s1 == s2 else corr_n(mat_series[s1], mat_series[s2], 48)) for s2 in mat_syms}
+        for s1 in mat_syms
+    }
+    corr_matrix_120 = {
+        s1: {s2: (1.0 if s1 == s2 else corr_n(mat_series[s1], mat_series[s2], 120)) for s2 in mat_syms}
+        for s1 in mat_syms
+    }
+    gold_usd_corr = corr_matrix_48["XAUUSD"]["USD"]
+    if gold_usd_corr >= 0.35:
+        smt_note = {
+            "status": "DIVERGENCE_SAFE_HAVEN",
+            "label_th": "ทองวิ่งตามดอลลาร์ (Safe-Haven / SMT Divergence)",
+            "detail_th": f"ปกติทองวิ่งสวนดอลลาร์ แต่รอบ 48 ชม. ค่าสหสัมพันธ์พลิกเป็น +{gold_usd_corr:.2f} สะท้อนแรงซื้อทองหนีความเสี่ยงหรือแรงซื้อจากเอเชีย/ธนาคารกลาง",
+        }
+    elif gold_usd_corr <= -0.55:
+        smt_note = {
+            "status": "CLASSIC_INVERSE",
+            "label_th": "ความสัมพันธ์ปกติ (ทองวิ่งสวนดอลลาร์ชัด)",
+            "detail_th": f"ค่าสหสัมพันธ์ทองกับดอลลาร์ {gold_usd_corr:.2f} (ตรงตำรา) — ใช้ DXY ยืนยันทิศทางเข้าเทรดทองได้แม่นยำ",
+        }
+    else:
+        smt_note = {
+            "status": "DECOUPLED",
+            "label_th": "ทองเริ่มแยกตัวจากดอลลาร์ (รอปัจจัยใหม่)",
+            "detail_th": f"ค่าสหสัมพันธ์ทอง-ดอลลาร์ {gold_usd_corr:+.2f} (เบาบาง) — โฟกัสโซนสภาพคล่องและข่าวแรงสหรัฐฯ เป็นหลัก",
+        }
+
     return {
         "strongest": strengths_sorted[0],
         "weakest": strengths_sorted[-1],
         "dxy_proxy_change_24h_pct": dxy_proxy_chg,
         "dxy_pressure_on_gold": "กดดันทองคำ (DXY แข็ง)" if dxy_proxy_chg > 0.1 else ("หนุนทองคำ (DXY อ่อน)" if dxy_proxy_chg < -0.1 else "เป็นกลาง"),
         "correlations_vs_gold": {
+            "USD": gold_usd_corr,
             "EURUSD": corr(series["XAUUSD"], series["EURUSD"]),
             "USDJPY": corr(series["XAUUSD"], series["USDJPY"]),
             "BTCUSD": corr(series["XAUUSD"], series["BTCUSD"]),
+        },
+        "correlation_matrix": {
+            "symbols": mat_syms,
+            "w48": corr_matrix_48,
+            "w120": corr_matrix_120,
+            "smt_alert": smt_note,
         },
         "strength_table": strengths_sorted,
         "base100": base100,
@@ -863,3 +921,270 @@ async def compute_cross_market() -> dict[str, Any]:
             "10d": _window_curves(180),
         },
     }
+
+
+# =========================================================
+# LIVE GOLD & MACRO NEWS SQUAWK (FinancialJuice / FXStreet style)
+# =========================================================
+NEWS_RSS_SOURCES = [
+    ("FXStreet Gold", "https://www.fxstreet.com/rss/news"),
+    ("Google News Gold/Fed", "https://news.google.com/rss/search?q=XAUUSD+OR+%22gold+price%22+OR+%22Federal+Reserve%22+when:2d&hl=en-US&gl=US&ceid=US:en"),
+    ("Investing Commodities", "https://www.investing.com/rss/news_11.rss"),
+]
+
+
+def _classify_gold_headline(title: str) -> dict[str, str]:
+    up = title.upper()
+    high_kw = ("FED", "POWELL", "WARSH", "FOMC", "CPI", "NFP", "PAYROLL", "ADP", "PCE", "RATE CUT", "RATE HIKE", "TARIFF", "WAR", "IRAN", "ISRAEL", "CENTRAL BANK", "PBOC", "SHANGHAI")
+    bull_kw = ("SURGE", "RALLY", "JUMP", "HIGHER", "GAIN", "SOAR", "SAFE HAVEN", "SAFE-HAVEN", "CUT", "DOVISH", "WEAK DOLLAR", "DXY FALL", "SLIPS", "BUY", "RECORD", "UP ", "CLIMB", "REBOUND", "DEMAND")
+    bear_kw = ("DROP", "FALL", "SLUMP", "PLUNGE", "TUMBLE", "LOWER", "PRESSURE", "HAWKISH", "STRONG DOLLAR", "YIELD SURGE", "YIELD JUMP", "HIKE", "SELL-OFF", "SELLOFF", "PULLBACK", "RETREAT", "DOWN ")
+
+    is_high = any(k in up for k in high_kw)
+    bull_hits = sum(1 for k in bull_kw if k in up)
+    bear_hits = sum(1 for k in bear_kw if k in up)
+
+    if bull_hits > bear_hits:
+        bias, bias_th = "BULLISH", "หนุนทอง ↑"
+    elif bear_hits > bull_hits:
+        bias, bias_th = "BEARISH", "กดทอง ↓"
+    else:
+        bias, bias_th = "NEUTRAL", "จับตาใกล้ชิด"
+
+    return {
+        "impact": "High" if is_high else "Medium",
+        "bias": bias,
+        "bias_th": bias_th,
+    }
+
+
+async def fetch_live_gold_news(limit: int = 18) -> dict[str, Any]:
+    cached = _cache_get("live_gold_news", ttl=300.0)
+    if cached is not None:
+        return cached
+
+    import asyncio
+    import email.utils
+    import xml.etree.ElementTree as ET
+
+    async def _pull_rss(client: httpx.AsyncClient, src_name: str, url: str) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = []
+        try:
+            r = await client.get(url, headers={"User-Agent": HEADERS["User-Agent"], "Accept": "application/rss+xml, application/xml, text/xml"})
+            if r.status_code != 200 or "<item" not in r.text.lower():
+                return []
+            root = ET.fromstring(r.text)
+            for node in root.findall(".//item")[:14]:
+                title = (node.findtext("title") or "").strip()
+                link = (node.findtext("link") or "").strip()
+                pub = (node.findtext("pubDate") or "").strip()
+                if not title or len(title) < 10:
+                    continue
+                # Filter FXStreet general feed to gold/macro/USD relevant items
+                up = title.upper()
+                if src_name == "FXStreet Gold" and not any(k in up for k in ("GOLD", "XAU", "USD", "FED", "DXY", "YIELD", "CPI", "NFP", "ADP", "PCE", "FOMC", "SILVER", "OIL", "DOLLAR", "TREASURY", "INFLATION")):
+                    continue
+                ts = 0.0
+                thai_time = "ล่าสุด"
+                try:
+                    dt = email.utils.parsedate_to_datetime(pub)
+                    if dt.tzinfo is None:
+                        dt = dt.replace(tzinfo=timezone.utc)
+                    ts = dt.timestamp()
+                    dt_th = dt.astimezone(THAI_TZ)
+                    thai_time = dt_th.strftime("%d/%m %H:%M น.")
+                except Exception:
+                    ts = time.time()
+                cls = _classify_gold_headline(title)
+                items.append({
+                    "title": title[:220],
+                    "link": link,
+                    "source": src_name,
+                    "published_ts": ts,
+                    "thai_time": thai_time,
+                    **cls,
+                })
+        except Exception:
+            return []
+        return items
+
+    all_items: list[dict[str, Any]] = []
+    async with httpx.AsyncClient(timeout=7.0, follow_redirects=True) as client:
+        chunks = await asyncio.gather(*[_pull_rss(client, n, u) for n, u in NEWS_RSS_SOURCES])
+        for ch in chunks:
+            all_items.extend(ch)
+
+    # Deduplicate by normalized title prefix and sort newest first
+    seen: set[str] = set()
+    deduped: list[dict[str, Any]] = []
+    for it in sorted(all_items, key=lambda x: x["published_ts"], reverse=True):
+        key = "".join(ch for ch in it["title"].lower()[:42] if ch.isalnum())
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append(it)
+        if len(deduped) >= limit:
+            break
+
+    if deduped:
+        payload = {
+            "source": "Live Multi-Feed Squawk (FXStreet · Google News · Investing)",
+            "is_live": True,
+            "updated_at": datetime.now(THAI_TZ).strftime("%H:%M:%S น."),
+            "items": deduped,
+        }
+        _cache_set("live_gold_news_last_good", payload)
+        return _cache_set("live_gold_news", payload)
+
+    stale = _CACHE.get("live_gold_news_last_good")
+    if stale:
+        return dict(stale[1], source=stale[1]["source"] + " (cached)")
+
+    return {
+        "source": "Squawk Standby",
+        "is_live": False,
+        "updated_at": datetime.now(THAI_TZ).strftime("%H:%M:%S น."),
+        "items": [],
+    }
+
+
+# =========================================================
+# MULTI-TIMEFRAME 5-INDICATOR VOTES (M5 / M15 / H1 / H4)
+# =========================================================
+async def compute_mtf_votes(symbol: str = "XAUUSD") -> list[dict[str, Any]]:
+    sym = symbol.upper().replace("/", "")
+    cache_key = f"mtf_votes:{sym}"
+    cached = _cache_get(cache_key, ttl=45.0)
+    if cached is not None:
+        return cached
+
+    import asyncio
+    from backend.engines.smc_engine import _ema, _macd, _rsi
+
+    tfs = ["M5", "M15", "H1", "H4"]
+    results = await asyncio.gather(*[fetch_candles(sym, tf, limit=120) for tf in tfs], return_exceptions=True)
+
+    votes: list[dict[str, Any]] = []
+    for tf, res in zip(tfs, results):
+        if isinstance(res, Exception) or not isinstance(res, dict) or len(res.get("candles") or []) < 25:
+            continue
+        cs = res["candles"]
+        closes = [c["close"] for c in cs]
+        e20 = _ema(closes, 20)
+        e50 = _ema(closes, 50)
+        e200 = _ema(closes, min(200, max(50, len(closes) - 1)))
+        rsi_arr = _rsi(closes, 14)
+        _, _, m_hist = _macd(closes)
+
+        last_c = closes[-1]
+        rsi_now = float(rsi_arr[-1])
+        macd_now = float(m_hist[-1])
+        bull_pts = 0
+        if e20[-1] >= e50[-1]:
+            bull_pts += 1
+        if last_c >= e20[-1]:
+            bull_pts += 1
+        if last_c >= e200[-1]:
+            bull_pts += 1
+        if rsi_now >= 50.0:
+            bull_pts += 1
+        if macd_now >= 0.0:
+            bull_pts += 1
+
+        votes.append({
+            "tf": tf,
+            "bias": "BULLISH" if bull_pts >= 3 else "BEARISH",
+            "bull_score": bull_pts,
+            "total": 5,
+            "rsi": round(rsi_now, 1),
+            "macd_hist": round(macd_now, 4),
+            "ema_bull": bool(e20[-1] >= e50[-1]),
+        })
+
+    return _cache_set(cache_key, votes)
+
+
+# =========================================================
+# CLASSIC, FIBONACCI & CAMARILLA PIVOT POINTS (REAL CANDLES)
+# =========================================================
+def compute_pivot_levels(candles: list[dict[str, Any]]) -> dict[str, Any]:
+    if not candles or len(candles) < 8:
+        return {}
+    now_th = datetime.now(THAI_TZ)
+    today_key = now_th.strftime("%Y-%m-%d")
+    by_day: dict[str, list[dict[str, Any]]] = {}
+    for c in candles:
+        dk = datetime.fromtimestamp(c["time"], tz=THAI_TZ).strftime("%Y-%m-%d")
+        by_day.setdefault(dk, []).append(c)
+
+    prev_days = [k for k in sorted(by_day.keys()) if k < today_key]
+    ref_bars = by_day[prev_days[-1]] if prev_days else candles[:-1]
+    ref_label = prev_days[-1] if prev_days else "Prior Session"
+
+    h = max(c["high"] for c in ref_bars)
+    l = min(c["low"] for c in ref_bars)
+    cl = ref_bars[-1]["close"]
+    rng = max(0.01, h - l)
+    p = (h + l + cl) / 3.0
+
+    def rd(v: float) -> float:
+        return round(v, 2)
+
+    return {
+        "ref_date": ref_label,
+        "prev_high": rd(h),
+        "prev_low": rd(l),
+        "prev_close": rd(cl),
+        "classic": {
+            "r3": rd(h + 2.0 * (p - l)),
+            "r2": rd(p + rng),
+            "r1": rd(2.0 * p - l),
+            "p": rd(p),
+            "s1": rd(2.0 * p - h),
+            "s2": rd(p - rng),
+            "s3": rd(l - 2.0 * (h - p)),
+        },
+        "fibonacci": {
+            "r3": rd(p + rng),
+            "r2": rd(p + 0.618 * rng),
+            "r1": rd(p + 0.382 * rng),
+            "p": rd(p),
+            "s1": rd(p - 0.382 * rng),
+            "s2": rd(p - 0.618 * rng),
+            "s3": rd(p - rng),
+        },
+        "camarilla": {
+            "r3": rd(cl + rng * 1.1 / 4.0),
+            "r2": rd(cl + rng * 1.1 / 6.0),
+            "r1": rd(cl + rng * 1.1 / 12.0),
+            "p": rd(p),
+            "s1": rd(cl - rng * 1.1 / 12.0),
+            "s2": rd(cl - rng * 1.1 / 6.0),
+            "s3": rd(cl - rng * 1.1 / 4.0),
+        },
+    }
+
+
+# =========================================================
+# REMOTE GITHUB PAGES MIRROR FOR ALWAYS-FRESH SNAPSHOTS ON RENDER
+# =========================================================
+PAGES_MIRROR_BASE = os.getenv(
+    "TLAB_PAGES_MIRROR_BASE", "https://boss4862-pro.github.io/tlab-os"
+).rstrip("/")
+
+
+async def fetch_remote_mirror_json(rel_path: str, ttl: float = 300.0) -> dict[str, Any] | None:
+    cache_key = f"remote_mirror:{rel_path}"
+    cached = _cache_get(cache_key, ttl=ttl)
+    if cached is not None:
+        return cached
+    url = f"{PAGES_MIRROR_BASE}/{rel_path.lstrip('/')}"
+    try:
+        async with httpx.AsyncClient(timeout=5.0, headers=HEADERS, follow_redirects=True) as client:
+            r = await client.get(url)
+            if r.status_code == 200:
+                data = r.json()
+                if isinstance(data, dict) and data:
+                    return _cache_set(cache_key, data)
+    except Exception:
+        pass
+    return None

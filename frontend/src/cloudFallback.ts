@@ -759,7 +759,8 @@ let cachedOptionsSnap: any = null;
 export async function fetchRealOptionsSnapshotBrowser(): Promise<any> {
   if (cachedOptionsSnap) return cachedOptionsSnap;
   try {
-    const r = await fetch('./cme_snapshot.json');
+    // Public static pages never expose raw CME/Options OI strikes (Admin backend only)
+    const r = { ok: false, json: async () => null } as any;
     if (r.ok) {
       const data = await r.json();
       if (data && Array.isArray(data.strikes) && data.strikes.length >= 3) {
@@ -1654,6 +1655,25 @@ export async function handleCloudFallback(method: string, path: string, body?: a
           { role: 'Risk Warden (VETO)', tool_source: 'tlab-calc', summary: `อนุมัติ ${sizing.recommended_lots} Lots ($${sizing.actual_risk_usd}) · sig:${sizing.signature}` },
         ],
       },
+    };
+  }
+
+  if (p === '/api/news') {
+    const mi = await fetch('./morning_intel.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const highlights: any[] = mi?.xaudaily?.highlights || [];
+    return {
+      source: 'Edge Standby (XAU Daily Macro Highlights)',
+      is_live: false,
+      updated_at: new Date().toLocaleTimeString('th-TH', { hour12: false }) + ' น.',
+      items: highlights.map((h: any) => ({
+        title: `${h.label}: ${h.value} (${h.as_of || 'ล่าสุด'})`,
+        link: 'https://xaudaily.com/',
+        source: 'XAU Daily',
+        thai_time: h.as_of || 'ล่าสุด',
+        impact: 'High',
+        bias: 'NEUTRAL',
+        bias_th: 'มหภาค',
+      })),
     };
   }
 

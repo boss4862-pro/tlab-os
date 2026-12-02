@@ -26,6 +26,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     importlib.reload(auth_mod)
     importlib.reload(main_mod)
 
+    main_mod._RATE_BUCKETS.clear()
     with TestClient(main_mod.app) as c:
         yield c
 
@@ -104,7 +105,7 @@ def test_auth_admin_and_member_isolation(client: TestClient):
 def test_cme_honest_model_and_real_snapshot_upgrade(client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     import backend.connectors.cme_oi_gex as cme_mod
 
-    # 1. With real synced frontend/public/cme_snapshot.json -> MUST report REAL exchange OI
+    # 1. With real synced backend/data/cme_snapshot.json (NOT publicly served!) -> MUST report REAL exchange OI
     live_default = cme_mod.build_cme_oi_gex(3625.0, 14.0, real_basis_override=25.0)
     assert live_default["is_estimated"] is False
     assert live_default["data_badge"] == "LIVE GLD OPTIONS OI"
@@ -252,3 +253,121 @@ def test_firewall_config_is_admin_only(client: TestClient):
     r = client.post("/api/firewall/config", headers={"Authorization": f"Bearer {tok}"},
                     json={"preset": "ftmo_100k", "max_risk_per_trade_pct": 100})
     assert r.status_code == 403
+
+
+def test_cme_snapshot_not_in_public_frontend():
+    public_cme = Path(__file__).resolve().parent.parent / "frontend" / "public" / "cme_snapshot.json"
+    private_cme = Path(__file__).resolve().parent.parent / "backend" / "data" / "cme_snapshot.json"
+    assert not public_cme.exists(), "Raw CME/Options OI snapshot must NOT be publicly served on GitHub Pages!"
+    assert private_cme.exists(), "Private server-only cme_snapshot.json must exist in backend/data/"
+
+
+def test_journal_multi_tenant_isolation_and_demo_protection(client: TestClient):
+    # 1. Guest sees only demo_seed rows
+    g = client.get("/api/journal").json()
+    assert g["is_demo"] is True
+    assert all(t["source"] == "demo_seed" for t in g["trades"])
+    demo_id = g["trades"][0]["id"]
+
+    # 2. Register two separate members
+    m1 = client.post("/api/auth/register", json={"username": "alice", "password": "Password123"}).json()["access_token"]
+    m2 = client.post("/api/auth/register", json={"username": "bob", "password": "Password123"}).json()["access_token"]
+    h1 = {"Authorization": f"Bearer {m1}"}
+    h2 = {"Authorization": f"Bearer {m2}"}
+
+    # Alice adds a private trade
+    add = client.post(
+        "/api/journal/trade",
+        headers=h1,
+        json={"symbol": "XAUUSD", "side": "BUY", "lots": 0.1, "entry_price": 3580, "exit_price": 3600, "pnl": 200, "risk_usd": 100},
+    )
+    assert add.status_code == 200
+    alice_tid = add.json()["id"]
+
+    # Guest & Bob MUST NOT see Alice's private trade
+    assert all(t["id"] != alice_tid for t in client.get("/api/journal").json()["trades"])
+    assert all(t["id"] != alice_tid for t in client.get("/api/journal", headers=h2).json()["trades"])
+
+    # Bob MUST NOT be able to delete Alice's trade or shared demo_seed trade
+    assert client.delete(f"/api/journal/trade/{alice_tid}", headers=h2).status_code == 404
+    assert client.delete(f"/api/journal/trade/{demo_id}", headers=h2).status_code == 404
+
+    # Bob resetting his journal MUST NOT delete Alice's trade or demo_seed rows
+    assert client.post("/api/journal/reset", headers=h2).status_code == 200
+    assert any(t["id"] == alice_tid for t in client.get("/api/journal", headers=h1).json()["trades"])
+    assert len(client.get("/api/journal").json()["trades"]) >= 1
+
+
+def test_firewall_and_agents_privacy(client: TestClient):
+    # Guest & Member cannot list deployed agents
+    assert client.get("/api/agents").status_code == 401
+    m_tok = client.post("/api/auth/register", json={"username": "charlie", "password": "Password123"}).json()["access_token"]
+    assert client.get("/api/agents", headers={"Authorization": f"Bearer {m_tok}"}).status_code == 403
+
+    # Guest firewall view hides private MT5 telemetry & pending plans
+    fw_pub = client.get("/api/firewall").json()
+    assert fw_pub["is_admin_telemetry"] is False
+    assert fw_pub["recent_plans"] == []
+    assert fw_pub["telemetry"]["account_id"] == "MEMBER-PROFILE"
+
+    # Admin sees full telemetry and agents
+    adm_tok = client.post(
+        "/api/auth/setup-admin",
+        json={"username": "boss", "password": "SuperStrongBossPassword123!", "setup_token": "test-setup-token"},
+    ).json()["access_token"]
+    adm_h = {"Authorization": f"Bearer {adm_tok}"}
+    assert client.get("/api/agents", headers=adm_h).status_code == 200
+    fw_adm = client.get("/api/firewall", headers=adm_h).json()
+    assert fw_adm["is_admin_telemetry"] is True
+
+
+def test_rate_limiting_and_security_headers(client: TestClient):
+    # Security headers check
+    h = client.get("/api/auth/status")
+    assert h.headers.get("x-content-type-options") == "nosniff"
+    assert h.headers.get("x-frame-options") == "DENY"
+
+    # Login brute-force hits 429 after 12 attempts
+    statuses = []
+    for _ in range(14):
+        r = client.post("/api/auth/login", json={"username": "nobody", "password": "wrongpassword"})
+        statuses.append(r.status_code)
+    assert 429 in statuses
+
+
+def test_community_like_requires_auth_and_deduplicates(client: TestClient):
+    posts = client.get("/api/community").json()["posts"]
+    pid = posts[0]["id"]
+    initial_likes = posts[0]["likes"]
+
+    # Unauthenticated like blocked
+    assert client.post(f"/api/community/{pid}/like").status_code == 401
+
+    tok = client.post("/api/auth/register", json={"username": "liker1", "password": "Password123"}).json()["access_token"]
+    hdr = {"Authorization": f"Bearer {tok}"}
+
+    r1 = client.post(f"/api/community/{pid}/like", headers=hdr).json()
+    r2 = client.post(f"/api/community/{pid}/like", headers=hdr).json()
+    assert r1["likes"] == initial_likes + 1
+    assert r2["likes"] == initial_likes + 1
+    assert r2["already_liked"] is True
+
+
+def test_mt5_ack_plan_supports_header_token_and_pivots(client: TestClient):
+    from backend.auth import get_mt5_bridge_token
+    from backend.connectors.market_data import compute_pivot_levels
+
+    tok = get_mt5_bridge_token()
+    assert client.post("/api/mt5/ack-plan/999", headers={"X-MT5-Token": "wrong"}).status_code == 401
+    assert client.post("/api/mt5/ack-plan/999", headers={"X-MT5-Token": tok}).status_code == 200
+
+    # Verify Classic / Fibonacci / Camarilla pivot calculation
+    sample_candles = [
+        {"time": 1733000000 + i * 3600, "open": 3580 + i, "high": 3620, "low": 3560, "close": 3600}
+        for i in range(12)
+    ]
+    piv = compute_pivot_levels(sample_candles)
+    assert piv["classic"]["p"] == 3593.33
+    assert piv["classic"]["r1"] > piv["classic"]["p"] > piv["classic"]["s1"]
+    assert piv["fibonacci"]["r2"] > piv["fibonacci"]["r1"] > piv["fibonacci"]["p"]
+    assert piv["camarilla"]["r3"] > piv["camarilla"]["r1"] > piv["camarilla"]["s1"]

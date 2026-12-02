@@ -152,6 +152,15 @@ def init_db() -> None:
             payload_json TEXT NOT NULL,
             updated_at TEXT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS community_post_likes (
+            post_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (post_id, user_id)
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_journal_user_id ON journal_trades(user_id);
         """
     )
 

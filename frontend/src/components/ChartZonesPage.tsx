@@ -9,7 +9,8 @@ import {
   createSeriesMarkers,
   type UTCTimestamp,
 } from 'lightweight-charts';
-import { Bell, Trash2 } from 'lucide-react';
+import { Bell, Maximize2, Minimize2, Trash2 } from 'lucide-react';
+import { useAuth } from '../auth';
 import { apiPost } from '../api';
 import {
   analyzeElliottWave,
@@ -28,6 +29,7 @@ import { TvSuperchartWidget } from './TradingViewWidgets';
 interface Props {
   termData: any;
   livePrice?: number;
+  liveQuote?: any;
   theme: 'light' | 'dark';
   symbol: string;
   timeframe: string;
@@ -38,13 +40,17 @@ interface Props {
 export const ChartZonesPage: React.FC<Props> = ({
   termData,
   livePrice,
+  liveQuote,
   theme,
   symbol,
   timeframe,
   onSymbolChange,
   onTimeframeChange,
 }) => {
+  const { isAdmin } = useAuth();
   const [view, setView] = useState<'live' | 'structure'>('live');
+  const [expanded, setExpanded] = useState(false);
+  const [pivotMode, setPivotMode] = useState<'classic' | 'fibonacci' | 'camarilla'>('classic');
   const [chartEngine, setChartEngine] = useState<'tlab' | 'tradingview'>('tlab');
   const [overlays, setOverlays] = useState({
     ema: true,
@@ -91,9 +97,18 @@ export const ChartZonesPage: React.FC<Props> = ({
         changed = true;
         playAlertChime();
         setTriggeredBanner(`แจ้งเตือนราคา Spot แตะระดับ! ${symbol} ${livePrice.toFixed(2)} (${a.label})`);
-        apiPost('/api/integrations/telegram-test', {
-          message: `🔔 <b>TLaB Price Alert</b>\n${symbol} Spot: <b>${livePrice.toFixed(2)}</b>\n${a.label}`,
-        }).catch(() => {});
+        if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification(`TLaB Price Alert · ${symbol}`, { body: `${livePrice.toFixed(2)} — ${a.label}` });
+          } catch {
+            // ignore
+          }
+        }
+        if (isAdmin) {
+          apiPost('/api/integrations/telegram-test', {
+            message: `TLaB Price Alert\n${symbol} Spot: <b>${livePrice.toFixed(2)}</b>\n${a.label}`,
+          }).catch(() => {});
+        }
         return { ...a, triggered: true, triggeredAt: new Date().toLocaleTimeString('th-TH', { hour12: false }) };
       }
       return a;
@@ -120,7 +135,7 @@ export const ChartZonesPage: React.FC<Props> = ({
 
     const chart = createChart(el, {
       width: el.clientWidth,
-      height: 410,
+      height: expanded ? 560 : 410,
       layout: { background: { type: ColorType.Solid, color: bg }, textColor: text, fontFamily: "'JetBrains Mono', monospace", fontSize: 11 },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
       rightPriceScale: { borderColor: border },
@@ -279,7 +294,7 @@ export const ChartZonesPage: React.FC<Props> = ({
       rsiChart.remove();
       macdChart.remove();
     };
-  }, [view, chartEngine, termData, theme, overlays, volProfile, structureOverlay, techIndicators, alerts]);
+  }, [view, chartEngine, termData, theme, overlays, volProfile, structureOverlay, techIndicators, alerts, expanded]);
 
   // Live tick update
   useEffect(() => {
@@ -384,6 +399,11 @@ export const ChartZonesPage: React.FC<Props> = ({
                 <span className={`tag mono ${market.change_24h_pct >= 0 ? 'tag-green' : 'tag-red'}`}>
                   {market.change_24h_pct >= 0 ? '+' : ''}{market.change_24h_pct}% 24 ชม.
                 </span>
+                {(liveQuote?.bid || market.bid) && (
+                  <span className="tag tag-muted mono" style={{ fontSize: 10.5 }}>
+                    Bid {Number(liveQuote?.bid ?? market.bid).toFixed(symbol === 'EURUSD' ? 5 : 2)} / Ask {Number(liveQuote?.ask ?? market.ask).toFixed(symbol === 'EURUSD' ? 5 : 2)} · Spread {Number(liveQuote?.spread_points ?? market.spread_points ?? 18).toFixed(0)} pts
+                  </span>
+                )}
               </div>
 
               <div className="wrap" style={{ gap: 6 }}>
@@ -393,7 +413,20 @@ export const ChartZonesPage: React.FC<Props> = ({
                 <button className={`pill ${chartEngine === 'tradingview' ? 'active' : ''}`} onClick={() => setChartEngine('tradingview')}>
                   TradingView สด
                 </button>
-                <button className={`pill ${showAlerts ? 'active' : ''}`} onClick={() => setShowAlerts(!showAlerts)}>
+                {chartEngine === 'tlab' && (
+                  <button className="pill" onClick={() => setExpanded(!expanded)} title="ขยาย/ย่อความสูงกราฟ">
+                    {expanded ? <Minimize2 size={12} /> : <Maximize2 size={12} />} {expanded ? 'ย่อกราฟ' : 'ขยายกราฟ'}
+                  </button>
+                )}
+                <button
+                  className={`pill ${showAlerts ? 'active' : ''}`}
+                  onClick={() => {
+                    setShowAlerts(!showAlerts);
+                    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+                      Notification.requestPermission().catch(() => {});
+                    }
+                  }}
+                >
                   <Bell size={12} /> ตั้งแจ้งเตือน ({alerts.filter((a) => !a.triggered).length})
                 </button>
               </div>
@@ -532,7 +565,7 @@ export const ChartZonesPage: React.FC<Props> = ({
                       ล่าสุด
                     </button>
                   </div>
-                  <div ref={mainChartRef} style={{ width: '100%', height: 410 }} />
+                  <div ref={mainChartRef} style={{ width: '100%', height: expanded ? 560 : 410 }} />
                 </div>
               ) : (
                 <TvSuperchartWidget
@@ -627,7 +660,11 @@ export const ChartZonesPage: React.FC<Props> = ({
                 const isActiveTf = timeframe === tf;
                 const isBull = isActiveTf ? techIndicators.vote.bias === 'BULLISH' : vote ? vote.bias === 'BULLISH' : smc.trend === 'BULLISH';
                 const rsiVal = isActiveTf ? techIndicators.rsiNow : vote ? Number(vote.rsi) : (smc.rsi14_now ?? 50);
-                const bullScore = isActiveTf ? techIndicators.vote.bull : isBull ? (rsiVal >= 55 ? 4 : 3) : rsiVal <= 45 ? 1 : 2;
+                const bullScore = isActiveTf
+                  ? techIndicators.vote.bull
+                  : vote && typeof vote.bull_score === 'number'
+                    ? vote.bull_score
+                    : isBull ? (rsiVal >= 55 ? 4 : 3) : rsiVal <= 45 ? 1 : 2;
                 return (
                   <button
                     key={tf}
@@ -659,6 +696,98 @@ export const ChartZonesPage: React.FC<Props> = ({
               })}
             </div>
           </div>
+
+          {/* Institutional Pivot Points & Key Levels Cheat Sheet (Classic / Fibonacci / Camarilla) */}
+          {(() => {
+            let piv = termData?.pivots;
+            if (!piv?.classic && candles.length >= 10) {
+              const ref = candles.slice(0, Math.max(10, candles.length - 12));
+              const h = Math.max(...ref.map((c: any) => c.high));
+              const l = Math.min(...ref.map((c: any) => c.low));
+              const cl = ref[ref.length - 1].close;
+              const rng = Math.max(0.01, h - l);
+              const p = (h + l + cl) / 3;
+              const rd = (v: number) => +v.toFixed(symbol === 'EURUSD' ? 5 : 2);
+              piv = {
+                ref_date: 'Prior Session',
+                prev_high: rd(h),
+                prev_low: rd(l),
+                prev_close: rd(cl),
+                classic: { r3: rd(h + 2 * (p - l)), r2: rd(p + rng), r1: rd(2 * p - l), p: rd(p), s1: rd(2 * p - h), s2: rd(p - rng), s3: rd(l - 2 * (h - p)) },
+                fibonacci: { r3: rd(p + rng), r2: rd(p + 0.618 * rng), r1: rd(p + 0.382 * rng), p: rd(p), s1: rd(p - 0.382 * rng), s2: rd(p - 0.618 * rng), s3: rd(p - rng) },
+                camarilla: { r3: rd(cl + (rng * 1.1) / 4), r2: rd(cl + (rng * 1.1) / 6), r1: rd(cl + (rng * 1.1) / 12), p: rd(p), s1: rd(cl - (rng * 1.1) / 12), s2: rd(cl - (rng * 1.1) / 6), s3: rd(cl - (rng * 1.1) / 4) },
+              };
+            }
+            if (!piv?.classic) return null;
+            const lv = piv[pivotMode] || piv.classic;
+            const rows = [
+              { k: 'R3', label: 'ต้านสุดโต่ง R3', px: lv.r3, tone: 'red' },
+              { k: 'R2', label: 'แนวต้านหลัก R2', px: lv.r2, tone: 'red' },
+              { k: 'R1', label: 'แนวต้านแรก R1', px: lv.r1, tone: 'red' },
+              { k: 'P', label: 'จุดหมุนกลาง Pivot', px: lv.p, tone: 'gold' },
+              { k: 'S1', label: 'แนวรับแรก S1', px: lv.s1, tone: 'green' },
+              { k: 'S2', label: 'แนวรับหลัก S2', px: lv.s2, tone: 'green' },
+              { k: 'S3', label: 'รับสุดโต่ง S3', px: lv.s3, tone: 'green' },
+            ];
+            return (
+              <div className="card stack-sm">
+                <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+                  <div>
+                    <strong style={{ fontSize: 15 }}>ตารางระดับ Pivot Points &amp; แนวรับ-ต้านสถาบัน ({symbol})</strong>
+                    <div className="text-muted mono" style={{ fontSize: 11.5 }}>
+                      อ้างอิงแท่งวันก่อน ({piv.ref_date}): High {piv.prev_high} · Low {piv.prev_low} · Close {piv.prev_close} · กดระดับใดก็ได้เพื่อตั้งแจ้งเตือนทันที
+                    </div>
+                  </div>
+                  <div className="wrap" style={{ gap: 5 }}>
+                    {([
+                      { id: 'classic', l: 'Classic' },
+                      { id: 'fibonacci', l: 'Fibonacci' },
+                      { id: 'camarilla', l: 'Camarilla' },
+                    ] as const).map((m) => (
+                      <button key={m.id} className={`pill ${pivotMode === m.id ? 'active' : ''}`} onClick={() => setPivotMode(m.id)}>
+                        {m.l}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: 8 }} className="mono">
+                  {rows.map((r) => {
+                    const dist = r.px - spotNow;
+                    return (
+                      <button
+                        key={r.k}
+                        className="card-soft stack-sm"
+                        style={{
+                          gap: 3,
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          fontFamily: 'inherit',
+                          color: 'var(--fg)',
+                          borderLeft: `3px solid ${r.tone === 'red' ? 'var(--red)' : r.tone === 'green' ? 'var(--green)' : 'var(--gold)'}`,
+                        }}
+                        onClick={() => {
+                          setShowAlerts(true);
+                          setAlertPrice(String(r.px));
+                          setAlertDir(r.px >= spotNow ? 'above' : 'below');
+                          setAlertLabel(`${pivotMode.toUpperCase()} ${r.k} (${r.px})`);
+                        }}
+                        title="คลิกเพื่อตั้งแจ้งเตือนที่ระดับนี้"
+                      >
+                        <div className="row-between" style={{ fontSize: 10.5 }}>
+                          <span className={r.tone === 'red' ? 'text-red' : r.tone === 'green' ? 'text-green' : 'text-gold'} style={{ fontWeight: 800 }}>
+                            {r.k}
+                          </span>
+                          <span className="text-muted">{dist >= 0 ? `+${dist.toFixed(1)}` : dist.toFixed(1)}</span>
+                        </div>
+                        <div style={{ fontSize: 15, fontWeight: 800 }}>{r.px}</div>
+                        <div className="text-muted" style={{ fontSize: 9.5 }}>{r.label}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 

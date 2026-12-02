@@ -48,9 +48,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch live ForexFactory Economic Calendar for static build
+      - name: Fetch live ForexFactory Economic Calendar for static build (preserve last good on error)
         run: |
-          curl -fsSL --max-time 20 "https://nfs.faireconomy.media/ff_calendar_thisweek.json" -o frontend/public/calendar.json || echo "[]" > frontend/public/calendar.json
+          if curl -fsSL --max-time 20 "https://nfs.faireconomy.media/ff_calendar_thisweek.json" -o /tmp/ff_cal.json && python3 -c "import json; d=json.load(open('/tmp/ff_cal.json')); assert isinstance(d, list) and len(d) > 0"; then
+            mv /tmp/ff_cal.json frontend/public/calendar.json
+            echo "Calendar updated from ForexFactory."
+          else
+            echo "Warning: ForexFactory unavailable, keeping existing frontend/public/calendar.json"
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -65,7 +70,7 @@ jobs:
         run: |
           git config user.name "tlab-os-bot"
           git config user.email "tlab-os-bot@users.noreply.github.com"
-          git add frontend/public/history/daily_history.json frontend/public/market_state.json frontend/public/macro_snapshot.json frontend/public/cme_snapshot.json frontend/public/morning_intel.json || true
+          git add frontend/public/history/daily_history.json frontend/public/market_state.json frontend/public/macro_snapshot.json frontend/public/calendar.json frontend/public/morning_intel.json backend/data/cme_snapshot.json || true
           git diff --staged --quiet || (git commit -m "chore(feeds): refresh daily market state & time-series history [skip ci]" && git pull --rebase --autostash origin main && git push) || true
       - uses: actions/setup-node@v4
         with:

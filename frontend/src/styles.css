@@ -675,3 +675,37 @@ body {
     font-weight: 700;
   }
 }
+
+/* Institutional Noir Dark Mode Glassmorphic Polish */
+:root[data-theme="dark"] {
+  --bg: #080c14;
+  --surface: #101624;
+  --surface-2: #161f30;
+  --surface-tint: linear-gradient(145deg, #111827 0%, #191d2b 58%, #211c12 100%);
+  --border: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.28);
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.34);
+  --chart-bg: #0d1320;
+}
+
+[data-theme="dark"] .navbar {
+  background: rgba(12, 17, 29, 0.88);
+  backdrop-filter: blur(14px);
+}
+
+[data-theme="dark"] .card,
+[data-theme="dark"] .card-tint {
+  border-top-color: rgba(255, 255, 255, 0.09);
+}
+
+.corr-cell {
+  border-radius: 8px;
+  padding: 8px 4px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 11.5px;
+  transition: transform 0.12s ease;
+}
+.corr-cell:hover {
+  transform: scale(1.04);
+}

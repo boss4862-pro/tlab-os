@@ -19,6 +19,7 @@ import { useAuth } from '../auth';
 import { sanitizeForMembers } from '../memberSafe';
 import { computeVolumeProfile } from '../tlabAnalytics';
 import { MorningBriefCard } from './MorningBriefCard';
+import { SessionClockBar } from './SessionClockBar';
 import { ThaiGoldConverter } from './ThaiGoldConverter';
 import { TermHint } from './TermHint';
 
@@ -240,6 +241,9 @@ export const TodayDashboardPage: React.FC<Props> = ({ termData, livePrice, liveQ
       </div>
 
       {/* ========================================================= */}
+      {/* ROW 2A: 24H GLOBAL SESSION TIMELINE & LIVE KILLZONE CLOCK */}
+      <SessionClockBar />
+
       {/* ROW 2B: THAI GOLD DRIVER DECOMPOSER + SHANGHAI PREMIUM    */}
       {/* ========================================================= */}
       {decomp && (

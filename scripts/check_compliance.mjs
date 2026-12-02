@@ -52,6 +52,7 @@ const MEMBER_PUBLIC_FILES = [
   'frontend/src/components/ChartZonesPage.tsx',
   'frontend/src/components/MarketComparePage.tsx',
   'frontend/src/components/ToolsPortfolioPage.tsx',
+  'frontend/src/components/SessionClockBar.tsx',
   'frontend/src/components/ThaiGoldConverter.tsx',
   'frontend/src/components/MorningBriefCard.tsx',
   'frontend/src/components/ComplianceFooter.tsx',

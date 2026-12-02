@@ -1,11 +1,13 @@
 import asyncio
 import hmac
 import json
+import time
+from collections import defaultdict, deque
 from datetime import datetime, timezone
 from typing import Any
 
 import httpx
-from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -28,12 +30,16 @@ from backend.connectors.fred_macro import fetch_fred_macro
 from backend.connectors.market_data import (
     compute_cross_market,
     compute_gold_session_intel,
+    compute_mtf_votes,
+    compute_pivot_levels,
     compute_thai_volatility_clock,
     fetch_candles,
     fetch_cftc_cot,
     fetch_economic_calendar,
     fetch_global_macro_spot,
+    fetch_live_gold_news,
     fetch_live_quotes,
+    fetch_remote_mirror_json,
 )
 from backend.connectors.telegram_notifier import get_telegram_credentials, send_telegram_alert
 from backend.database import (
@@ -70,8 +76,45 @@ app.add_middleware(
     allow_origins=settings.allowed_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-MT5-Token"],
 )
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), geolocation=()")
+    return response
+
+
+# Sliding-window IP rate limiter (protects auth brute-force, UTM/like spam, and heavy compute)
+_RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+
+
+def _client_ip(request: Request) -> str:
+    xff = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    if xff:
+        return xff
+    return request.client.host if request.client else "unknown"
+
+
+def _enforce_rate_limit(request: Request, scope: str, limit: int, window_sec: float) -> None:
+    now = time.monotonic()
+    key = f"{scope}:{_client_ip(request)}"
+    dq = _RATE_BUCKETS[key]
+    cutoff = now - window_sec
+    while dq and dq[0] < cutoff:
+        dq.popleft()
+    if len(dq) >= limit:
+        raise HTTPException(
+            status_code=429,
+            detail="มีการส่งคำขอถี่เกินกำหนด กรุณารอสักครู่แล้วลองใหม่อีกครั้ง (Rate limit exceeded)",
+            headers={"Retry-After": str(int(window_sec))},
+        )
+    dq.append(now)
 
 
 # =========================================================
@@ -292,7 +335,8 @@ async def api_auth_status(user: dict[str, Any] | None = Depends(get_current_user
 
 
 @app.post("/api/auth/setup-admin")
-async def api_setup_admin(req: AuthSetupAdminReq) -> dict[str, Any]:
+async def api_setup_admin(req: AuthSetupAdminReq, request: Request) -> dict[str, Any]:
+    _enforce_rate_limit(request, "auth_setup", 8, 300.0)
     if has_admin_user():
         raise HTTPException(status_code=409, detail="มีบัญชี Boss Admin อยู่แล้ว ไม่สามารถตั้งค่าซ้ำได้")
     # Without this, anyone could claim admin whenever the (ephemeral) DB is fresh.
@@ -319,7 +363,8 @@ async def api_setup_admin(req: AuthSetupAdminReq) -> dict[str, Any]:
 
 
 @app.post("/api/auth/register")
-async def api_register_member(req: AuthRegisterReq) -> dict[str, Any]:
+async def api_register_member(req: AuthRegisterReq, request: Request) -> dict[str, Any]:
+    _enforce_rate_limit(request, "auth_register", 10, 300.0)
     uname = req.username.strip().lower()
     if len(uname) < 3 or len(req.password) < 6:
         raise HTTPException(status_code=400, detail="ชื่อผู้ใช้ต้องอย่างน้อย 3 ตัวอักษร และรหัสผ่านอย่างน้อย 6 ตัวอักษร")
@@ -346,7 +391,8 @@ async def api_register_member(req: AuthRegisterReq) -> dict[str, Any]:
 
 
 @app.post("/api/auth/login")
-async def api_login(req: AuthLoginReq) -> dict[str, Any]:
+async def api_login(req: AuthLoginReq, request: Request) -> dict[str, Any]:
+    _enforce_rate_limit(request, "auth_login", 12, 300.0)
     uname = req.username.strip().lower()
     conn = get_conn()
     row = conn.execute("SELECT * FROM users WHERE username = ?", (uname,)).fetchone()
@@ -640,13 +686,6 @@ async def api_macro_fred() -> dict[str, Any]:
     return await fetch_fred_macro()
 
 
-def _load_morning_intel() -> dict[str, Any] | None:
-    snap = get_admin_snapshot("morning_intel")
-    if snap:
-        return snap
-    return _load_public_json("morning_intel.json")
-
-
 def _load_public_json(rel_path: str) -> dict[str, Any] | None:
     path = BASE_DIR / "frontend" / "public" / rel_path
     if path.exists():
@@ -663,19 +702,46 @@ def _load_public_json(rel_path: str) -> dict[str, Any] | None:
     return None
 
 
+def _pick_fresher_json(local_data: dict[str, Any] | None, remote_data: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not remote_data:
+        return local_data
+    if not local_data:
+        return remote_data
+    def _stamp(d: dict[str, Any]) -> str:
+        return str(d.get("updated_at_ict") or d.get("generated_at_ict") or d.get("updated_at") or d.get("date_ict") or "")
+    return remote_data if _stamp(remote_data) >= _stamp(local_data) else local_data
+
+
+async def _load_fresh_public_json(rel_path: str) -> dict[str, Any] | None:
+    local_data = _load_public_json(rel_path)
+    remote_data = await fetch_remote_mirror_json(rel_path, ttl=300.0)
+    return _pick_fresher_json(local_data, remote_data)
+
+
+async def _load_morning_intel_fresh() -> dict[str, Any] | None:
+    snap = get_admin_snapshot("morning_intel")
+    file_or_remote = await _load_fresh_public_json("morning_intel.json")
+    return _pick_fresher_json(file_or_remote, snap)
+
+
 @app.get("/api/morning-intel")
 async def api_morning_intel() -> dict[str, Any]:
-    return _load_morning_intel() or {"has_morning_brief": False}
+    return (await _load_morning_intel_fresh()) or {"has_morning_brief": False}
 
 
 @app.get("/api/market-state")
 async def api_market_state() -> dict[str, Any]:
-    return _load_public_json("market_state.json") or {"schema": "tlab-market-state-v1", "member_safe": True}
+    return (await _load_fresh_public_json("market_state.json")) or {"schema": "tlab-market-state-v1", "member_safe": True}
 
 
 @app.get("/api/history")
 async def api_history() -> dict[str, Any]:
-    return _load_public_json("history/daily_history.json") or {"schema": "tlab-daily-history-v1", "days": []}
+    return (await _load_fresh_public_json("history/daily_history.json")) or {"schema": "tlab-daily-history-v1", "days": []}
+
+
+@app.get("/api/news")
+async def api_live_news(limit: int = Query(18, ge=1, le=40)) -> dict[str, Any]:
+    return await fetch_live_gold_news(limit=limit)
 
 
 class UtmEventReq(BaseModel):
@@ -688,7 +754,8 @@ class UtmEventReq(BaseModel):
 
 
 @app.post("/api/utm/track")
-async def api_utm_track(req: UtmEventReq) -> dict[str, Any]:
+async def api_utm_track(req: UtmEventReq, request: Request) -> dict[str, Any]:
+    _enforce_rate_limit(request, "utm_track", 30, 60.0)
     evt = req.event_type.strip().lower()[:32]
     if evt not in ("page_view", "line_oa_click", "share_copy"):
         evt = "page_view"
@@ -749,17 +816,22 @@ async def api_terminal(
     balance: float = Query(10000.0),
     risk_pct: float = Query(1.0),
     broker_offset: float = Query(0.0),
+    user: dict[str, Any] | None = Depends(get_current_user_optional),
 ) -> dict[str, Any]:
     sym = symbol.upper().replace("/", "")
     tf = timeframe.upper()
+    is_admin = bool(user and user.get("role") == "admin")
 
-    market, cot, calendar, vol_clock, global_macro, fred = await asyncio.gather(
+    market, cot, calendar, vol_clock, global_macro, fred, mtf_votes, morning_intel, market_state = await asyncio.gather(
         fetch_candles(sym, tf, limit=160),
         fetch_cftc_cot(),
         fetch_economic_calendar(),
         compute_thai_volatility_clock(sym),
         fetch_global_macro_spot(),
         fetch_fred_macro(),
+        compute_mtf_votes(sym),
+        _load_morning_intel_fresh(),
+        _load_fresh_public_json("market_state.json"),
     )
 
     if sym == "XAUUSD" and abs(broker_offset) > 1e-6:
@@ -798,8 +870,9 @@ async def api_terminal(
         gm_payload["real_yield_source"] = "Estimated (US10Y - 2.3%)"
         gm_payload["real_yield_is_live"] = False
 
-    oi_gex = build_cme_oi_gex(spot_adjusted, atr_est, expiry_mode=expiry_mode, real_basis_override=real_basis) if sym == "XAUUSD" else None
+    oi_gex = build_cme_oi_gex(spot_adjusted, atr_est, expiry_mode=expiry_mode, real_basis_override=real_basis) if (sym == "XAUUSD" and is_admin) else None
     session_intel = compute_gold_session_intel(candles)
+    pivots = compute_pivot_levels(candles)
     smc = analyze_smc_and_confluence(
         candles=candles,
         symbol=sym,
@@ -818,11 +891,13 @@ async def api_terminal(
         "oi_gex": oi_gex,
         "global_macro": gm_payload,
         "fred_macro": fred,
-        "morning_intel": _load_morning_intel(),
-        "market_state": _load_public_json("market_state.json"),
+        "morning_intel": morning_intel,
+        "market_state": market_state,
         "killzone": session_intel["killzone"],
         "adr": session_intel["adr"],
         "asia_range": session_intel["asia_range"],
+        "pivots": pivots,
+        "mtf_votes": mtf_votes,
         "smc": smc,
         "vol_clock": vol_clock,
         "next_high_impact": calendar.get("next_high_impact"),
@@ -833,23 +908,27 @@ async def api_terminal(
 
 @app.get("/api/macro")
 async def api_macro(symbol: str = Query("XAUUSD")) -> dict[str, Any]:
-    cross, cot, calendar, vol_clock, global_macro, fred = await asyncio.gather(
+    cross, cot, calendar, vol_clock, global_macro, fred, live_news, morning_intel, market_state = await asyncio.gather(
         compute_cross_market(),
         fetch_cftc_cot(),
         fetch_economic_calendar(),
         compute_thai_volatility_clock(symbol.upper()),
         fetch_global_macro_spot(),
         fetch_fred_macro(),
+        fetch_live_gold_news(),
+        _load_morning_intel_fresh(),
+        _load_fresh_public_json("market_state.json"),
     )
     return {
         "cross_market": cross,
         "global_macro": global_macro,
         "fred_macro": fred,
-        "morning_intel": _load_morning_intel(),
-        "market_state": _load_public_json("market_state.json"),
+        "morning_intel": morning_intel,
+        "market_state": market_state,
         "cot": cot,
         "calendar": calendar,
         "vol_clock": vol_clock,
+        "live_news": live_news,
     }
 
 
@@ -874,7 +953,8 @@ async def api_calc_kelly(req: CalcKellyReq) -> dict[str, Any]:
 
 
 @app.post("/api/calc/montecarlo")
-async def api_calc_mc(req: MonteCarloReq) -> dict[str, Any]:
+async def api_calc_mc(req: MonteCarloReq, request: Request) -> dict[str, Any]:
+    _enforce_rate_limit(request, "calc_mc", 25, 60.0)
     return run_monte_carlo(
         account_balance=req.account_balance,
         risk_pct=req.risk_pct,
@@ -895,7 +975,8 @@ async def api_bt_presets() -> dict[str, Any]:
 
 
 @app.post("/api/backtest/run")
-async def api_bt_run(req: BacktestReq) -> dict[str, Any]:
+async def api_bt_run(req: BacktestReq, request: Request) -> dict[str, Any]:
+    _enforce_rate_limit(request, "backtest", 20, 60.0)
     data = await fetch_candles(req.symbol.upper(), req.timeframe.upper(), limit=200)
     return run_circuit_backtest(
         candles=data["candles"],
@@ -908,7 +989,7 @@ async def api_bt_run(req: BacktestReq) -> dict[str, Any]:
 
 
 @app.get("/api/agents")
-async def api_list_agents() -> dict[str, Any]:
+async def api_list_agents(admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     conn = get_conn()
     rows = [dict(r) for r in conn.execute("SELECT * FROM deployed_agents ORDER BY id DESC").fetchall()]
     conn.close()
@@ -969,8 +1050,8 @@ async def api_delete_agent(agent_id: int, admin: dict[str, Any] = Depends(requir
 # MT5 RISK FIREWALL, PROP-FIRM GUARDIAN & JOURNAL FORENSICS
 # =========================================================
 @app.get("/api/firewall")
-async def api_get_firewall() -> dict[str, Any]:
-    return get_firewall_state()
+async def api_get_firewall(user: dict[str, Any] | None = Depends(get_current_user_optional)) -> dict[str, Any]:
+    return get_firewall_state(include_private_telemetry=bool(user and user.get("role") == "admin"))
 
 
 @app.post("/api/firewall/config")
@@ -1066,7 +1147,7 @@ async def api_queue_mt5_plan(req: QueueMt5PlanReq, admin: dict[str, Any] = Depen
 @app.post("/api/mt5/heartbeat")
 async def api_mt5_heartbeat(req: Mt5HeartbeatReq) -> dict[str, Any]:
     expected = get_mt5_bridge_token()
-    if req.token != expected:
+    if not hmac.compare_digest(req.token or "", expected):
         raise HTTPException(status_code=401, detail="Invalid MT5 bridge token")
     now_iso = datetime.now(timezone.utc).isoformat()
     conn = get_conn()
@@ -1095,9 +1176,17 @@ async def api_mt5_heartbeat(req: Mt5HeartbeatReq) -> dict[str, Any]:
 
 
 @app.post("/api/mt5/ack-plan/{plan_id}")
-async def api_mt5_ack_plan(plan_id: int, token: str = Query(...), status: str = Query("EXECUTED")) -> dict[str, Any]:
+async def api_mt5_ack_plan(
+    plan_id: int,
+    token: str | None = Query(default=None),
+    x_mt5_token: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+    status: str = Query("EXECUTED"),
+) -> dict[str, Any]:
     expected = get_mt5_bridge_token()
-    if token != expected:
+    bearer = authorization[7:].strip() if (authorization and authorization.lower().startswith("bearer ")) else ""
+    supplied = (x_mt5_token or bearer or token or "").strip()
+    if not supplied or not hmac.compare_digest(supplied, expected):
         raise HTTPException(status_code=401, detail="Invalid MT5 bridge token")
     conn = get_conn()
     conn.execute("UPDATE mt5_pending_plans SET status = ? WHERE id = ?", (status, plan_id))
@@ -1110,8 +1199,17 @@ async def api_mt5_ack_plan(plan_id: int, token: str = Query(...), status: str = 
 # TRADING JOURNAL + MT5 IMPORT
 # =========================================================
 @app.get("/api/journal")
-async def api_journal(symbol: str = Query("ALL"), days: int = Query(90)) -> dict[str, Any]:
-    return get_journal_analytics(symbol_filter=symbol, days=days)
+async def api_journal(
+    symbol: str = Query("ALL"),
+    days: int = Query(90),
+    user: dict[str, Any] | None = Depends(get_current_user_optional),
+) -> dict[str, Any]:
+    return get_journal_analytics(
+        symbol_filter=symbol,
+        days=days,
+        user_id=user["id"] if user else None,
+        is_admin=bool(user and user.get("role") == "admin"),
+    )
 
 
 @app.post("/api/journal/trade")
@@ -1155,20 +1253,25 @@ async def api_add_trade(req: NewTradeReq, user: dict[str, Any] = Depends(require
 
 @app.post("/api/journal/import-mt5")
 async def api_import_mt5(file: UploadFile = File(...), user: dict[str, Any] = Depends(require_auth)) -> dict[str, Any]:
-    raw = await file.read()
+    raw = await file.read(5 * 1024 * 1024 + 1)
+    if len(raw) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="ไฟล์ใหญ่เกิน 5 MB กรุณาแยกช่วงวันที่แล้วนำเข้าใหม่")
     text = raw.decode("utf-8", errors="ignore")
-    return import_mt5_report_text(text)
+    return import_mt5_report_text(text, user_id=int(user["id"]))
 
 
 @app.delete("/api/journal/trade/{trade_id}")
 async def api_delete_trade(trade_id: int, user: dict[str, Any] = Depends(require_auth)) -> dict[str, Any]:
     conn = get_conn()
     if user["role"] == "admin":
-        conn.execute("DELETE FROM journal_trades WHERE id = ?", (trade_id,))
+        cur = conn.execute("DELETE FROM journal_trades WHERE id = ?", (trade_id,))
     else:
-        conn.execute("DELETE FROM journal_trades WHERE id = ? AND (user_id = ? OR user_id = 0)", (trade_id, user["id"]))
+        cur = conn.execute("DELETE FROM journal_trades WHERE id = ? AND user_id = ?", (trade_id, user["id"]))
+    deleted = cur.rowcount
     conn.commit()
     conn.close()
+    if deleted == 0:
+        raise HTTPException(status_code=404, detail="ไม่พบรายการเทรดนี้หรือคุณไม่มีสิทธิ์ลบ")
     return {"ok": True, "deleted_id": trade_id}
 
 
@@ -1176,12 +1279,12 @@ async def api_delete_trade(trade_id: int, user: dict[str, Any] = Depends(require
 async def api_reset_journal(user: dict[str, Any] = Depends(require_auth)) -> dict[str, Any]:
     conn = get_conn()
     if user["role"] == "admin":
-        conn.execute("DELETE FROM journal_trades")
+        conn.execute("DELETE FROM journal_trades WHERE user_id = ? OR user_id = 0", (user["id"],))
     else:
-        conn.execute("DELETE FROM journal_trades WHERE user_id = ? OR source = 'demo_seed'", (user["id"],))
+        conn.execute("DELETE FROM journal_trades WHERE user_id = ?", (user["id"],))
     conn.commit()
     conn.close()
-    return {"ok": True, "message": "ล้างประวัติตัวอย่างเรียบร้อย พร้อมบันทึกพอร์ตจริงแล้ว"}
+    return {"ok": True, "message": "ล้างประวัติการเทรดส่วนตัวเรียบร้อย พร้อมบันทึกพอร์ตจริงแล้ว"}
 
 
 # =========================================================
@@ -1233,13 +1336,20 @@ async def api_create_post(req: CommunityPostReq, user: dict[str, Any] = Depends(
 
 
 @app.post("/api/community/{post_id}/like")
-async def api_like_post(post_id: int) -> dict[str, Any]:
+async def api_like_post(post_id: int, request: Request, user: dict[str, Any] = Depends(require_auth)) -> dict[str, Any]:
+    _enforce_rate_limit(request, "community_like", 30, 60.0)
+    now_iso = datetime.now(timezone.utc).isoformat()
     conn = get_conn()
-    conn.execute("UPDATE community_posts SET likes = likes + 1 WHERE id = ?", (post_id,))
+    cur = conn.execute(
+        "INSERT OR IGNORE INTO community_post_likes (post_id, user_id, created_at) VALUES (?, ?, ?)",
+        (post_id, user["id"], now_iso),
+    )
+    if cur.rowcount > 0:
+        conn.execute("UPDATE community_posts SET likes = likes + 1 WHERE id = ?", (post_id,))
     row = conn.execute("SELECT likes FROM community_posts WHERE id = ?", (post_id,)).fetchone()
     conn.commit()
     conn.close()
-    return {"ok": True, "likes": row["likes"] if row else 0}
+    return {"ok": True, "likes": row["likes"] if row else 0, "already_liked": cur.rowcount == 0}
 
 
 # =========================================================

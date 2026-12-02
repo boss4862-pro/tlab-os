@@ -24,7 +24,8 @@ import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC_DIR = ROOT / "frontend" / "public"
-OUT_OPTIONS = PUBLIC_DIR / "cme_snapshot.json"
+PRIVATE_DATA_DIR = ROOT / "backend" / "data"
+OUT_OPTIONS = PRIVATE_DATA_DIR / "cme_snapshot.json"
 OUT_MACRO = PUBLIC_DIR / "macro_snapshot.json"
 OUT_MORNING = PUBLIC_DIR / "morning_intel.json"
 OUT_MARKET_STATE = PUBLIC_DIR / "market_state.json"
@@ -248,7 +249,7 @@ def fetch_real_nasdaq_gld_options() -> dict[str, Any]:
             "0dte": strikes_0dte if len(strikes_0dte) >= 3 else (strikes_weekly if len(strikes_weekly) >= 3 else strikes_all),
         },
     }
-    PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
+    OUT_OPTIONS.parent.mkdir(parents=True, exist_ok=True)
     OUT_OPTIONS.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {OUT_OPTIONS.name}: all={len(strikes_all)} weekly={len(strikes_weekly)} 0dte={len(strikes_0dte)} | PCR={pcr} | weekly={exp_weekly} monthly={exp_monthly}")
     return payload

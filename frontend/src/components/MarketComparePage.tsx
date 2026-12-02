@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Clock, ExternalLink } from 'lucide-react';
+import { Activity, Clock, ExternalLink, Newspaper, RefreshCw } from 'lucide-react';
 import { apiGet } from '../api';
 import { sanitizeForMembers } from '../memberSafe';
 import { MAJOR_CENTRAL_BANKS, fetchGlobalMarketBoard, type GlobalBoardItem } from '../tlabAnalytics';
@@ -37,6 +37,10 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
   const [selectedDayKey, setSelectedDayKey] = useState<string>('ALL');
   const [strengthWin, setStrengthWin] = useState<'1d' | '3d' | '10d'>('3d');
   const [showPlaybooks, setShowPlaybooks] = useState(false);
+  const [newsFilter, setNewsFilter] = useState<'ALL' | 'High' | 'BULLISH' | 'BEARISH'>('ALL');
+  const [corrWin, setCorrWin] = useState<'w48' | 'w120'>('w48');
+  const [liveNewsOverride, setLiveNewsOverride] = useState<any>(null);
+  const [newsLoading, setNewsLoading] = useState(false);
 
   const clean = (s?: string | null) => (isAdmin ? String(s || '') : sanitizeForMembers(s));
 
@@ -394,6 +398,98 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
             )}
           </div>
 
+          {/* LIVE MACRO & GOLD NEWS SQUAWK (FinancialJuice / FXStreet Style) */}
+          {(() => {
+            const newsPack = liveNewsOverride || data?.live_news;
+            const rawItems: any[] = newsPack?.items || [];
+            const filteredNews = rawItems.filter((n) => {
+              if (newsFilter === 'ALL') return true;
+              if (newsFilter === 'High') return n.impact === 'High';
+              return n.bias === newsFilter;
+            });
+            return (
+              <div className="card stack-sm" style={{ borderLeft: '4px solid var(--gold)' }}>
+                <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+                  <div>
+                    <div className="wrap" style={{ gap: 7 }}>
+                      <Newspaper size={16} className="text-gold" />
+                      <strong style={{ fontSize: 16 }}>ฟีดข่าวด่วนทองคำ &amp; มหภาคสด (Live Squawk)</strong>
+                      <span className="tag tag-green mono" style={{ fontSize: 10 }}>
+                        {newsPack?.is_live ? `LIVE · ${newsPack.updated_at}` : 'STANDBY'}
+                      </span>
+                    </div>
+                    <div className="text-muted" style={{ fontSize: 11.5 }}>
+                      คัดกรองพาดหัวข่าวจริง (FXStreet · Google Finance · Investing) พร้อมแท็กแรงกระทบต่อทองคำอัตโนมัติ
+                    </div>
+                  </div>
+                  <div className="wrap" style={{ gap: 5 }}>
+                    {([
+                      { id: 'ALL', l: 'ทั้งหมด' },
+                      { id: 'High', l: 'ข่าวแรง' },
+                      { id: 'BULLISH', l: 'หนุนทอง ↑' },
+                      { id: 'BEARISH', l: 'กดทอง ↓' },
+                    ] as const).map((f) => (
+                      <button key={f.id} className={`pill ${newsFilter === f.id ? 'active' : ''}`} onClick={() => setNewsFilter(f.id)}>
+                        {f.l}
+                      </button>
+                    ))}
+                    <button
+                      className="pill"
+                      disabled={newsLoading}
+                      onClick={() => {
+                        setNewsLoading(true);
+                        apiGet('/api/news?limit=20', true)
+                          .then(setLiveNewsOverride)
+                          .catch(() => {})
+                          .finally(() => setNewsLoading(false));
+                      }}
+                    >
+                      <RefreshCw size={11} className={newsLoading ? 'spin' : ''} /> รีเฟรชข่าว
+                    </button>
+                  </div>
+                </div>
+
+                {filteredNews.length === 0 ? (
+                  <div className="card-soft text-muted" style={{ fontSize: 12, padding: 14 }}>
+                    {rawItems.length === 0
+                      ? 'กำลังเชื่อมต่อฟีดข่าวสดจากต่างประเทศ (กดปุ่ม "รีเฟรชข่าว" เพื่อดึงพาดหัวล่าสุด)'
+                      : 'ไม่มีพาดหัวข่าวในตัวกรองที่เลือก — กด "ทั้งหมด" เพื่อดูทุกข่าว'}
+                  </div>
+                ) : (
+                  <div className="grid-2" style={{ gap: 10 }}>
+                    {filteredNews.slice(0, 12).map((item: any, idx: number) => (
+                      <a
+                        key={idx}
+                        href={item.link || '#'}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="card-soft stack-sm"
+                        style={{
+                          gap: 5,
+                          textDecoration: 'none',
+                          color: 'var(--fg)',
+                          borderLeft: `3px solid ${item.bias === 'BULLISH' ? 'var(--green)' : item.bias === 'BEARISH' ? 'var(--red)' : 'var(--border-strong)'}`,
+                        }}
+                      >
+                        <div className="row-between mono" style={{ fontSize: 10.5 }}>
+                          <div className="wrap" style={{ gap: 5 }}>
+                            <span className={`tag ${item.bias === 'BULLISH' ? 'tag-green' : item.bias === 'BEARISH' ? 'tag-red' : 'tag-muted'}`} style={{ fontSize: 10 }}>
+                              {item.bias_th}
+                            </span>
+                            {item.impact === 'High' && <span className="tag tag-gold" style={{ fontSize: 9.5 }}>ข่าวแรง</span>}
+                            <span className="text-muted">{item.source}</span>
+                          </div>
+                          <span className="text-muted">{item.thai_time}</span>
+                        </div>
+                        <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.4 }}>{item.title}</div>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Latest Off-Calendar Headlines + XAU Daily Attribution */}
           {morningIntel?.xaudaily && (
             <div className="card row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
@@ -675,6 +771,87 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
               </div>
             </div>
           </div>
+
+          {/* 5x5 INTERACTIVE CROSS-ASSET CORRELATION HEATMAP & SMT DIVERGENCE (Koyfin / Myfxbook style) */}
+          {(() => {
+            const cm = cross.correlation_matrix;
+            const syms: string[] = cm?.symbols || ['XAUUSD', 'USD', 'EURUSD', 'USDJPY', 'BTCUSD'];
+            const mat: Record<string, Record<string, number>> | null = cm?.[corrWin] || null;
+            if (!mat) return null;
+            const lbl = (s: string) => (s === 'XAUUSD' ? 'ทอง (XAU)' : s === 'USD' ? 'DXY Proxy' : s === 'BTCUSD' ? 'BTC' : s);
+            const cellStyle = (r: number, same: boolean) => {
+              if (same) return { background: 'var(--surface-2)', color: 'var(--muted)' };
+              const a = Math.min(0.85, Math.max(0.12, Math.abs(r) * 0.78));
+              return r >= 0
+                ? { background: `rgba(22, 199, 132, ${a.toFixed(2)})`, color: a > 0.45 ? '#ffffff' : 'var(--fg)' }
+                : { background: `rgba(244, 63, 94, ${a.toFixed(2)})`, color: a > 0.45 ? '#ffffff' : 'var(--fg)' };
+            };
+            const smt = cm?.smt_alert;
+            return (
+              <div className="card stack-md">
+                <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+                  <div>
+                    <div className="wrap" style={{ gap: 7 }}>
+                      <Activity size={16} className="text-gold" />
+                      <strong style={{ fontSize: 16 }}>ตารางสหสัมพันธ์ข้ามสินทรัพย์ (Cross-Asset Correlation Matrix)</strong>
+                    </div>
+                    <div className="text-muted" style={{ fontSize: 12 }}>
+                      ค่า +1.00 = วิ่งทิศทางเดียวกันเป๊ะ · ค่า -1.00 = วิ่งสวนทางกันตรงข้าม (จับสัญญาณ SMT Divergence แบบสถาบัน)
+                    </div>
+                  </div>
+                  <div className="wrap" style={{ gap: 5 }}>
+                    <button className={`pill ${corrWin === 'w48' ? 'active' : ''}`} onClick={() => setCorrWin('w48')}>48 ชม. (ระยะสั้น)</button>
+                    <button className={`pill ${corrWin === 'w120' ? 'active' : ''}`} onClick={() => setCorrWin('w120')}>120 ชม. (5 วัน)</button>
+                  </div>
+                </div>
+
+                {smt && (
+                  <div
+                    className="card-soft stack-sm"
+                    style={{
+                      gap: 3,
+                      borderLeft: `4px solid ${smt.status === 'DIVERGENCE_SAFE_HAVEN' ? 'var(--gold)' : smt.status === 'CLASSIC_INVERSE' ? 'var(--green)' : 'var(--blue)'}`,
+                    }}
+                  >
+                    <strong style={{ fontSize: 13 }}>{smt.label_th}</strong>
+                    <div className="text-muted" style={{ fontSize: 12 }}>{smt.detail_th}</div>
+                  </div>
+                )}
+
+                <div style={{ overflowX: 'auto' }}>
+                  <div
+                    className="mono"
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: `110px repeat(${syms.length}, minmax(72px, 1fr))`,
+                      gap: 6,
+                      alignItems: 'center',
+                      minWidth: 500,
+                    }}
+                  >
+                    <div />
+                    {syms.map((s) => (
+                      <div key={s} className="text-muted" style={{ textAlign: 'center', fontSize: 11, fontWeight: 700 }}>{lbl(s)}</div>
+                    ))}
+                    {syms.map((rowSym) => (
+                      <React.Fragment key={rowSym}>
+                        <div style={{ fontSize: 11.5, fontWeight: 700 }}>{lbl(rowSym)}</div>
+                        {syms.map((colSym) => {
+                          const v = Number(mat[rowSym]?.[colSym] ?? 0);
+                          const same = rowSym === colSym;
+                          return (
+                            <div key={colSym} className="corr-cell" style={cellStyle(v, same)}>
+                              {same ? '1.00' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}`}
+                            </div>
+                          );
+                        })}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 

@@ -1,3 +1,23 @@
+## 2026-12-02 — Full Security Hardening & Institutional Terminal Upgrade (v6.0)
+- **Security & Privacy (All 10 Audit Findings Resolved):**
+  - Moved `cme_snapshot.json` out of public `frontend/public/` to server-only `backend/data/cme_snapshot.json`; `/api/terminal` returns `oi_gex` strictly to Admin (`role === 'admin'`).
+  - Added sliding-window IP rate limiting on auth login/register/setup-admin, UTM tracking, community likes, Monte Carlo & backtest + HTTP Security Headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
+  - Strict multi-tenant isolation on `/api/journal`, `/api/journal/import-mt5` (5 MB cap + `user_id`), `/api/journal/trade/{id}`, `/api/journal/reset` (members cannot read or wipe other users' or shared demo trades).
+  - Protected `/api/agents` as Admin-only and redacted private MT5 telemetry/pending plans from non-admin `/api/firewall`.
+  - Authenticated & deduplicated `/api/community/{id}/like` (`community_post_likes` table); constant-time `hmac.compare_digest` + `X-MT5-Token` header auth on `/api/mt5/ack-plan`.
+- **Resilience & Always-Fresh Data:**
+  - Backend mirrors latest `market_state.json`, `morning_intel.json`, `daily_history.json` from GitHub Pages (5-min TTL) so Render never serves frozen Docker-build snapshots.
+  - Frontend `api.ts` uses 6.5s timeout + instant Binance/OANDA edge ticker during Render cold starts + live `LIVE`/`EDGE` status indicator + React `PageErrorBoundary`.
+  - CI `deploy-pages.yml` preserves last-good `calendar.json` on ForexFactory fetch error.
+- **International Pro Trading Terminal Upgrades:**
+  - Default **Noir Dark Mode** (`#080c14` + Champagne Gold `#f5b800`) persisted in `localStorage`.
+  - **24H Global Session Timeline & Live Killzone Clock** (`SessionClockBar.tsx`) in ICT Thai time.
+  - **Live Macro & Gold News Squawk Feed** (`/api/news` + `MarketComparePage.tsx`, FinancialJuice/FXStreet style).
+  - **5x5 Cross-Asset Correlation Heatmap Matrix & SMT Divergence Alert** (`MarketComparePage.tsx`, Koyfin/Myfxbook style).
+  - **Classic / Fibonacci / Camarilla Pivot Points Panel** + **Real M5/M15/H1/H4 MTF Votes** + **Bid/Ask/Spread Monitor** + **Expandable Chart** (`ChartZonesPage.tsx`).
+  - **Pro Pre-Trade Execution Suite** (`ToolsPortfolioPage.tsx`): Entry/SL/TP1/TP2 price mode, Leverage 1:30–1:1000 Margin, Partial TP (50% TP1 + BE, 50% TP2), Drawdown Recovery & Prop-Firm Survival Table, and **6-Gate Pre-Trade Discipline Checklist**.
+  - Fixed `ThaiGoldConverter.tsx` float precision (`33.99`), clean 2x2 grid, and Gold Baht Weight selector (`1/5/10/20/50 บาท`).
+
 # HANDOFF.md — Shared Progress Log (OpenBot ↔ Antigravity)
 
 ## Latest Milestone: Real Options OI/GEX + Boss Morning Desk Live Integration (2026-12-01 · OpenBot `@Head`)

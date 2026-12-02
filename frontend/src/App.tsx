@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Calculator,
   CandlestickChart,
@@ -14,7 +14,7 @@ import {
   TrendingUp,
   User,
 } from 'lucide-react';
-import { apiGet, connectLiveQuotes } from './api';
+import { apiGet, connectLiveQuotes, subscribeConnectionMode, type ConnectionMode } from './api';
 import { useAuth } from './auth';
 import { getActiveFirewallConfig, getBrokerOffset } from './cloudFallback';
 import { TodayDashboardPage } from './components/TodayDashboardPage';
@@ -35,9 +35,54 @@ const MEMBER_NAV_ITEMS: { id: PageKey; label: string; shortLabel: string; icon: 
   { id: 'tools', label: 'คำนวณ Lot & พอร์ต', shortLabel: 'พอร์ต/Lot', icon: <Calculator size={15} /> },
 ];
 
+
+class PageErrorBoundary extends React.Component<
+  { children: React.ReactNode; onReset: () => void },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { children: React.ReactNode; onReset: () => void }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'เกิดข้อผิดพลาดในการแสดงผล' };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="card stack-sm" style={{ padding: 28, textAlign: 'center', borderColor: 'var(--red)' }}>
+          <strong style={{ fontSize: 16 }}>ระบบป้องกันหน้าค้างทำงาน (Auto-Recovery)</strong>
+          <div className="text-muted mono" style={{ fontSize: 12 }}>{this.state.message}</div>
+          <div>
+            <button
+              className="btn btn-gold btn-sm"
+              onClick={() => {
+                this.setState({ hasError: false, message: '' });
+                this.props.onReset();
+              }}
+            >
+              รีโหลดหน้านี้อีกครั้ง
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export function App() {
   const { user, isAdmin, openAuthModal, logout } = useAuth();
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      const saved = localStorage.getItem('tlab_theme_v2');
+      if (saved === 'light' || saved === 'dark') return saved;
+    } catch {
+      // ignore
+    }
+    return 'dark';
+  });
+  const [connMode, setConnMode] = useState<ConnectionMode>('connecting');
   const [page, setPage] = useState<PageKey>('today');
   const [voiceOpenSignal, setVoiceOpenSignal] = useState<number>(0);
   const [symbol, setSymbol] = useState('XAUUSD');
@@ -50,7 +95,14 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('tlab_theme_v2', theme);
+    } catch {
+      // ignore
+    }
   }, [theme]);
+
+  useEffect(() => subscribeConnectionMode(setConnMode), []);
 
   useEffect(() => {
     if (page === 'admin' && !isAdmin) {
@@ -159,6 +211,20 @@ export function App() {
               </strong>
               {tickClock && <span className="text-muted" style={{ fontSize: 10 }}>{tickClock}</span>}
             </div>
+            <span
+              className="pill mono"
+              style={{
+                fontSize: 10,
+                padding: '3px 8px',
+                cursor: 'default',
+                borderColor: connMode === 'live' ? 'rgba(22,199,132,0.4)' : 'rgba(245,184,0,0.35)',
+                color: connMode === 'live' ? 'var(--green)' : 'var(--gold)',
+              }}
+              title={connMode === 'live' ? 'เชื่อมต่อเซิร์ฟเวอร์ TLaB Live API + WebSocket สด' : 'โหมด Edge สดความเร็วสูง (กำลังซิงก์เซิร์ฟเวอร์หลักเบื้องหลัง)'}
+            >
+              <span className="dot" style={{ width: 6, height: 6, background: connMode === 'live' ? 'var(--green)' : 'var(--gold)' }} />
+              {connMode === 'live' ? 'LIVE' : 'EDGE'}
+            </span>
 
             {user ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -284,6 +350,7 @@ export function App() {
       </div>
 
       <main className="page-wrap">
+        <PageErrorBoundary key={page} onReset={() => loadTerminal()}>
         {page === 'today' && (
           <TodayDashboardPage
             termData={termData}
@@ -297,6 +364,7 @@ export function App() {
           <ChartZonesPage
             termData={termData}
             livePrice={quotes[symbol]?.price}
+            liveQuote={quotes[symbol]}
             theme={theme}
             symbol={symbol}
             timeframe={timeframe}
@@ -316,7 +384,8 @@ export function App() {
         {page === 'tools' && (
           <ToolsPortfolioPage
             symbol={symbol}
-            livePrice={quotes.XAUUSD?.price}
+            livePrice={quotes[symbol]?.price ?? quotes.XAUUSD?.price}
+            termData={termData}
             onFirewallUpdated={() => loadTerminal(symbol, timeframe, expiryMode, true)}
             onOpenVoice={() => setVoiceOpenSignal((v) => v + 1)}
           />
@@ -336,6 +405,7 @@ export function App() {
             onRefreshTerminal={() => loadTerminal()}
           />
         )}
+        </PageErrorBoundary>
       </main>
 
       <ComplianceFooter />

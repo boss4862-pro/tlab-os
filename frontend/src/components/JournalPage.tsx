@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { apiDelete, apiGet, apiPost, apiUploadFile } from '../api';
+import { useAuth } from '../auth';
+import { handleCloudFallback } from '../cloudFallback';
 
 const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 const EMOTIONS = ['สงบตามแผน', 'มั่นใจมีระบบ', 'FOMO / รีบเข้า', 'กลัวตกรถ / ลังเล', 'หัวร้อน / เอาคืน'];
@@ -12,6 +14,7 @@ interface Props {
 }
 
 export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) => {
+  const { user, isAdmin, openAuthModal } = useAuth();
   const [journal, setJournal] = useState<any>(null);
   const [fw, setFw] = useState<any>(null);
   const [days, setDays] = useState(90);
@@ -72,23 +75,37 @@ export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) =
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     const packedNotes = `[Pre:${form.emotion_pre}|Post:${form.emotion_post}|Mistake:${form.mistake_tag}] ${form.notes}`.trim();
-    await apiPost('/api/journal/trade', { ...form, notes: packedNotes });
-    setShowAdd(false);
-    setNotice('บันทึกออเดอร์พร้อม Risk, อารมณ์ และแท็กความผิดพลาดเรียบร้อยแล้ว');
-    await refresh();
+    try {
+      await apiPost('/api/journal/trade', { ...form, notes: packedNotes });
+      setShowAdd(false);
+      setNotice('บันทึกออเดอร์พร้อม Risk, อารมณ์ และแท็กความผิดพลาดเรียบร้อยแล้ว');
+      await refresh();
+    } catch (err: any) {
+      setNotice(err?.message || 'กรุณาเข้าสู่ระบบก่อนบันทึกออเดอร์ส่วนตัว');
+      if (!user) openAuthModal('login');
+    }
   };
 
   const handleDelete = async (id: number) => {
-    await apiDelete(`/api/journal/trade/${id}`);
-    setNotice('ลบรายการเทรดเรียบร้อยแล้ว');
-    await refresh();
+    try {
+      await apiDelete(`/api/journal/trade/${id}`);
+      setNotice('ลบรายการเทรดเรียบร้อยแล้ว');
+      await refresh();
+    } catch (err: any) {
+      setNotice(err?.message || 'ไม่สามารถลบรายการตัวอย่างได้ — กรุณาเข้าสู่ระบบเพื่อจัดการพอร์ตส่วนตัว');
+    }
   };
 
   const handleReset = async () => {
-    if (!window.confirm('ต้องการล้างข้อมูลเทรดทั้งหมดเพื่อเริ่มบันทึกพอร์ตจริงใช่ไหม?')) return;
-    const res = await apiPost('/api/journal/reset');
-    setNotice(res.message || 'ล้างข้อมูลเรียบร้อย');
-    await refresh();
+    if (!window.confirm('ต้องการล้างข้อมูลเทรดส่วนตัวทั้งหมดเพื่อเริ่มบันทึกพอร์ตจริงใช่ไหม?')) return;
+    try {
+      const res = await apiPost('/api/journal/reset');
+      setNotice(res.message || 'ล้างข้อมูลเรียบร้อย');
+      await refresh();
+    } catch (err: any) {
+      setNotice(err?.message || 'กรุณาเข้าสู่ระบบก่อนล้างประวัติส่วนตัว');
+      if (!user) openAuthModal('login');
+    }
   };
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -116,26 +133,35 @@ export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) =
   };
 
   const applyPreset = async (preset: string) => {
-    const updated = await apiPost('/api/firewall/config', { preset });
+    const updated = isAdmin
+      ? await apiPost('/api/firewall/config', { preset })
+      : await handleCloudFallback('POST', '/api/firewall/config', { preset });
     setFw(updated);
     if (updated?.config) {
       setCustomBal(String(updated.config.account_balance));
       setCustomRisk(String(updated.config.max_risk_per_trade_pct));
     }
-    setNotice(`ตั้งค่า Prop-Firm / EA "${preset}" เรียบร้อย — อัปเดต Lot Sizing ทั้งระบบแล้ว`);
+    setNotice(
+      isAdmin
+        ? `ตั้งค่า Global Risk Firewall "${preset}" เรียบร้อย`
+        : `บันทึกโปรไฟล์ความเสี่ยงส่วนตัว "${preset}" บนเครื่องนี้เรียบร้อย — อัปเดต Lot Calculator แล้ว ✓`
+    );
     onFirewallUpdated?.();
   };
 
   const saveCustomFirewall = async () => {
     const bal = Math.max(100, parseFloat(customBal) || 10000);
     const rPct = Math.max(0.1, Math.min(10, parseFloat(customRisk) || 1.0));
-    const updated = await apiPost('/api/firewall/config', {
+    const payload = {
       preset: fw?.config?.preset || 'tlab_v308_live',
       account_balance: bal,
       max_risk_per_trade_pct: rPct,
-    });
+    };
+    const updated = isAdmin
+      ? await apiPost('/api/firewall/config', payload)
+      : await handleCloudFallback('POST', '/api/firewall/config', payload);
     setFw(updated);
-    setNotice(`บันทึกทุนพอร์ต $${bal.toLocaleString()} · เสี่ยง ${rPct}%/ไม้ เรียบร้อย — อัปเดต Boss Plan & Playbooks ทั้งระบบแล้ว ✓`);
+    setNotice(`บันทึกทุนพอร์ต $${bal.toLocaleString()} · เสี่ยง ${rPct}%/ไม้ เรียบร้อย — อัปเดตการคำนวณ Lot ทั้งระบบแล้ว ✓`);
     onFirewallUpdated?.();
   };
 
@@ -236,6 +262,16 @@ export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) =
 
   return (
     <div className="stack-md">
+      {!user && journal?.is_demo && (
+        <div className="card-soft row-between" style={{ borderLeft: '4px solid var(--gold)', flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ fontSize: 12.5 }}>
+            <strong>โหมดตัวอย่าง (Demo Journal):</strong> ข้อมูลด้านล่างเป็นชุดสาธิตสาธารณะ — เข้าสู่ระบบเพื่อบันทึกพอร์ตส่วนตัวและนำเข้าไฟล์ MT5 ของคุณเองแบบเป็นความลับ 100%
+          </div>
+          <button className="btn btn-gold btn-sm" onClick={() => openAuthModal('login')}>
+            เข้าสู่ระบบ / สมัครฟรี
+          </button>
+        </div>
+      )}
       {notice && <div className="card-soft" style={{ borderColor: 'var(--gold)', fontWeight: 600 }}>{notice}</div>}
 
       {/* Action Header */}

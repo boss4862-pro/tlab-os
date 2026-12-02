@@ -59,11 +59,31 @@ PROP_PRESETS: dict[str, dict[str, Any]] = {
 }
 
 
-def get_firewall_state() -> dict[str, Any]:
+def get_firewall_state(include_private_telemetry: bool = True) -> dict[str, Any]:
     conn = get_conn()
     cfg = dict(conn.execute("SELECT * FROM firewall_config WHERE id = 1").fetchone())
-    tel = dict(conn.execute("SELECT * FROM mt5_telemetry WHERE id = 1").fetchone())
-    plans = [dict(r) for r in conn.execute("SELECT * FROM mt5_pending_plans ORDER BY id DESC LIMIT 12").fetchall()]
+    if include_private_telemetry:
+        tel = dict(conn.execute("SELECT * FROM mt5_telemetry WHERE id = 1").fetchone())
+        plans = [dict(r) for r in conn.execute("SELECT * FROM mt5_pending_plans ORDER BY id DESC LIMIT 12").fetchall()]
+    else:
+        # Public / Member-safe view: never leak Boss's real MT5 balance, equity, broker, or pending plans
+        bal = float(cfg.get("account_balance") or 10000.0)
+        tel = {
+            "id": 1,
+            "account_id": "MEMBER-PROFILE",
+            "broker": "Personal Risk Profile",
+            "balance": bal,
+            "equity": bal,
+            "day_start_equity": bal,
+            "peak_equity": bal,
+            "floating_pnl": 0.0,
+            "open_positions": 0,
+            "gold_spread_points": 18.0,
+            "consecutive_losses": 0,
+            "connected": 0,
+            "last_heartbeat": None,
+        }
+        plans = []
     conn.close()
 
     day_start = max(1.0, float(tel["day_start_equity"]))
@@ -75,6 +95,7 @@ def get_firewall_state() -> dict[str, Any]:
     return {
         "config": cfg,
         "telemetry": tel,
+        "is_admin_telemetry": include_private_telemetry,
         "computed": {
             "daily_dd_used_pct": daily_dd_pct,
             "max_dd_used_pct": max_dd_pct,
@@ -147,9 +168,42 @@ def evaluate_pretrade_firewall(
     }
 
 
-def get_journal_analytics(symbol_filter: str = "ALL", days: int = 90) -> dict[str, Any]:
+def get_journal_analytics(
+    symbol_filter: str = "ALL",
+    days: int = 90,
+    user_id: int | None = None,
+    is_admin: bool = False,
+) -> dict[str, Any]:
     conn = get_conn()
-    rows = [dict(r) for r in conn.execute("SELECT * FROM journal_trades ORDER BY closed_at ASC").fetchall()]
+    if user_id is None:
+        # Unauthenticated guests ONLY see public demo rows (user_id = 0), never real user/Boss trades
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM journal_trades WHERE user_id = 0 AND source = 'demo_seed' ORDER BY closed_at ASC"
+            ).fetchall()
+        ]
+        is_demo = True
+    elif is_admin:
+        # Admin sees their own trades + any legacy admin/imported trades (excludes other members' private trades)
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM journal_trades WHERE user_id = ? OR user_id = 0 ORDER BY closed_at ASC",
+                (user_id,),
+            ).fetchall()
+        ]
+        is_demo = all(r.get("source") == "demo_seed" for r in rows) if rows else False
+    else:
+        # Authenticated member sees strictly their own trades
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM journal_trades WHERE user_id = ? ORDER BY closed_at ASC",
+                (user_id,),
+            ).fetchall()
+        ]
+        is_demo = False
     conn.close()
 
     cutoff = datetime.now(timezone.utc) - timedelta(days=days) if days > 0 else None
@@ -249,6 +303,7 @@ def get_journal_analytics(symbol_filter: str = "ALL", days: int = 90) -> dict[st
     }
 
     return {
+        "is_demo": is_demo,
         "kpis": {
             "total_trades": total,
             "wins": len(wins),
@@ -272,7 +327,7 @@ def get_journal_analytics(symbol_filter: str = "ALL", days: int = 90) -> dict[st
     }
 
 
-def import_mt5_report_text(content: str) -> dict[str, Any]:
+def import_mt5_report_text(content: str, user_id: int = 0) -> dict[str, Any]:
     """
     Parses standard MT5 CSV export (Symbol, Type, Volume, Price, S/L, T/P, Profit)
     or MT5 HTML Statement rows and saves directly into SQLite journal_trades.
@@ -303,11 +358,12 @@ def import_mt5_report_text(content: str) -> dict[str, Any]:
             conn.execute(
                 """
                 INSERT INTO journal_trades (
-                    ticket, symbol, side, lots, entry_price, exit_price, pnl, r_multiple,
+                    user_id, ticket, symbol, side, lots, entry_price, exit_price, pnl, r_multiple,
                     risk_usd, session, setup_tag, followed_plan, notes, source, opened_at, closed_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
+                    user_id,
                     norm.get("ticket") or f"MT5-{idx+1}",
                     sym.upper(),
                     side,
@@ -346,11 +402,11 @@ def import_mt5_report_text(content: str) -> dict[str, Any]:
                 conn.execute(
                     """
                     INSERT INTO journal_trades (
-                        ticket, symbol, side, lots, entry_price, exit_price, pnl, r_multiple,
+                        user_id, ticket, symbol, side, lots, entry_price, exit_price, pnl, r_multiple,
                         risk_usd, session, setup_tag, followed_plan, notes, source, opened_at, closed_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (ticket, sym, side, lots, entry, entry, pnl, round(pnl / risk_est, 2), risk_est, "NY", "MT5 HTML", 1 if pnl > -1500 else 0, "Imported from MT5 HTML", "mt5_html", now_iso, now_iso),
+                    (user_id, ticket, sym, side, lots, entry, entry, pnl, round(pnl / risk_est, 2), risk_est, "NY", "MT5 HTML", 1 if pnl > -1500 else 0, "Imported from MT5 HTML", "mt5_html", now_iso, now_iso),
                 )
                 imported += 1
 
