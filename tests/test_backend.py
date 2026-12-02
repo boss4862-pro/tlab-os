@@ -14,6 +14,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("TLAB_API_SECRET", raising=False)
     monkeypatch.delenv("TLAB_MT5_TOKEN", raising=False)
     monkeypatch.delenv("TLAB_ADMIN_PASSWORD", raising=False)
+    monkeypatch.setenv("TLAB_SETUP_TOKEN", "test-setup-token")
 
     import backend.config as cfg_mod
     import backend.database as db_mod
@@ -55,7 +56,7 @@ def test_auth_admin_and_member_isolation(client: TestClient):
     # 3. Bootstrap Boss Admin once
     res_admin = client.post(
         "/api/auth/setup-admin",
-        json={"username": "boss", "password": "SuperStrongBossPassword123!", "display_name": "Boss"},
+        json={"username": "boss", "password": "SuperStrongBossPassword123!", "display_name": "Boss", "setup_token": "test-setup-token"},
     )
     assert res_admin.status_code == 200
     admin_token = res_admin.json()["access_token"]
@@ -117,7 +118,7 @@ def test_cme_honest_model_and_real_snapshot_upgrade(client: TestClient, monkeypa
     assert est["mode"] == "spot_anchored_estimated_model"
 
     # 3. Admin uploads direct CME strikes -> overrides to CME SNAPSHOT
-    r = client.post("/api/auth/setup-admin", json={"username": "boss", "password": "SuperStrongBossPassword123!"})
+    r = client.post("/api/auth/setup-admin", json={"username": "boss", "password": "SuperStrongBossPassword123!", "setup_token": "test-setup-token"})
     headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
     snap_res = client.post(
         "/api/admin/cme-snapshot",
@@ -152,7 +153,7 @@ def test_morning_intel_endpoint_sanitized(client: TestClient):
 
 
 def test_admin_ops_sync_strips_mt5_credentials(client: TestClient):
-    r = client.post("/api/auth/setup-admin", json={"username": "boss", "password": "SuperStrongBossPassword123!"})
+    r = client.post("/api/auth/setup-admin", json={"username": "boss", "password": "SuperStrongBossPassword123!", "setup_token": "test-setup-token"})
     headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
     res = client.post(
         "/api/admin/ops-sync",
@@ -225,3 +226,29 @@ def test_community_board_flow(client: TestClient):
     assert found["title"] == "Test Put Wall Reclaim"
     assert found["likes"] >= 1
 
+
+
+def test_setup_admin_requires_server_token(client: TestClient):
+    r = client.post("/api/auth/setup-admin", json={"username": "x", "password": "Whatever12345"})
+    assert r.status_code == 403
+    r = client.post("/api/auth/setup-admin", json={"username": "x", "password": "Whatever12345", "setup_token": "wrong"})
+    assert r.status_code == 403
+    assert client.get("/api/auth/status").json()["needs_admin_setup"] is True
+
+
+def test_spa_catch_all_blocks_files_outside_dist(client: TestClient):
+    import backend.main as main_mod
+
+    if not main_mod.DIST_DIR.exists():
+        pytest.skip("frontend dist not built")
+    secret = Path(__file__).resolve()
+    r = client.get("/" + secret.as_posix())
+    assert "def test_spa_catch_all_blocks_files_outside_dist" not in r.text
+
+
+def test_firewall_config_is_admin_only(client: TestClient):
+    client.post("/api/auth/register", json={"username": "member02", "password": "MemberPass123"})
+    tok = client.post("/api/auth/login", json={"username": "member02", "password": "MemberPass123"}).json()["access_token"]
+    r = client.post("/api/firewall/config", headers={"Authorization": f"Bearer {tok}"},
+                    json={"preset": "ftmo_100k", "max_risk_per_trade_pct": 100})
+    assert r.status_code == 403

@@ -1,4 +1,5 @@
 import asyncio
+import hmac
 import json
 from datetime import datetime, timezone
 from typing import Any
@@ -92,6 +93,7 @@ class AuthSetupAdminReq(BaseModel):
     username: str = "boss"
     password: str
     display_name: str = "Boss Admin"
+    setup_token: str | None = None
 
 
 class ChangePasswordReq(BaseModel):
@@ -293,6 +295,9 @@ async def api_auth_status(user: dict[str, Any] | None = Depends(get_current_user
 async def api_setup_admin(req: AuthSetupAdminReq) -> dict[str, Any]:
     if has_admin_user():
         raise HTTPException(status_code=409, detail="มีบัญชี Boss Admin อยู่แล้ว ไม่สามารถตั้งค่าซ้ำได้")
+    # Without this, anyone could claim admin whenever the (ephemeral) DB is fresh.
+    if not settings.setup_token or not hmac.compare_digest(req.setup_token or "", settings.setup_token):
+        raise HTTPException(status_code=403, detail="ปิดการตั้ง Admin ผ่านเว็บ: ตั้ง TLAB_ADMIN_PASSWORD บนเซิร์ฟเวอร์แทน")
     uname = req.username.strip().lower()
     if len(uname) < 3 or len(req.password) < 8:
         raise HTTPException(status_code=400, detail="ชื่อผู้ใช้ต้องอย่างน้อย 3 ตัวอักษร และรหัสผ่านต้องอย่างน้อย 8 ตัวอักษร")
@@ -969,7 +974,7 @@ async def api_get_firewall() -> dict[str, Any]:
 
 
 @app.post("/api/firewall/config")
-async def api_update_firewall(req: FirewallConfigReq, user: dict[str, Any] = Depends(require_auth)) -> dict[str, Any]:
+async def api_update_firewall(req: FirewallConfigReq, user: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     preset_defaults = PROP_PRESETS.get(req.preset, PROP_PRESETS["ftmo_100k"])
     conn = get_conn()
     bal = req.account_balance if req.account_balance is not None else preset_defaults["account_balance"]
@@ -1316,8 +1321,8 @@ if DIST_DIR.exists():
 
     @app.get("/{full_path:path}")
     async def serve_spa(full_path: str):
-        candidate = DIST_DIR / full_path
-        if full_path and candidate.exists() and candidate.is_file():
+        candidate = (DIST_DIR / full_path).resolve()
+        if full_path and candidate.is_relative_to(DIST_DIR.resolve()) and candidate.is_file():
             return FileResponse(str(candidate))
         index = DIST_DIR / "index.html"
         if index.exists():

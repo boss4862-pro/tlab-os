@@ -24,6 +24,7 @@ class Settings(BaseModel):
     admin_username: str = os.getenv("TLAB_ADMIN_USERNAME", "boss")
     admin_password: str = os.getenv("TLAB_ADMIN_PASSWORD", "")
     admin_password_hash: str = os.getenv("TLAB_ADMIN_PASSWORD_HASH", "")
+    setup_token: str = os.getenv("TLAB_SETUP_TOKEN", "")  # empty = web admin setup disabled
     token_ttl_hours: int = int(os.getenv("TLAB_TOKEN_TTL_HOURS", "168"))  # 7 days
     allowed_origins: list[str] = _parse_origins()
     # External integrations (server-side only — never exposed in public JS bundle)
