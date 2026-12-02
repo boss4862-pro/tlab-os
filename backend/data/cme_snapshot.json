@@ -3,14 +3,14 @@
   "data_badge": "LIVE GLD OPTIONS OI",
   "is_real_exchange_oi": true,
   "cme_direct_note": "CME Group blocks automated scraping (HTTP 403); using live Nasdaq GLD institutional options OI converted to Spot XAU/USD (same proxy as Boss Morning Analysis).",
-  "as_of": "LAST TRADE: $334.36 (AS OF DEC 2, 2026 9:36 AM ET)",
-  "updated_at": "2026-12-02 21:36 น.",
-  "gld_last": 334.36,
-  "spot_ref": 3649.53,
-  "futures_gc_ref": 3674.5,
-  "basis_ref": 24.97,
-  "gld_to_spot_ratio": 11.03417,
-  "put_call_ratio": 1.26,
+  "as_of": "LAST TRADE: $335.46 (AS OF DEC 2, 2026)",
+  "updated_at": "2026-12-03 06:46 น.",
+  "gld_last": 335.46,
+  "spot_ref": 3647.03,
+  "futures_gc_ref": 3673.4,
+  "basis_ref": 26.37,
+  "gld_to_spot_ratio": 10.87173,
+  "put_call_ratio": 1.28,
   "expiries": {
     "0dte": [
       "2026-12-02"
@@ -30,560 +30,600 @@
   "strikes": [
     {
       "gld_strike": 300.0,
-      "futures_strike": 3335.2,
-      "spot_strike": 3310.25,
-      "call_oi": 63,
-      "put_oi": 164,
-      "call_delta_oi": 0,
+      "futures_strike": 3287.9,
+      "spot_strike": 3261.52,
+      "call_oi": 24,
+      "put_oi": 76,
+      "call_delta_oi": 158,
       "put_delta_oi": 0,
-      "intraday_volume": 0
+      "intraday_volume": 158
     },
     {
       "gld_strike": 305.0,
-      "futures_strike": 3390.4,
-      "spot_strike": 3365.42,
+      "futures_strike": 3342.2,
+      "spot_strike": 3315.88,
       "call_oi": 378,
       "put_oi": 5154,
-      "call_delta_oi": 0,
-      "put_delta_oi": 0,
-      "intraday_volume": 0
+      "call_delta_oi": 786,
+      "put_delta_oi": 262,
+      "intraday_volume": 1048
     },
     {
       "gld_strike": 310.0,
-      "futures_strike": 3445.6,
-      "spot_strike": 3420.59,
+      "futures_strike": 3396.6,
+      "spot_strike": 3370.24,
       "call_oi": 302,
       "put_oi": 22279,
-      "call_delta_oi": 0,
-      "put_delta_oi": 9,
-      "intraday_volume": 9
+      "call_delta_oi": 1080,
+      "put_delta_oi": 1114,
+      "intraday_volume": 2194
     },
     {
       "gld_strike": 315.0,
-      "futures_strike": 3500.7,
-      "spot_strike": 3475.76,
+      "futures_strike": 3451.0,
+      "spot_strike": 3424.59,
       "call_oi": 564,
       "put_oi": 11540,
-      "call_delta_oi": 0,
-      "put_delta_oi": 32,
-      "intraday_volume": 32
+      "call_delta_oi": 849,
+      "put_delta_oi": 11419,
+      "intraday_volume": 12268
     },
     {
       "gld_strike": 320.0,
-      "futures_strike": 3555.9,
-      "spot_strike": 3530.93,
+      "futures_strike": 3505.3,
+      "spot_strike": 3478.95,
       "call_oi": 1199,
       "put_oi": 30660,
-      "call_delta_oi": 6,
-      "put_delta_oi": 117,
-      "intraday_volume": 123
+      "call_delta_oi": 583,
+      "put_delta_oi": 2376,
+      "intraday_volume": 2959
     },
     {
       "gld_strike": 325.0,
-      "futures_strike": 3611.1,
-      "spot_strike": 3586.11,
+      "futures_strike": 3559.7,
+      "spot_strike": 3533.31,
       "call_oi": 5685,
       "put_oi": 10398,
-      "call_delta_oi": 8,
-      "put_delta_oi": 180,
-      "intraday_volume": 188
+      "call_delta_oi": 709,
+      "put_delta_oi": 1779,
+      "intraday_volume": 2488
     },
     {
       "gld_strike": 330.0,
-      "futures_strike": 3666.2,
-      "spot_strike": 3641.28,
+      "futures_strike": 3614.0,
+      "spot_strike": 3587.67,
       "call_oi": 8641,
       "put_oi": 11826,
-      "call_delta_oi": 139,
-      "put_delta_oi": 1360,
-      "intraday_volume": 1499
+      "call_delta_oi": 2342,
+      "put_delta_oi": 8758,
+      "intraday_volume": 11100
     },
     {
       "gld_strike": 335.0,
-      "futures_strike": 3721.4,
-      "spot_strike": 3696.45,
+      "futures_strike": 3668.4,
+      "spot_strike": 3642.03,
       "call_oi": 13272,
       "put_oi": 7845,
-      "call_delta_oi": 853,
-      "put_delta_oi": 1027,
-      "intraday_volume": 1880
+      "call_delta_oi": 32551,
+      "put_delta_oi": 16489,
+      "intraday_volume": 49040
     },
     {
       "gld_strike": 340.0,
-      "futures_strike": 3776.6,
-      "spot_strike": 3751.62,
+      "futures_strike": 3722.8,
+      "spot_strike": 3696.39,
       "call_oi": 18888,
       "put_oi": 12351,
-      "call_delta_oi": 819,
-      "put_delta_oi": 3,
-      "intraday_volume": 822
+      "call_delta_oi": 10458,
+      "put_delta_oi": 466,
+      "intraday_volume": 10924
     },
     {
       "gld_strike": 345.0,
-      "futures_strike": 3831.8,
-      "spot_strike": 3806.79,
+      "futures_strike": 3777.1,
+      "spot_strike": 3750.75,
       "call_oi": 15980,
       "put_oi": 4911,
-      "call_delta_oi": 118,
-      "put_delta_oi": 0,
-      "intraday_volume": 118
+      "call_delta_oi": 5563,
+      "put_delta_oi": 349,
+      "intraday_volume": 5912
     },
     {
       "gld_strike": 350.0,
-      "futures_strike": 3886.9,
-      "spot_strike": 3861.96,
+      "futures_strike": 3831.5,
+      "spot_strike": 3805.1,
       "call_oi": 19559,
       "put_oi": 11232,
-      "call_delta_oi": 29,
-      "put_delta_oi": 0,
-      "intraday_volume": 29
+      "call_delta_oi": 4908,
+      "put_delta_oi": 389,
+      "intraday_volume": 5297
     },
     {
       "gld_strike": 355.0,
-      "futures_strike": 3942.1,
-      "spot_strike": 3917.13,
+      "futures_strike": 3885.8,
+      "spot_strike": 3859.46,
       "call_oi": 15045,
       "put_oi": 5148,
-      "call_delta_oi": 17,
-      "put_delta_oi": 2,
-      "intraday_volume": 19
+      "call_delta_oi": 727,
+      "put_delta_oi": 679,
+      "intraday_volume": 1406
     },
     {
       "gld_strike": 360.0,
-      "futures_strike": 3997.3,
-      "spot_strike": 3972.3,
+      "futures_strike": 3940.2,
+      "spot_strike": 3913.82,
       "call_oi": 6001,
       "put_oi": 9898,
-      "call_delta_oi": 0,
-      "put_delta_oi": 0,
-      "intraday_volume": 0
+      "call_delta_oi": 1965,
+      "put_delta_oi": 1342,
+      "intraday_volume": 3307
     },
     {
       "gld_strike": 365.0,
-      "futures_strike": 4052.4,
-      "spot_strike": 4027.47,
+      "futures_strike": 3994.5,
+      "spot_strike": 3968.18,
       "call_oi": 12429,
       "put_oi": 5702,
-      "call_delta_oi": 0,
-      "put_delta_oi": 2,
-      "intraday_volume": 2
+      "call_delta_oi": 569,
+      "put_delta_oi": 1394,
+      "intraday_volume": 1963
+    },
+    {
+      "gld_strike": 370.0,
+      "futures_strike": 4048.9,
+      "spot_strike": 4022.54,
+      "call_oi": 3277,
+      "put_oi": 5617,
+      "call_delta_oi": 67,
+      "put_delta_oi": 170,
+      "intraday_volume": 237
     }
   ],
   "strikes_by_mode": {
     "all": [
       {
         "gld_strike": 300.0,
-        "futures_strike": 3335.2,
-        "spot_strike": 3310.25,
-        "call_oi": 63,
-        "put_oi": 164,
-        "call_delta_oi": 0,
+        "futures_strike": 3287.9,
+        "spot_strike": 3261.52,
+        "call_oi": 24,
+        "put_oi": 76,
+        "call_delta_oi": 158,
         "put_delta_oi": 0,
-        "intraday_volume": 0
+        "intraday_volume": 158
       },
       {
         "gld_strike": 305.0,
-        "futures_strike": 3390.4,
-        "spot_strike": 3365.42,
+        "futures_strike": 3342.2,
+        "spot_strike": 3315.88,
         "call_oi": 378,
         "put_oi": 5154,
-        "call_delta_oi": 0,
-        "put_delta_oi": 0,
-        "intraday_volume": 0
+        "call_delta_oi": 786,
+        "put_delta_oi": 262,
+        "intraday_volume": 1048
       },
       {
         "gld_strike": 310.0,
-        "futures_strike": 3445.6,
-        "spot_strike": 3420.59,
+        "futures_strike": 3396.6,
+        "spot_strike": 3370.24,
         "call_oi": 302,
         "put_oi": 22279,
-        "call_delta_oi": 0,
-        "put_delta_oi": 9,
-        "intraday_volume": 9
+        "call_delta_oi": 1080,
+        "put_delta_oi": 1114,
+        "intraday_volume": 2194
       },
       {
         "gld_strike": 315.0,
-        "futures_strike": 3500.7,
-        "spot_strike": 3475.76,
+        "futures_strike": 3451.0,
+        "spot_strike": 3424.59,
         "call_oi": 564,
         "put_oi": 11540,
-        "call_delta_oi": 0,
-        "put_delta_oi": 32,
-        "intraday_volume": 32
+        "call_delta_oi": 849,
+        "put_delta_oi": 11419,
+        "intraday_volume": 12268
       },
       {
         "gld_strike": 320.0,
-        "futures_strike": 3555.9,
-        "spot_strike": 3530.93,
+        "futures_strike": 3505.3,
+        "spot_strike": 3478.95,
         "call_oi": 1199,
         "put_oi": 30660,
-        "call_delta_oi": 6,
-        "put_delta_oi": 117,
-        "intraday_volume": 123
+        "call_delta_oi": 583,
+        "put_delta_oi": 2376,
+        "intraday_volume": 2959
       },
       {
         "gld_strike": 325.0,
-        "futures_strike": 3611.1,
-        "spot_strike": 3586.11,
+        "futures_strike": 3559.7,
+        "spot_strike": 3533.31,
         "call_oi": 5685,
         "put_oi": 10398,
-        "call_delta_oi": 8,
-        "put_delta_oi": 180,
-        "intraday_volume": 188
+        "call_delta_oi": 709,
+        "put_delta_oi": 1779,
+        "intraday_volume": 2488
       },
       {
         "gld_strike": 330.0,
-        "futures_strike": 3666.2,
-        "spot_strike": 3641.28,
+        "futures_strike": 3614.0,
+        "spot_strike": 3587.67,
         "call_oi": 8641,
         "put_oi": 11826,
-        "call_delta_oi": 139,
-        "put_delta_oi": 1360,
-        "intraday_volume": 1499
+        "call_delta_oi": 2342,
+        "put_delta_oi": 8758,
+        "intraday_volume": 11100
       },
       {
         "gld_strike": 335.0,
-        "futures_strike": 3721.4,
-        "spot_strike": 3696.45,
+        "futures_strike": 3668.4,
+        "spot_strike": 3642.03,
         "call_oi": 13272,
         "put_oi": 7845,
-        "call_delta_oi": 853,
-        "put_delta_oi": 1027,
-        "intraday_volume": 1880
+        "call_delta_oi": 32551,
+        "put_delta_oi": 16489,
+        "intraday_volume": 49040
       },
       {
         "gld_strike": 340.0,
-        "futures_strike": 3776.6,
-        "spot_strike": 3751.62,
+        "futures_strike": 3722.8,
+        "spot_strike": 3696.39,
         "call_oi": 18888,
         "put_oi": 12351,
-        "call_delta_oi": 819,
-        "put_delta_oi": 3,
-        "intraday_volume": 822
+        "call_delta_oi": 10458,
+        "put_delta_oi": 466,
+        "intraday_volume": 10924
       },
       {
         "gld_strike": 345.0,
-        "futures_strike": 3831.8,
-        "spot_strike": 3806.79,
+        "futures_strike": 3777.1,
+        "spot_strike": 3750.75,
         "call_oi": 15980,
         "put_oi": 4911,
-        "call_delta_oi": 118,
-        "put_delta_oi": 0,
-        "intraday_volume": 118
+        "call_delta_oi": 5563,
+        "put_delta_oi": 349,
+        "intraday_volume": 5912
       },
       {
         "gld_strike": 350.0,
-        "futures_strike": 3886.9,
-        "spot_strike": 3861.96,
+        "futures_strike": 3831.5,
+        "spot_strike": 3805.1,
         "call_oi": 19559,
         "put_oi": 11232,
-        "call_delta_oi": 29,
-        "put_delta_oi": 0,
-        "intraday_volume": 29
+        "call_delta_oi": 4908,
+        "put_delta_oi": 389,
+        "intraday_volume": 5297
       },
       {
         "gld_strike": 355.0,
-        "futures_strike": 3942.1,
-        "spot_strike": 3917.13,
+        "futures_strike": 3885.8,
+        "spot_strike": 3859.46,
         "call_oi": 15045,
         "put_oi": 5148,
-        "call_delta_oi": 17,
-        "put_delta_oi": 2,
-        "intraday_volume": 19
+        "call_delta_oi": 727,
+        "put_delta_oi": 679,
+        "intraday_volume": 1406
       },
       {
         "gld_strike": 360.0,
-        "futures_strike": 3997.3,
-        "spot_strike": 3972.3,
+        "futures_strike": 3940.2,
+        "spot_strike": 3913.82,
         "call_oi": 6001,
         "put_oi": 9898,
-        "call_delta_oi": 0,
-        "put_delta_oi": 0,
-        "intraday_volume": 0
+        "call_delta_oi": 1965,
+        "put_delta_oi": 1342,
+        "intraday_volume": 3307
       },
       {
         "gld_strike": 365.0,
-        "futures_strike": 4052.4,
-        "spot_strike": 4027.47,
+        "futures_strike": 3994.5,
+        "spot_strike": 3968.18,
         "call_oi": 12429,
         "put_oi": 5702,
-        "call_delta_oi": 0,
-        "put_delta_oi": 2,
-        "intraday_volume": 2
+        "call_delta_oi": 569,
+        "put_delta_oi": 1394,
+        "intraday_volume": 1963
+      },
+      {
+        "gld_strike": 370.0,
+        "futures_strike": 4048.9,
+        "spot_strike": 4022.54,
+        "call_oi": 3277,
+        "put_oi": 5617,
+        "call_delta_oi": 67,
+        "put_delta_oi": 170,
+        "intraday_volume": 237
       }
     ],
     "weekly": [
       {
         "gld_strike": 305.0,
-        "futures_strike": 3390.4,
-        "spot_strike": 3365.42,
+        "futures_strike": 3342.2,
+        "spot_strike": 3315.88,
         "call_oi": 21,
         "put_oi": 2797,
-        "call_delta_oi": 0,
-        "put_delta_oi": 0,
-        "intraday_volume": 0
+        "call_delta_oi": 52,
+        "put_delta_oi": 191,
+        "intraday_volume": 243
       },
       {
         "gld_strike": 310.0,
-        "futures_strike": 3445.6,
-        "spot_strike": 3420.59,
+        "futures_strike": 3396.6,
+        "spot_strike": 3370.24,
         "call_oi": 47,
         "put_oi": 4607,
-        "call_delta_oi": 0,
-        "put_delta_oi": 6,
-        "intraday_volume": 6
+        "call_delta_oi": 64,
+        "put_delta_oi": 470,
+        "intraday_volume": 534
       },
       {
         "gld_strike": 315.0,
-        "futures_strike": 3500.7,
-        "spot_strike": 3475.76,
+        "futures_strike": 3451.0,
+        "spot_strike": 3424.59,
         "call_oi": 114,
         "put_oi": 7707,
-        "call_delta_oi": 0,
-        "put_delta_oi": 27,
-        "intraday_volume": 27
+        "call_delta_oi": 61,
+        "put_delta_oi": 1121,
+        "intraday_volume": 1182
       },
       {
         "gld_strike": 320.0,
-        "futures_strike": 3555.9,
-        "spot_strike": 3530.93,
+        "futures_strike": 3505.3,
+        "spot_strike": 3478.95,
         "call_oi": 723,
         "put_oi": 25938,
-        "call_delta_oi": 6,
-        "put_delta_oi": 71,
-        "intraday_volume": 77
+        "call_delta_oi": 23,
+        "put_delta_oi": 1756,
+        "intraday_volume": 1779
       },
       {
         "gld_strike": 325.0,
-        "futures_strike": 3611.1,
-        "spot_strike": 3586.11,
+        "futures_strike": 3559.7,
+        "spot_strike": 3533.31,
         "call_oi": 1042,
         "put_oi": 1940,
-        "call_delta_oi": 7,
-        "put_delta_oi": 125,
-        "intraday_volume": 132
+        "call_delta_oi": 160,
+        "put_delta_oi": 1008,
+        "intraday_volume": 1168
       },
       {
         "gld_strike": 330.0,
-        "futures_strike": 3666.2,
-        "spot_strike": 3641.28,
+        "futures_strike": 3614.0,
+        "spot_strike": 3587.67,
         "call_oi": 1884,
         "put_oi": 2703,
-        "call_delta_oi": 63,
-        "put_delta_oi": 83,
-        "intraday_volume": 146
+        "call_delta_oi": 504,
+        "put_delta_oi": 1375,
+        "intraday_volume": 1879
       },
       {
         "gld_strike": 335.0,
-        "futures_strike": 3721.4,
-        "spot_strike": 3696.45,
+        "futures_strike": 3668.4,
+        "spot_strike": 3642.03,
         "call_oi": 4106,
         "put_oi": 1468,
-        "call_delta_oi": 79,
-        "put_delta_oi": 2,
-        "intraday_volume": 81
+        "call_delta_oi": 2436,
+        "put_delta_oi": 1304,
+        "intraday_volume": 3740
       },
       {
         "gld_strike": 340.0,
-        "futures_strike": 3776.6,
-        "spot_strike": 3751.62,
+        "futures_strike": 3722.8,
+        "spot_strike": 3696.39,
         "call_oi": 9110,
         "put_oi": 1032,
-        "call_delta_oi": 287,
-        "put_delta_oi": 2,
-        "intraday_volume": 289
+        "call_delta_oi": 4990,
+        "put_delta_oi": 61,
+        "intraday_volume": 5051
       },
       {
         "gld_strike": 345.0,
-        "futures_strike": 3831.8,
-        "spot_strike": 3806.79,
+        "futures_strike": 3777.1,
+        "spot_strike": 3750.75,
         "call_oi": 9864,
         "put_oi": 473,
-        "call_delta_oi": 55,
-        "put_delta_oi": 0,
-        "intraday_volume": 55
+        "call_delta_oi": 3782,
+        "put_delta_oi": 42,
+        "intraday_volume": 3824
       },
       {
         "gld_strike": 350.0,
-        "futures_strike": 3886.9,
-        "spot_strike": 3861.96,
+        "futures_strike": 3831.5,
+        "spot_strike": 3805.1,
         "call_oi": 7891,
         "put_oi": 426,
-        "call_delta_oi": 21,
-        "put_delta_oi": 0,
-        "intraday_volume": 21
+        "call_delta_oi": 2566,
+        "put_delta_oi": 16,
+        "intraday_volume": 2582
       },
       {
         "gld_strike": 355.0,
-        "futures_strike": 3942.1,
-        "spot_strike": 3917.13,
+        "futures_strike": 3885.8,
+        "spot_strike": 3859.46,
         "call_oi": 7678,
         "put_oi": 154,
-        "call_delta_oi": 1,
-        "put_delta_oi": 0,
-        "intraday_volume": 1
+        "call_delta_oi": 447,
+        "put_delta_oi": 92,
+        "intraday_volume": 539
       },
       {
         "gld_strike": 360.0,
-        "futures_strike": 3997.3,
-        "spot_strike": 3972.3,
+        "futures_strike": 3940.2,
+        "spot_strike": 3913.82,
         "call_oi": 2308,
         "put_oi": 266,
-        "call_delta_oi": 0,
-        "put_delta_oi": 0,
-        "intraday_volume": 0
+        "call_delta_oi": 450,
+        "put_delta_oi": 441,
+        "intraday_volume": 891
       },
       {
         "gld_strike": 365.0,
-        "futures_strike": 4052.4,
-        "spot_strike": 4027.47,
+        "futures_strike": 3994.5,
+        "spot_strike": 3968.18,
         "call_oi": 2782,
         "put_oi": 10,
-        "call_delta_oi": 0,
-        "put_delta_oi": 0,
-        "intraday_volume": 0
+        "call_delta_oi": 57,
+        "put_delta_oi": 96,
+        "intraday_volume": 153
+      },
+      {
+        "gld_strike": 370.0,
+        "futures_strike": 4048.9,
+        "spot_strike": 4022.54,
+        "call_oi": 2568,
+        "put_oi": 0,
+        "call_delta_oi": 9,
+        "put_delta_oi": 12,
+        "intraday_volume": 21
       }
     ],
     "0dte": [
       {
         "gld_strike": 300.0,
-        "futures_strike": 3335.2,
-        "spot_strike": 3310.25,
-        "call_oi": 63,
-        "put_oi": 164,
-        "call_delta_oi": 0,
+        "futures_strike": 3287.9,
+        "spot_strike": 3261.52,
+        "call_oi": 24,
+        "put_oi": 76,
+        "call_delta_oi": 158,
         "put_delta_oi": 0,
-        "intraday_volume": 0
+        "intraday_volume": 158
       },
       {
         "gld_strike": 305.0,
-        "futures_strike": 3390.4,
-        "spot_strike": 3365.42,
+        "futures_strike": 3342.2,
+        "spot_strike": 3315.88,
         "call_oi": 297,
         "put_oi": 516,
-        "call_delta_oi": 0,
+        "call_delta_oi": 726,
         "put_delta_oi": 0,
-        "intraday_volume": 0
+        "intraday_volume": 726
       },
       {
         "gld_strike": 310.0,
-        "futures_strike": 3445.6,
-        "spot_strike": 3420.59,
+        "futures_strike": 3396.6,
+        "spot_strike": 3370.24,
         "call_oi": 91,
         "put_oi": 972,
-        "call_delta_oi": 0,
-        "put_delta_oi": 0,
-        "intraday_volume": 0
+        "call_delta_oi": 1008,
+        "put_delta_oi": 2,
+        "intraday_volume": 1010
       },
       {
         "gld_strike": 315.0,
-        "futures_strike": 3500.7,
-        "spot_strike": 3475.76,
+        "futures_strike": 3451.0,
+        "spot_strike": 3424.59,
         "call_oi": 78,
         "put_oi": 754,
-        "call_delta_oi": 0,
-        "put_delta_oi": 1,
-        "intraday_volume": 1
+        "call_delta_oi": 780,
+        "put_delta_oi": 3,
+        "intraday_volume": 783
       },
       {
         "gld_strike": 320.0,
-        "futures_strike": 3555.9,
-        "spot_strike": 3530.93,
+        "futures_strike": 3505.3,
+        "spot_strike": 3478.95,
         "call_oi": 87,
         "put_oi": 1180,
-        "call_delta_oi": 0,
-        "put_delta_oi": 5,
-        "intraday_volume": 5
+        "call_delta_oi": 545,
+        "put_delta_oi": 133,
+        "intraday_volume": 678
       },
       {
         "gld_strike": 325.0,
-        "futures_strike": 3611.1,
-        "spot_strike": 3586.11,
+        "futures_strike": 3559.7,
+        "spot_strike": 3533.31,
         "call_oi": 458,
         "put_oi": 2962,
-        "call_delta_oi": 1,
-        "put_delta_oi": 46,
-        "intraday_volume": 47
+        "call_delta_oi": 482,
+        "put_delta_oi": 669,
+        "intraday_volume": 1151
       },
       {
         "gld_strike": 330.0,
-        "futures_strike": 3666.2,
-        "spot_strike": 3641.28,
+        "futures_strike": 3614.0,
+        "spot_strike": 3587.67,
         "call_oi": 2073,
         "put_oi": 2655,
-        "call_delta_oi": 76,
-        "put_delta_oi": 1266,
-        "intraday_volume": 1342
+        "call_delta_oi": 1503,
+        "put_delta_oi": 6766,
+        "intraday_volume": 8269
       },
       {
         "gld_strike": 335.0,
-        "futures_strike": 3721.4,
-        "spot_strike": 3696.45,
+        "futures_strike": 3668.4,
+        "spot_strike": 3642.03,
         "call_oi": 6453,
         "put_oi": 993,
-        "call_delta_oi": 774,
-        "put_delta_oi": 1025,
-        "intraday_volume": 1799
+        "call_delta_oi": 29205,
+        "put_delta_oi": 14508,
+        "intraday_volume": 43713
       },
       {
         "gld_strike": 340.0,
-        "futures_strike": 3776.6,
-        "spot_strike": 3751.62,
+        "futures_strike": 3722.8,
+        "spot_strike": 3696.39,
         "call_oi": 2738,
         "put_oi": 52,
-        "call_delta_oi": 502,
-        "put_delta_oi": 1,
-        "intraday_volume": 503
+        "call_delta_oi": 3987,
+        "put_delta_oi": 235,
+        "intraday_volume": 4222
       },
       {
         "gld_strike": 345.0,
-        "futures_strike": 3831.8,
-        "spot_strike": 3806.79,
+        "futures_strike": 3777.1,
+        "spot_strike": 3750.75,
         "call_oi": 3418,
         "put_oi": 0,
-        "call_delta_oi": 46,
-        "put_delta_oi": 0,
-        "intraday_volume": 46
+        "call_delta_oi": 246,
+        "put_delta_oi": 293,
+        "intraday_volume": 539
       },
       {
         "gld_strike": 350.0,
-        "futures_strike": 3886.9,
-        "spot_strike": 3861.96,
+        "futures_strike": 3831.5,
+        "spot_strike": 3805.1,
         "call_oi": 1168,
         "put_oi": 0,
-        "call_delta_oi": 1,
-        "put_delta_oi": 0,
-        "intraday_volume": 1
+        "call_delta_oi": 68,
+        "put_delta_oi": 237,
+        "intraday_volume": 305
       },
       {
         "gld_strike": 355.0,
-        "futures_strike": 3942.1,
-        "spot_strike": 3917.13,
+        "futures_strike": 3885.8,
+        "spot_strike": 3859.46,
         "call_oi": 4014,
         "put_oi": 1,
-        "call_delta_oi": 0,
-        "put_delta_oi": 0,
-        "intraday_volume": 0
+        "call_delta_oi": 166,
+        "put_delta_oi": 554,
+        "intraday_volume": 720
       },
       {
         "gld_strike": 360.0,
-        "futures_strike": 3997.3,
-        "spot_strike": 3972.3,
+        "futures_strike": 3940.2,
+        "spot_strike": 3913.82,
         "call_oi": 362,
         "put_oi": 0,
-        "call_delta_oi": 0,
-        "put_delta_oi": 0,
-        "intraday_volume": 0
+        "call_delta_oi": 30,
+        "put_delta_oi": 802,
+        "intraday_volume": 832
       },
       {
         "gld_strike": 365.0,
-        "futures_strike": 4052.4,
-        "spot_strike": 4027.47,
+        "futures_strike": 3994.5,
+        "spot_strike": 3968.18,
         "call_oi": 241,
         "put_oi": 0,
-        "call_delta_oi": 0,
-        "put_delta_oi": 0,
-        "intraday_volume": 0
+        "call_delta_oi": 67,
+        "put_delta_oi": 178,
+        "intraday_volume": 245
+      },
+      {
+        "gld_strike": 370.0,
+        "futures_strike": 4048.9,
+        "spot_strike": 4022.54,
+        "call_oi": 58,
+        "put_oi": 0,
+        "call_delta_oi": 28,
+        "put_delta_oi": 145,
+        "intraday_volume": 173
       }
     ]
   }
