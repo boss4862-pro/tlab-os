@@ -1,4 +1,5 @@
 import math
+import os
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -625,55 +626,91 @@ def _match_playbook(title: str) -> dict[str, Any]:
     }
 
 
+FF_CALENDAR_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+# Mirror refreshed by GitHub Actions (deploy-pages.yml) on every push + 4x/day.
+# Render's shared egress IPs are often refused by faireconomy, so the server falls back here.
+CALENDAR_MIRROR_URL = os.getenv(
+    "TLAB_CALENDAR_MIRROR_URL", "https://boss4862-pro.github.io/tlab-os/calendar.json"
+)
+
+
+async def _fetch_calendar_raw(client: httpx.AsyncClient, url: str) -> tuple[list[dict[str, Any]] | None, str]:
+    try:
+        r = await client.get(url)
+        if r.status_code != 200:
+            return None, f"HTTP {r.status_code}"
+        raw = r.json()
+        if not isinstance(raw, list) or not raw:
+            return None, "empty"
+        return raw, "ok"
+    except Exception as e:  # network error, bad JSON
+        return None, type(e).__name__
+
+
+def _parse_calendar_events(raw: list[dict[str, Any]], now_utc: datetime) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
+    for item in raw:
+        impact = item.get("impact", "Low")
+        if impact not in ("High", "Medium"):
+            continue
+        try:
+            dt = datetime.fromisoformat(item.get("date", ""))
+            dt_utc = dt.astimezone(timezone.utc)
+            dt_th = dt.astimezone(THAI_TZ)
+        except Exception:
+            continue
+        diff_min = int((dt_utc - now_utc).total_seconds() // 60)
+        events.append({
+            "title": item.get("title", ""),
+            "country": item.get("country", ""),
+            "impact": impact,
+            "impact_th": "ข่าวแรง" if impact == "High" else "ปานกลาง",
+            "date_iso": dt_utc.isoformat(),
+            "thai_date": dt_th.strftime("%d/%m"),
+            "thai_time": dt_th.strftime("%H:%M น."),
+            "minutes_until": diff_min,
+            "is_upcoming": diff_min >= -15,
+            "forecast": item.get("forecast") or "—",
+            "previous": item.get("previous") or "—",
+            "gold_playbook": _match_playbook(item.get("title", "")),
+        })
+    events.sort(key=lambda e: e["date_iso"])
+    return events
+
+
 async def fetch_economic_calendar() -> dict[str, Any]:
     cached = _cache_get("ff_calendar_live", ttl=900.0)
     if cached is not None:
         return cached
 
-    events: list[dict[str, Any]] = []
-    source = "ForexFactory Official Feed (Live)"
     now_utc = datetime.now(timezone.utc)
+    raw: list[dict[str, Any]] | None = None
+    attempts: dict[str, str] = {}
+    source = "Unavailable"
+    async with httpx.AsyncClient(timeout=8.0, headers=HEADERS, follow_redirects=True) as client:
+        for name, url in (("ForexFactory Official Feed (Live)", FF_CALENDAR_URL),
+                          ("ForexFactory Mirror (GitHub Pages)", CALENDAR_MIRROR_URL)):
+            raw, status = await _fetch_calendar_raw(client, url)
+            attempts[name] = status
+            if raw:
+                source = name
+                break
 
-    try:
-        async with httpx.AsyncClient(timeout=8.0, headers=HEADERS) as client:
-            r = await client.get("https://nfs.faireconomy.media/ff_calendar_thisweek.json")
-            if r.status_code == 200:
-                raw = r.json()
-                for item in raw:
-                    impact = item.get("impact", "Low")
-                    if impact not in ("High", "Medium"):
-                        continue
-                    dt_str = item.get("date", "")
-                    try:
-                        dt = datetime.fromisoformat(dt_str)
-                        dt_utc = dt.astimezone(timezone.utc)
-                        dt_th = dt.astimezone(THAI_TZ)
-                    except Exception:
-                        continue
-                    diff_min = int((dt_utc - now_utc).total_seconds() // 60)
-                    pb = _match_playbook(item.get("title", ""))
-                    events.append({
-                        "title": item.get("title", ""),
-                        "country": item.get("country", ""),
-                        "impact": impact,
-                        "impact_th": "ข่าวแรง" if impact == "High" else "ปานกลาง",
-                        "date_iso": dt_utc.isoformat(),
-                        "thai_date": dt_th.strftime("%d/%m"),
-                        "thai_time": dt_th.strftime("%H:%M น."),
-                        "minutes_until": diff_min,
-                        "is_upcoming": diff_min >= -15,
-                        "forecast": item.get("forecast") or "—",
-                        "previous": item.get("previous") or "—",
-                        "gold_playbook": pb,
-                    })
-    except Exception:
-        source = "Fallback Calendar"
+    if not raw:
+        # Both feeds failed: keep serving the last good calendar instead of an empty one.
+        stale = _CACHE.get("ff_calendar_last_good")
+        if stale:
+            payload = dict(stale[1], source=stale[1]["source"] + " (stale)", fetch_status=attempts)
+            return _cache_set("ff_calendar_live", payload)
 
-    upcoming_high = [e for e in events if e["impact"] == "High" and e["minutes_until"] >= 0]
-    next_high = upcoming_high[0] if upcoming_high else (events[0] if events else None)
+    events = _parse_calendar_events(raw or [], now_utc)
+    upcoming = [e for e in events if e["minutes_until"] >= -10]
+    upcoming_high = [e for e in upcoming if e["impact"] == "High"]
+    next_high = upcoming_high[0] if upcoming_high else (upcoming[0] if upcoming else None)
 
     payload = {
         "source": source,
+        "fetch_status": attempts,
         "total_events": len(events),
         "high_impact_count": sum(1 for e in events if e["impact"] == "High"),
         "next_high_impact": next_high,
@@ -681,7 +718,12 @@ async def fetch_economic_calendar() -> dict[str, Any]:
         "events": events[:40],
         "playbooks": list(GOLD_POST_NEWS_PLAYBOOK.values()),
     }
-    return _cache_set("ff_calendar_live", payload)
+    if events:
+        _cache_set("ff_calendar_last_good", payload)
+        return _cache_set("ff_calendar_live", payload)
+    # Do not pin an empty result for 15 minutes; retry after ~1 minute.
+    _CACHE["ff_calendar_live"] = (time.time() - 840.0, payload)
+    return payload
 
 
 async def compute_thai_volatility_clock(symbol: str = "XAUUSD") -> dict[str, Any]:
