@@ -1,86 +1,86 @@
 {
   "schema": "tlab-liquidity-map-v1",
   "member_safe": true,
-  "spot": 3630.03,
+  "spot": 3648.05,
   "step": 5.0,
-  "as_of": "2026-12-02 17:30 น.",
+  "as_of": "2026-12-02 21:34 น.",
   "badge": "SNAPSHOT",
   "badge_note_th": "ประมวลจากข้อมูลสถาบันล่าสุดร่วมกับโครงสร้างราคา (ไม่ใช่ข้อมูลเรียลไทม์)",
   "zones": [
     {
-      "id": "magnet-3628",
-      "kind": "magnet",
-      "kind_th": "จุดสมดุลแม่เหล็ก (Price Magnet)",
-      "low": 3625.7,
-      "high": 3630.78,
-      "mid": 3628.24,
-      "side": "at",
-      "distance": -1.79,
-      "strength": 80,
-      "headline_th": "จุดที่ราคามักกลับมาเฉลี่ย",
-      "explain_th": "ราคามักถูกดึงกลับมาแถวนี้เมื่อวิ่งออกไปไกล เหมาะใช้ประเมินว่าราคาตึงเกินไปหรือยัง"
+      "id": "reversal-3640",
+      "kind": "reversal",
+      "kind_th": "จุดกลับตัวสถาบัน (Reversal Zone)",
+      "low": 3637.5,
+      "high": 3642.5,
+      "mid": 3640.0,
+      "side": "below",
+      "distance": -8.05,
+      "strength": 97,
+      "headline_th": "แนวรับสำคัญด้านล่าง",
+      "explain_th": "ราคามักเด้งแถวนี้ เพราะมีแรงซื้อสะสมหนาแน่น — ถ้าหลุดแล้วปิดใต้โซน ให้ระวังไหลต่อ"
     },
     {
-      "id": "pivot-3603",
+      "id": "pivot-3669",
       "kind": "pivot",
       "kind_th": "จุดเปลี่ยนเกม (Pivot)",
-      "low": 3600.82,
-      "high": 3604.62,
-      "mid": 3602.72,
-      "side": "below",
-      "distance": -27.31,
+      "low": 3666.63,
+      "high": 3671.09,
+      "mid": 3668.86,
+      "side": "above",
+      "distance": 20.81,
       "strength": 75,
       "headline_th": "เส้นแบ่งอารมณ์ตลาด",
       "explain_th": "เหนือเส้นนี้ตลาดมักแกว่งในกรอบและเด้งกลับ ใต้เส้นนี้ราคามีโอกาสวิ่งแรงต่อเนื่อง"
     },
     {
-      "id": "stop_hunt-3677",
+      "id": "stop_hunt-3681",
       "kind": "stop_hunt",
       "kind_th": "โซนดักสภาพคล่อง (Stop Hunt)",
-      "low": 3675.09,
-      "high": 3679.53,
-      "mid": 3677.31,
+      "low": 3677.99,
+      "high": 3683.2,
+      "mid": 3680.6,
       "side": "above",
-      "distance": 47.28,
+      "distance": 32.55,
       "strength": 70,
       "headline_th": "หลังจุดสูงล่าสุด",
       "explain_th": "จุดตัดขาดทุนของคนเล่นสวนทางกองอยู่เหนือจุดสูงล่าสุด ราคามักกวาดขึ้นมาแตะแล้วกลับลง — อย่าไล่ตามแท่งแรกที่ทะลุ"
     },
     {
-      "id": "reversal-3685",
+      "id": "reversal-3695",
       "kind": "reversal",
       "kind_th": "จุดกลับตัวสถาบัน (Reversal Zone)",
-      "low": 3682.5,
-      "high": 3687.5,
-      "mid": 3685.0,
+      "low": 3692.5,
+      "high": 3697.5,
+      "mid": 3695.0,
       "side": "above",
-      "distance": 54.97,
+      "distance": 46.95,
       "strength": 100,
       "headline_th": "แนวต้านสำคัญด้านบน",
       "explain_th": "ราคามักชะลอและกลับตัวแถวนี้ เพราะมีออเดอร์ฝั่งขายสะสมหนาแน่น — ถ้าราคาปิดทะลุยืนได้ ค่อยเปลี่ยนมุมมอง"
     },
     {
-      "id": "reversal-3575",
-      "kind": "reversal",
-      "kind_th": "จุดกลับตัวสถาบัน (Reversal Zone)",
-      "low": 3572.5,
-      "high": 3577.5,
-      "mid": 3575.0,
-      "side": "below",
-      "distance": -55.03,
-      "strength": 61,
-      "headline_th": "แนวรับสำคัญด้านล่าง",
-      "explain_th": "ราคามักเด้งแถวนี้ เพราะมีแรงซื้อสะสมหนาแน่น — ถ้าหลุดแล้วปิดใต้โซน ให้ระวังไหลต่อ"
+      "id": "magnet-3702",
+      "kind": "magnet",
+      "kind_th": "จุดสมดุลแม่เหล็ก (Price Magnet)",
+      "low": 3699.08,
+      "high": 3705.04,
+      "mid": 3702.06,
+      "side": "above",
+      "distance": 54.01,
+      "strength": 80,
+      "headline_th": "จุดที่ราคามักกลับมาเฉลี่ย",
+      "explain_th": "ราคามักถูกดึงกลับมาแถวนี้เมื่อวิ่งออกไปไกล เหมาะใช้ประเมินว่าราคาตึงเกินไปหรือยัง"
     },
     {
       "id": "stop_hunt-3572",
       "kind": "stop_hunt",
       "kind_th": "โซนดักสภาพคล่อง (Stop Hunt)",
-      "low": 3569.28,
-      "high": 3573.72,
-      "mid": 3571.5,
+      "low": 3569.33,
+      "high": 3574.54,
+      "mid": 3571.93,
       "side": "below",
-      "distance": -58.52,
+      "distance": -76.12,
       "strength": 70,
       "headline_th": "ใต้จุดต่ำล่าสุด",
       "explain_th": "จุดตัดขาดทุนของคนซื้อกองอยู่ใต้จุดต่ำล่าสุด ราคามักกวาดลงไปแตะแล้วเด้งกลับ — รอแท่งปิดยืนยันก่อนตัดสินใจ"
@@ -88,141 +88,141 @@
   ],
   "profile": [
     {
+      "price": 3710.0,
+      "intensity": 34,
+      "side": "above"
+    },
+    {
+      "price": 3705.0,
+      "intensity": 46,
+      "side": "above"
+    },
+    {
+      "price": 3700.0,
+      "intensity": 56,
+      "side": "above"
+    },
+    {
       "price": 3695.0,
-      "intensity": 51,
+      "intensity": 58,
       "side": "above"
     },
     {
       "price": 3690.0,
-      "intensity": 70,
+      "intensity": 53,
       "side": "above"
     },
     {
       "price": 3685.0,
-      "intensity": 80,
+      "intensity": 42,
       "side": "above"
     },
     {
       "price": 3680.0,
-      "intensity": 76,
+      "intensity": 34,
       "side": "above"
     },
     {
       "price": 3675.0,
-      "intensity": 65,
+      "intensity": 31,
       "side": "above"
     },
     {
       "price": 3670.0,
-      "intensity": 63,
+      "intensity": 48,
       "side": "above"
     },
     {
       "price": 3665.0,
-      "intensity": 50,
+      "intensity": 39,
       "side": "above"
     },
     {
       "price": 3660.0,
-      "intensity": 41,
+      "intensity": 54,
       "side": "above"
     },
     {
       "price": 3655.0,
-      "intensity": 49,
+      "intensity": 82,
       "side": "above"
     },
     {
       "price": 3650.0,
-      "intensity": 65,
-      "side": "above"
-    },
-    {
-      "price": 3645.0,
-      "intensity": 45,
-      "side": "above"
-    },
-    {
-      "price": 3640.0,
-      "intensity": 45,
-      "side": "above"
-    },
-    {
-      "price": 3635.0,
-      "intensity": 55,
-      "side": "above"
-    },
-    {
-      "price": 3630.0,
-      "intensity": 67,
+      "intensity": 100,
       "side": "at"
     },
     {
+      "price": 3645.0,
+      "intensity": 80,
+      "side": "below"
+    },
+    {
+      "price": 3640.0,
+      "intensity": 74,
+      "side": "below"
+    },
+    {
+      "price": 3635.0,
+      "intensity": 70,
+      "side": "below"
+    },
+    {
+      "price": 3630.0,
+      "intensity": 65,
+      "side": "below"
+    },
+    {
       "price": 3625.0,
-      "intensity": 68,
+      "intensity": 57,
       "side": "below"
     },
     {
       "price": 3620.0,
-      "intensity": 56,
+      "intensity": 46,
       "side": "below"
     },
     {
       "price": 3615.0,
-      "intensity": 33,
+      "intensity": 28,
       "side": "below"
     },
     {
       "price": 3610.0,
-      "intensity": 27,
+      "intensity": 32,
       "side": "below"
     },
     {
       "price": 3605.0,
-      "intensity": 19,
+      "intensity": 33,
       "side": "below"
     },
     {
       "price": 3600.0,
-      "intensity": 16,
+      "intensity": 38,
       "side": "below"
     },
     {
       "price": 3595.0,
-      "intensity": 21,
+      "intensity": 44,
       "side": "below"
     },
     {
       "price": 3590.0,
-      "intensity": 30,
+      "intensity": 52,
       "side": "below"
     },
     {
       "price": 3585.0,
-      "intensity": 42,
-      "side": "below"
-    },
-    {
-      "price": 3580.0,
-      "intensity": 77,
-      "side": "below"
-    },
-    {
-      "price": 3575.0,
-      "intensity": 87,
-      "side": "below"
-    },
-    {
-      "price": 3570.0,
-      "intensity": 100,
+      "intensity": 63,
       "side": "below"
     }
   ],
   "magnet": {
-    "price": 3628.24,
-    "distance": -1.79
+    "price": 3702.06,
+    "distance": 54.01
   },
-  "pivot_note_th": "ราคาอยู่เหนือจุดเปลี่ยนเกม ตลาดมักแกว่งในกรอบ",
-  "reading_th": "ราคาปัจจุบัน 3630.03 · ด้านบนใกล้สุด 3677 (โซนดักสภาพคล่อง) · ด้านล่างใกล้สุด 3628 (จุดสมดุลแม่เหล็ก)",
+  "pivot_note_th": "ราคาอยู่ใต้จุดเปลี่ยนเกม ระวังการวิ่งแรงต่อเนื่อง",
+  "reading_th": "ราคาปัจจุบัน 3648.05 · ด้านบนใกล้สุด 3669 (จุดเปลี่ยนเกม) · ด้านล่างใกล้สุด 3640 (จุดกลับตัวสถาบัน)",
   "disclaimer_th": "บทวิเคราะห์นี้จัดทำขึ้นเพื่อเป็นข้อมูลประกอบการตัดสินใจเท่านั้น ไม่ใช่คำแนะนำการลงทุน"
 }

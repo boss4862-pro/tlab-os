@@ -1,6 +1,6 @@
 {
   "source": "FRED Official Public CSV",
-  "updated_at": "2026-12-02 17:30 น.",
+  "updated_at": "2026-12-02 21:33 น.",
   "series": {
     "fed_rate": {
       "series_id": "DFF",
@@ -89,7 +89,7 @@
       "value": 2.5,
       "prev_value": 2.5,
       "delta": 0.0,
-      "date": "2026-12-01",
+      "date": "2026-12-02",
       "is_live": true
     }
   }
