@@ -1,3 +1,6 @@
+﻿import { buildCalendarEvents, pickNextHigh } from './v7/lib/newsPriority';
+import { computeMacroBias } from './v7/lib/macroBias';
+
 // 100% Real-Time Browser Engine for TLaB OS (GitHub Pages Cloud & Offline Failover)
 // - Real XAU/USD Spot (gold-api.com) + Live Candles (Binance Vision -> Kraken -> Bitget -> OKX)
 // - Real Official CFTC COT (publicreporting.cftc.gov)
@@ -23,13 +26,13 @@ function defaultCommunityPosts() {
       id: 101,
       author: 'Boss Desk (TLAB)',
       symbol: 'XAUUSD',
-      style_tag: 'OI Wall + SMC',
+      style_tag: 'Liquidity Zone + SMC',
       bias: 'BEARISH',
-      title: 'เฝ้าระวังโซนต้าน Call Wall · รอแท่ง H1 ปิดยืนยันก่อนเข้า',
-      body: 'ราคาทดสอบโซน Call Wall หลักและอยู่ช่วงปลายกรอบ Channel แนะนำไม่ไล่ราคา รอยืนยัน M15/H1 เสียทรงหรือ Sweep BSL พร้อมตั้ง SL ชัดเจน (ไม่ใช่คำแนะนำการลงทุน)',
-      entry_zone: 'Call Wall - $5',
-      invalidation: 'H1 Close เหนือ Call Wall + $8',
-      target_zone: 'Gamma Flip / Order Flow POC',
+      title: 'เฝ้าระวังโซนต้าน โซนต้านสภาพคล่อง · รอแท่ง H1 ปิดยืนยันก่อนเข้า',
+      body: 'ราคาทดสอบโซน โซนต้านสภาพคล่อง หลักและอยู่ช่วงปลายกรอบ Channel แนะนำไม่ไล่ราคา รอยืนยัน M15/H1 เสียทรงหรือ Sweep BSL พร้อมตั้ง SL ชัดเจน (ไม่ใช่คำแนะนำการลงทุน)',
+      entry_zone: 'โซนต้านสภาพคล่อง - $5',
+      invalidation: 'H1 Close เหนือ โซนต้านสภาพคล่อง + $8',
+      target_zone: 'จุดเปลี่ยนเกม / Order Flow POC',
       likes: 18,
       created_at: ago(42),
     },
@@ -39,10 +42,10 @@ function defaultCommunityPosts() {
       symbol: 'XAUUSD',
       style_tag: '4-Step MSS',
       bias: 'BULLISH',
-      title: 'จับตากวาด Asia Low แล้วดึงกลับเหนือ Put Wall',
-      body: 'ถ้า London/NY กวาดสภาพคล่องใต้ Asia Low แล้วปิดแท่ง Displacement ≥ 1.5× ATR กลับเข้ามาเหนือ Put Wall มีโอกาสเกิด Bullish MSS รอย่อเข้า FVG',
-      entry_zone: 'Put Wall / Bullish FVG',
-      invalidation: 'หลุด Put Wall - $10',
+      title: 'จับตากวาด Asia Low แล้วดึงกลับเหนือ โซนรับสภาพคล่อง',
+      body: 'ถ้า London/NY กวาดสภาพคล่องใต้ Asia Low แล้วปิดแท่ง Displacement ≥ 1.5× ATR กลับเข้ามาเหนือ โซนรับสภาพคล่อง มีโอกาสเกิด Bullish MSS รอย่อเข้า FVG',
+      entry_zone: 'โซนรับสภาพคล่อง / Bullish FVG',
+      invalidation: 'หลุด โซนรับสภาพคล่อง - $10',
       target_zone: 'Session VWAP / +1SD',
       likes: 11,
       created_at: ago(115),
@@ -253,7 +256,7 @@ export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalM
         const chg = +(Number(spotRow[1] || 0)).toFixed(2);
         const gcFut = map['COMEX:GC1!']?.[0] > 500 ? +Number(map['COMEX:GC1!'][0]).toFixed(2) : null;
         const realBasis = gcFut ? +(gcFut - spotPrice).toFixed(2) : +(spotPrice * 0.0062).toFixed(2);
-        const usdthb = +(Number(map['FX_IDC:USDTHB']?.[0] || 33.85)).toFixed(3);
+        const usdthb = +(Number(map['FX_IDC:USDTHB']?.[0] || 33.85)).toFixed(2);
 
         const mkBar = (oIdx: number) => {
           const o = Number(spotRow[oIdx]), h = Number(spotRow[oIdx + 1]), l = Number(spotRow[oIdx + 2]), c = Number(spotRow[oIdx + 3]);
@@ -287,19 +290,10 @@ export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalM
         const gold_oil_ratio = oil_wti && oil_wti.price > 0 ? +(spotPrice / oil_wti.price).toFixed(2) : undefined;
         const copper_gold_ratio = copper && spotPrice > 0 ? +((copper.price * 1000) / spotPrice).toFixed(3) : undefined;
 
-        let score = 0;
-        if (dxy.change_pct < -0.05) score += 1; else if (dxy.change_pct > 0.1) score -= 1;
-        if (us10y.change_pct < -0.2) score += 1; else if (us10y.change_pct > 0.3) score -= 1;
-        if (silver.change_pct > 0.3) score += 1; else if (silver.change_pct < -0.3) score -= 1;
-        if (vix.change_pct > 2.0) score += 1;
-
-        const macro_bias: 'BULLISH' | 'BEARISH' | 'NEUTRAL' = score >= 1 ? 'BULLISH' : score <= -1 ? 'BEARISH' : 'NEUTRAL';
-        const macro_verdict_th =
-          macro_bias === 'BULLISH'
-            ? 'Macro Tailwind (หนุนทองคำขึ้น — DXY/Yield อ่อน หรือโลหะมีค่านำ)'
-            : macro_bias === 'BEARISH'
-              ? 'Macro Headwind (กดดันทองคำ — DXY หรือ US10Y แข็งตัว)'
-              : 'Macro Mixed (ปัจจัยมหภาคทรงตัว — โฟกัสกำแพง OI & โครงสร้าง)';
+        // Levels + changes: a 5% US10Y with a 104+ dollar index can never read as "macro supports gold".
+        const macroV = computeMacroBias(dxy, us10y, vix, silver);
+        const macro_bias: 'BULLISH' | 'BEARISH' | 'NEUTRAL' = macroV.bias;
+        const macro_verdict_th = macroV.verdict_th;
 
         const thaiGold = await thaiGoldPromise;
         if (thaiGold) thaiGold.baht_per_10usd = Math.round(10 * usdthb * 0.473);
@@ -414,7 +408,7 @@ function defaultSeedTrades() {
   return [
     { id: 1, ticket: 'TL-1001', symbol: 'XAUUSD', side: 'BUY', lots: 0.5, entry_price: 3582, exit_price: 3606, pnl: 1200, r_multiple: 2.0, risk_usd: 600, session: 'London', setup_tag: 'Golden Zone FVG', followed_plan: 1, closed_at: mkDate(8) },
     { id: 2, ticket: 'TL-1002', symbol: 'XAUUSD', side: 'BUY', lots: 0.5, entry_price: 3598, exit_price: 3586, pnl: -600, r_multiple: -1.0, risk_usd: 600, session: 'NY', setup_tag: 'MSS Retrace', followed_plan: 1, closed_at: mkDate(6) },
-    { id: 3, ticket: 'TL-1003', symbol: 'XAUUSD', side: 'SELL', lots: 0.45, entry_price: 3648, exit_price: 3620, pnl: 1260, r_multiple: 2.33, risk_usd: 540, session: 'NY', setup_tag: 'Call Wall Fade', followed_plan: 1, closed_at: mkDate(4) },
+    { id: 3, ticket: 'TL-1003', symbol: 'XAUUSD', side: 'SELL', lots: 0.45, entry_price: 3648, exit_price: 3620, pnl: 1260, r_multiple: 2.33, risk_usd: 540, session: 'NY', setup_tag: 'โซนต้านสภาพคล่อง Fade', followed_plan: 1, closed_at: mkDate(4) },
     { id: 4, ticket: 'TL-1004', symbol: 'XAUUSD', side: 'SELL', lots: 1.6, entry_price: 3624, exit_price: 3645, pnl: -3360, r_multiple: -1.0, risk_usd: 3360, session: 'NY', setup_tag: 'Revenge Over-Lot', followed_plan: 0, closed_at: mkDate(3) },
     { id: 5, ticket: 'TL-1005', symbol: 'XAUUSD', side: 'BUY', lots: 0.5, entry_price: 3605, exit_price: 3638, pnl: 1650, r_multiple: 2.75, risk_usd: 600, session: 'London', setup_tag: '4-Step MSS', followed_plan: 1, closed_at: mkDate(1) },
   ];
@@ -635,7 +629,7 @@ function buildOiGex(spot: number, atrH1: number, expiryMode: string, realBasisOv
   const iv = +(dailyVol * Math.sqrt(252) * 100).toFixed(2);
   const oneSd = +(spot * (iv / 100) * Math.sqrt(1 / 252)).toFixed(2);
 
-  // Priority 1: Use REAL Exchange Options OI Snapshot (Nasdaq GLD Options -> Spot XAU/USD or Admin CME Bulletin)
+  // Priority 1: use the private snapshot when the admin backend supplies one
   const modeStrikes = realSnap?.strikes_by_mode?.[expiryMode];
   const rawRealStrikes: any[] =
     Array.isArray(modeStrikes) && modeStrikes.length >= 3
@@ -708,7 +702,7 @@ function buildOiGex(spot: number, atrH1: number, expiryMode: string, realBasisOv
       break;
     }
   }
-  // Real Max Pain from strike payout curve
+  // Balance point from the strike payout curve
   const maxPainRow = strikes.reduce((best, cand) => {
     const pain = (k: number) =>
       strikes.reduce((acc, s) => acc + Math.max(0, k - s.cfd_price) * s.call_oi + Math.max(0, s.cfd_price - k) * s.put_oi, 0);
@@ -721,13 +715,13 @@ function buildOiGex(spot: number, atrH1: number, expiryMode: string, realBasisOv
   const totalPutOi = strikes.reduce((a, s) => a + s.put_oi, 0);
   const pcr = realSnap?.put_call_ratio ?? +(totalPutOi / Math.max(1, totalCallOi)).toFixed(2);
   const regime = spot >= flip ? 'POSITIVE_GAMMA' : 'NEGATIVE_GAMMA';
-  const badge = isReal ? (realSnap?.data_badge || 'LIVE GLD OPTIONS OI') : 'MODEL EST.';
+  const badge = isReal ? (realSnap?.data_badge || 'LIVE SNAPSHOT') : 'MODEL EST.';
 
   return {
     mode: isReal ? 'real_options_oi' : 'spot_anchored_estimated_model',
     is_estimated: !isReal,
     data_badge: badge,
-    data_source: isReal ? (realSnap?.source || 'Nasdaq GLD Real Exchange Options OI') : 'Spot-Anchored Black-Scholes Model (Estimated)',
+    data_source: isReal ? (realSnap?.source || 'Private Snapshot') : 'Spot-Anchored Black-Scholes Model (Estimated)',
     snapshot_as_of: realSnap?.as_of || realSnap?.updated_at || null,
     put_call_ratio: pcr,
     gld_last: realSnap?.gld_last ?? null,
@@ -749,7 +743,7 @@ function buildOiGex(spot: number, atrH1: number, expiryMode: string, realBasisOv
     net_put_delta: netPut,
     max_activity_strike: cw.futures_strike,
     summary_th: isReal
-      ? `[${badge}] โซนต้าน Call ${cw.cfd_price.toFixed(2)} (${cw.gld_strike ? `GLD ${cw.gld_strike}` : `GC ${cw.futures_strike}`} · ${cw.call_oi.toLocaleString()} สัญญา) · โซนรับ Put ${pw.cfd_price.toFixed(2)} (${pw.gld_strike ? `GLD ${pw.gld_strike}` : `GC ${pw.futures_strike}`} · ${pw.put_oi.toLocaleString()} สัญญา) · PCR ${pcr} · ${regime === 'POSITIVE_GAMMA' ? 'Positive GEX (เด้งตามกรอบ)' : 'Negative GEX (ระวัง Breakout แรง)'}`
+      ? `[${badge}] โซนต้าน Call ${cw.cfd_price.toFixed(2)} (${cw.gld_strike ? `GLD ${cw.gld_strike}` : `GC ${cw.futures_strike}`} · ${cw.call_oi.toLocaleString()} สัญญา) · โซนรับ Put ${pw.cfd_price.toFixed(2)} (${pw.gld_strike ? `GLD ${pw.gld_strike}` : `GC ${pw.futures_strike}`} · ${pw.put_oi.toLocaleString()} สัญญา) · PCR ${pcr} · ${regime === 'POSITIVE_GAMMA' ? 'ราคามีแนวโน้มแกว่งในกรอบ' : 'ระวังการเบรกเอาต์แรง'}`
       : `[โมเดลประมาณการ] หัก Basis จริง ${basis >= 0 ? '-' : '+'}${Math.abs(basis).toFixed(2)} → โซนต้าน Call ${cw.cfd_price.toFixed(2)} · โซนรับ Put ${pw.cfd_price.toFixed(2)}`,
     strikes,
   };
@@ -759,7 +753,7 @@ let cachedOptionsSnap: any = null;
 export async function fetchRealOptionsSnapshotBrowser(): Promise<any> {
   if (cachedOptionsSnap) return cachedOptionsSnap;
   try {
-    // Public static pages never expose raw CME/Options OI strikes (Admin backend only)
+    // Public static pages never expose raw snapshot strikes (admin backend only)
     const r = { ok: false, json: async () => null } as any;
     if (r.ok) {
       const data = await r.json();
@@ -865,7 +859,7 @@ function computeGoldSessionIntelBrowser(candles: any[]) {
       label_th: 'NY Overlap Killzone (19:00–23:00 น.)',
       active: true,
       grade: 'PRIME',
-      advice_th: 'ช่วงทองคำวิ่งแรงที่สุดของวัน! โฟกัส CME OI Wall + ข่าวสหรัฐฯ',
+      advice_th: 'ช่วงทองคำวิ่งแรงที่สุดของวัน! โฟกัสโซนสภาพคล่อง + ข่าวสหรัฐฯ',
     };
   } else if (hr === 23 || hr === 0) {
     kz = {
@@ -969,7 +963,7 @@ function runRealBarByBarBacktest(candles: any[], presetId: string, customPrompt:
 
   if (customPrompt.trim()) {
     const p = customPrompt.toLowerCase();
-    if (p.includes('break') || p.includes('ทะลุ') || p.includes('gex') || p.includes('switch')) cid = 'gex_breakout';
+    if (p.includes('break') || p.includes('ทะลุ') || p.includes('switch')) cid = 'gex_breakout';
     else if (p.includes('fade') || p.includes('กลับตัว') || p.includes('rsi') || p.includes('wall') || p.includes('reclaim')) cid = 'oi_wall_fade';
     else cid = 'london_sweep_fvg';
 
@@ -1127,9 +1121,9 @@ function runRealBarByBarBacktest(candles: any[], presetId: string, customPrompt:
 // =========================================================
 const PLAYBOOKS = [
   { keyword: 'CPI', avg_spike_15m_pips: 245, avg_spike_60m_pips: 380, whipsaw_prob_pct: 67, playbook: 'เปิด MT5 News Blackout ±5 นาที · 67% กวาด SL สองฝั่งใน 15 นาทีแรก รอ M15 ปิดยืนยันแล้วค่อยเข้า FVG' },
-  { keyword: 'NFP', avg_spike_15m_pips: 290, avg_spike_60m_pips: 440, whipsaw_prob_pct: 75, playbook: 'ห้ามตั้ง Pending ก่อนข่าว · รอ 15 นาทีหลังตัวเลขออกแล้วตาม Displacement สู่ CME OI Wall' },
+  { keyword: 'NFP', avg_spike_15m_pips: 290, avg_spike_60m_pips: 440, whipsaw_prob_pct: 75, playbook: 'ห้ามตั้ง Pending ก่อนข่าว · รอ 15 นาทีหลังตัวเลขออกแล้วตาม Displacement สู่โซนสภาพคล่อง' },
   { keyword: 'FOMC', avg_spike_15m_pips: 195, avg_spike_60m_pips: 520, whipsaw_prob_pct: 71, playbook: 'ลด Risk เหลือ 0.5% · ระวังการกลับทิศรอบสองช่วงแถลงข่าว 30 นาทีหลังประกาศดอกเบี้ย' },
-  { keyword: 'PCE', avg_spike_15m_pips: 175, avg_spike_60m_pips: 290, whipsaw_prob_pct: 54, playbook: 'เงินเฟ้อตัวโปรด Fed · หากต่ำกว่าคาดมักดันทองคำทะลุ Call Wall ภายใน 60 นาที' },
+  { keyword: 'PCE', avg_spike_15m_pips: 175, avg_spike_60m_pips: 290, whipsaw_prob_pct: 54, playbook: 'เงินเฟ้อตัวโปรด Fed · หากต่ำกว่าคาดมักดันทองคำทะลุ โซนต้านสภาพคล่อง ภายใน 60 นาที' },
   { keyword: 'PMI', avg_spike_15m_pips: 135, avg_spike_60m_pips: 230, whipsaw_prob_pct: 51, playbook: 'PMI ต่ำกว่า 50 มักหนุนทองคำเป็นบวก · ดู DXY ยืนยันทิศทาง' },
   { keyword: 'BOJ', avg_spike_15m_pips: 115, avg_spike_60m_pips: 210, whipsaw_prob_pct: 42, playbook: 'จับตา USDJPY ช่วงเช้าเวลาไทย · เยนแข็งฉับพลันมักหนุนทองคำทะลุกรอบ Asia' },
 ];
@@ -1146,35 +1140,15 @@ async function fetchRealCalendarBrowser() {
     if (r.ok) {
       const raw = await r.json();
       if (Array.isArray(raw) && raw.length > 0) {
-        const now = Date.now();
-        const events = raw
-          .filter((item: any) => item.impact === 'High' || item.impact === 'Medium')
-          .map((item: any) => {
-            const dt = new Date(item.date);
-            const thStrDate = dt.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit' });
-            const thStrTime = dt.toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }) + ' น.';
-            const diffMin = Math.round((dt.getTime() - now) / 60000);
-            return {
-              title: item.title,
-              country: item.country,
-              impact: item.impact,
-              impact_th: item.impact === 'High' ? 'ข่าวแรง' : 'ปานกลาง',
-              date_iso: item.date,
-              thai_date: thStrDate,
-              thai_time: thStrTime,
-              minutes_until: diffMin,
-              forecast: item.forecast || '—',
-              previous: item.previous || '—',
-              gold_playbook: matchPlaybook(item.title || ''),
-            };
-          });
-        const upcomingHigh = events.filter((e: any) => e.impact === 'High' && e.minutes_until >= -10);
+        // USD-first ordering + gold-relevant releases (NFP, ADP, CPI, PCE, FOMC, ISM...) are always High.
+        const events = buildCalendarEvents(raw).map((e) => ({ ...e, gold_playbook: matchPlaybook(e.title || '') }));
+        const nextHigh = pickNextHigh(events, -10);
         return {
           source: 'ForexFactory Official Feed (Auto-Synced)',
           total_events: events.length,
           high_impact_count: events.filter((e: any) => e.impact === 'High').length,
-          next_high_impact: upcomingHigh[0] || events[0] || null,
-          in_news_blackout: Boolean(upcomingHigh[0] && Math.abs(upcomingHigh[0].minutes_until) <= 10),
+          next_high_impact: nextHigh,
+          in_news_blackout: Boolean(nextHigh && Math.abs(nextHigh.minutes_until) <= 10),
           events: events.slice(0, 32),
           playbooks: PLAYBOOKS,
         };
@@ -1189,9 +1163,9 @@ async function fetchRealCalendarBrowser() {
 async function fetchLiveCftcCotBrowser() {
   const assets = [
     ['XAUUSD', 'ทองคำ (Gold COMEX)', '088', 38],
-    ['EURUSD', 'ยูโร (Euro FX CME)', '099', 68],
-    ['USDJPY', 'เยนญี่ปุ่น (JPY CME)', '097', 62],
-    ['BTCUSD', 'บิตคอยน์ (Bitcoin CME)', '133', 74],
+    ['EURUSD', 'ยูโร (Euro FX)', '099', 68],
+    ['USDJPY', 'เยนญี่ปุ่น (JPY)', '097', 62],
+    ['BTCUSD', 'บิตคอยน์ (Bitcoin)', '133', 74],
   ] as const;
 
   const items = await Promise.all(
@@ -1424,7 +1398,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const macd = calcMacdHist(closes);
     const atrArr = calcAtr(candles, 14);
     const atr = Math.max(1e-5, atrArr[n - 1]);
-    // Exact Futures - Spot Basis (COMEX:GC1! - live Spot) so CME Strikes always plot accurately on Spot chart!
+    // Exact Futures - Spot Basis (COMEX:GC1! - live Spot) so private zones always plot accurately on the Spot chart
     const liveRealBasis =
       sym === 'XAUUSD' && spotDetail?.futures_gc
         ? +(spotDetail.futures_gc - last).toFixed(2)
@@ -1511,26 +1485,26 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const gate = cal.in_news_blackout ? 'NO-TRADE' : (posPct >= 82 && trend === 'BULLISH') || (posPct <= 18 && trend === 'BEARISH') ? 'WAIT' : score >= 75 ? 'GO' : 'WAIT';
 
     const pats = [
-      ['หัวและไหล่', 'Head and Shoulders', 'reversal', 51, 66, 0.58, 'ชน CME Call Wall + Bearish CHoCH', false],
-      ['หัวและไหล่กลับหัว', 'Inverse Head and Shoulders', 'reversal', 56, 72, 0.81, 'เหนือ Put Wall + COT เจ้าซื้อ', trend === 'BULLISH' && posPct < 60],
+      ['หัวและไหล่', 'Head and Shoulders', 'reversal', 51, 66, 0.58, 'ชนโซนต้านสภาพคล่อง + Bearish CHoCH', false],
+      ['หัวและไหล่กลับหัว', 'Inverse Head and Shoulders', 'reversal', 56, 72, 0.81, 'เหนือ โซนรับสภาพคล่อง + COT เจ้าซื้อ', trend === 'BULLISH' && posPct < 60],
       ['สองยอด (ตัว M)', 'Double Top', 'reversal', 44, 61, 0.39, 'BSL Sweep + Overextended Channel', posPct >= 82],
       ['สองก้น (ตัว W)', 'Double Bottom', 'reversal', 49, 66, 0.56, 'SSL Sweep + Bullish FVG', posPct <= 25],
-      ['สามยอด', 'Triple Top', 'reversal', 57, 69, 0.65, 'Positive GEX Pin ที่ Call Wall', false],
-      ['สามก้น', 'Triple Bottom', 'reversal', 54, 68, 0.62, 'Put Wall หนา + Retail ขายเกิน 60%', false],
-      ['สามเหลี่ยมขาขึ้น', 'Ascending Triangle', 'continuation', 55, 70, 0.74, 'Negative GEX Breakout + NY Open', false],
-      ['สามเหลี่ยมขาลง', 'Descending Triangle', 'continuation', 53, 67, 0.61, 'หลุด Gamma Flip + DXY แข็ง', false],
+      ['สามยอด', 'Triple Top', 'reversal', 57, 69, 0.65, 'ราคาถูกตรึงที่โซนต้านสภาพคล่อง', false],
+      ['สามก้น', 'Triple Bottom', 'reversal', 54, 68, 0.62, 'โซนรับสภาพคล่อง หนา + Retail ขายเกิน 60%', false],
+      ['สามเหลี่ยมขาขึ้น', 'Ascending Triangle', 'continuation', 55, 70, 0.74, 'เบรกเอาต์แรงช่วงเปิดนิวยอร์ก', false],
+      ['สามเหลี่ยมขาลง', 'Descending Triangle', 'continuation', 53, 67, 0.61, 'หลุด จุดเปลี่ยนเกม + DXY แข็ง', false],
       ['สามเหลี่ยมสมมาตร', 'Symmetrical Triangle', 'bilateral', 48, 63, 0.45, 'กรองทิศทางตาม HTF H4 EMA50', false],
-      ['ลิ่มขาขึ้น', 'Rising Wedge', 'reversal', 51, 68, 0.64, 'Channel ≥ 80% + Call Wall กด', slope > 0 && posPct >= 75],
+      ['ลิ่มขาขึ้น', 'Rising Wedge', 'reversal', 51, 68, 0.64, 'Channel ≥ 80% + โซนต้านสภาพคล่อง กด', slope > 0 && posPct >= 75],
       ['ลิ่มขาลง', 'Falling Wedge', 'reversal', 55, 71, 0.76, 'Pullback ในเทรนด์หลัก H4', slope < 0 && posPct <= 35],
       ['ธงขาขึ้น', 'Bull Flag', 'continuation', 57, 74, 0.85, 'หลัง Displacement ≥ 1.4×ATR', trend === 'BULLISH' && step2Disp],
       ['ธงขาลง', 'Bear Flag', 'continuation', 54, 69, 0.68, 'ใต้ EMA50 + โมเมนตัมขาย', trend === 'BEARISH' && step2Disp],
       ['ชายธงขาขึ้น', 'Bullish Pennant', 'continuation', 52, 66, 0.57, 'หลังข่าวแรง 15–30 นาที', false],
-      ['ชายธงขาลง', 'Bearish Pennant', 'continuation', 50, 64, 0.51, 'Negative GEX ใต้ Gamma Flip', false],
+      ['ชายธงขาลง', 'Bearish Pennant', 'continuation', 50, 64, 0.51, 'แรงเทลงใต้จุดเปลี่ยนเกม', false],
       ['ถ้วยและหูจับ', 'Cup and Handle', 'continuation', 58, 73, 0.82, 'H1/H4 Accumulation + COT ซื้อ', false],
       ['กรอบสี่เหลี่ยมขาขึ้น', 'Bullish Rectangle', 'continuation', 53, 67, 0.6, 'Asia Range Breakout ช่วง London', false],
       ['กรอบสี่เหลี่ยมขาลง', 'Bearish Rectangle', 'continuation', 51, 65, 0.53, 'หลุด Asia Low พร้อม Volume', false],
       ['ก้นกลม', 'Rounding Bottom', 'reversal', 56, 68, 0.64, 'สะสมฐานเหนือ Weekly Open', false],
-      ['ยอดกลม', 'Rounding Top', 'reversal', 50, 62, 0.44, 'แรงซื้อหมดที่ Call Wall', false],
+      ['ยอดกลม', 'Rounding Top', 'reversal', 50, 62, 0.44, 'แรงซื้อหมดที่ โซนต้านสภาพคล่อง', false],
       ['เพชรกลับตัวลง', 'Diamond Top', 'reversal', 47, 60, 0.36, 'Volatility ขยายก่อนกลับตัว', false],
       ['เพชรกลับตัวขึ้น', 'Diamond Bottom', 'reversal', 49, 63, 0.47, 'SSL Sweep ซ้ำ 2 รอบ', false],
       ['ช่องราคาขาขึ้น', 'Ascending Channel', 'continuation', 54, 69, 0.66, 'Buy ขอบล่าง ≤ 25% ของกรอบ', slope > 0],
@@ -1650,7 +1624,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
         },
         agents: [
           { role: 'Macro & COT Hawk', tool_source: 'CFTC + TV Macro', summary: `${spotDetail?.macro_verdict_th || 'ประเมินทิศทางสถาบัน'} · ข่าวแรงถัดไป: ${cal.next_high_impact ? `${cal.next_high_impact.country} ${cal.next_high_impact.title} (${cal.next_high_impact.thai_time})` : 'ไม่มีข่าวใกล้เคียง'}` },
-          { role: 'CME OI & GEX Quant', tool_source: 'Real Basis OI/GEX', summary: oiGex ? `หัก Basis จริง -${oiGex.basis_offset} · ${oiGex.dealer_regime} · Call Wall ${oiGex.call_wall.cfd_price} / Put Wall ${oiGex.put_wall.cfd_price}` : 'วิเคราะห์สภาพคล่อง BSL/SSL' },
+          { role: 'Liquidity Structure Quant', tool_source: 'Liquidity Model', summary: oiGex ? `โซนต้านสภาพคล่อง ${oiGex.call_wall.cfd_price} / โซนรับสภาพคล่อง ${oiGex.put_wall.cfd_price}` : 'วิเคราะห์สภาพคล่อง BSL/SSL' },
           { role: 'SMC Structure Scout', tool_source: 'Live Candles', summary: `ราคาสด ${last} (${trend}) · Channel ${posPct}% · MSS ${mssCount}/4 ขั้น · ADR ใช้แล้ว ${sessionIntel.adr.used_pct}% · RSI ${rsi[n - 1]}` },
           { role: 'Risk Warden (VETO)', tool_source: 'tlab-calc', summary: `อนุมัติ ${sizing.recommended_lots} Lots ($${sizing.actual_risk_usd}) · sig:${sizing.signature}` },
         ],
@@ -2122,7 +2096,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
       id: Date.now(),
       author: String(body?.author || 'Member').trim().slice(0, 40),
       symbol: String(body?.symbol || 'XAUUSD').toUpperCase(),
-      style_tag: String(body?.style_tag || 'OI + SMC').slice(0, 30),
+      style_tag: String(body?.style_tag || 'Liquidity + SMC').slice(0, 30),
       bias: String(body?.bias || 'NEUTRAL').toUpperCase(),
       title: String(body?.title || '').trim(),
       body: String(body?.body || '').trim(),

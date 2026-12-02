@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ImagePlus, MessageCircle, Mic, MicOff, Send, Volume2, VolumeX, X } from 'lucide-react';
+import { Check, Copy, ImagePlus, MessageCircle, Mic, MicOff, Send, Volume2, VolumeX, X } from 'lucide-react';
 import { apiGet, apiPost } from '../api';
 import { useAuth } from '../auth';
 import { getEcosystemConfig } from '../cloudFallback';
 import { sanitizeForMembers } from '../memberSafe';
 import { askBossAiSmart } from '../tlabAnalytics';
+import { usePrefs } from '../v7/prefs';
+import { buildShareCard, groundedAnswer } from '../v7/lib/askBoss';
+import { LINE_URL } from '../v7/components/Cards';
 
 interface Props {
   termData: any;
@@ -18,24 +21,33 @@ interface ChatMsg {
   role: 'ai' | 'user';
   text: string;
   imagePreview?: string;
+  badge?: string;
 }
+
+const QUICK: Record<'thai' | 'xau', string[]> = {
+  thai: ['ราคาทองแท่งตอนนี้แพงไหม', 'แผนถือรอบวันนี้', 'ติดดอยทองแท่ง 60,000 อยู่ 10 บาท ทำไงดี', 'ข่าวถัดไปกระทบทองยังไง'],
+  xau: ['แผนสั้นตอนนี้', 'แผนถือรอบ', 'โซนดักสภาพคล่องอยู่ตรงไหน', 'คำนวณ Lot 1000 1% SL 150'],
+};
 
 export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice, liveQuote, voiceOpenSignal = 0 }) => {
   const { isAdmin } = useAuth();
+  const { persona } = usePrefs();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [speakOut, setSpeakOut] = useState(false);
   const [voiceNote, setVoiceNote] = useState('');
+  const [copied, setCopied] = useState(false);
   const [attachedImg, setAttachedImg] = useState<{ dataUrl: string; name: string } | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const recogRef = useRef<any>(null);
+  const endRef = useRef<HTMLDivElement | null>(null);
 
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       role: 'ai',
-      text: 'TLAB Voice & Boss Copilot พร้อมช่วยวิเคราะห์ครับ! กดปุ่มไมค์เพื่อพูดถามภาษาไทย แนบรูปกราฟ หรือพิมพ์เช่น "แผนทองตอนนี้", "Order Flow POC", "คำนวณ Lot 25000 1.5% SL 180"',
+      text: 'ถามบอสได้เลยครับ ผมตอบจากข้อมูลสดของ TLAB: แผนสั้น/ถือรอบ ทองแท่งไทย ขนาด Lot และแนวทางเมื่อติดดอย กดปุ่มการ์ดแชร์ด้านล่างเพื่อคัดลอกสรุปวันนี้ส่งต่อได้',
     },
   ]);
 
@@ -46,12 +58,15 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice
     }
   }, [voiceOpenSignal]);
 
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'end' });
+  }, [messages, open]);
+
   const speakThai = (text: string) => {
     if (!speakOut || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.cancel();
-      const clean = text.replace(/\[[^\]]+\]/g, '').replace(/[*#`]/g, '').slice(0, 320);
-      const u = new SpeechSynthesisUtterance(clean);
+      const u = new SpeechSynthesisUtterance(text.replace(/\[[^\]]+\]/g, '').replace(/[*#`]/g, '').slice(0, 320));
       u.lang = 'th-TH';
       u.rate = 1.05;
       window.speechSynthesis.speak(u);
@@ -63,7 +78,7 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice
   const toggleVoiceInput = () => {
     const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
-      setVoiceNote('เบราว์เซอร์นี้ยังไม่รองรับไมโครโฟน Web Speech (แนะนำ Chrome / Edge)');
+      setVoiceNote('เบราว์เซอร์นี้ยังไม่รองรับไมโครโฟน (แนะนำ Chrome / Edge)');
       setTimeout(() => setVoiceNote(''), 4000);
       return;
     }
@@ -83,22 +98,18 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice
       rec.maxAlternatives = 1;
       rec.onstart = () => {
         setListening(true);
-        setVoiceNote('กำลังฟังเสียงภาษาไทย... พูดคำถามได้เลยครับ');
+        setVoiceNote('กำลังฟังภาษาไทย... พูดคำถามได้เลยครับ');
       };
       rec.onerror = () => {
         setListening(false);
-        setVoiceNote('ไม่ได้รับเสียงหรือไมค์ถูกปิดอยู่ ลองกดใหม่อีกครั้งครับ');
+        setVoiceNote('ไม่ได้รับเสียง ลองกดใหม่อีกครั้งครับ');
         setTimeout(() => setVoiceNote(''), 3500);
       };
-      rec.onend = () => {
-        setListening(false);
-      };
+      rec.onend = () => setListening(false);
       rec.onresult = (ev: any) => {
         const transcript = ev?.results?.[0]?.[0]?.transcript || '';
         setVoiceNote('');
-        if (transcript.trim()) {
-          ask(transcript.trim());
-        }
+        if (transcript.trim()) ask(transcript.trim());
       };
       recogRef.current = rec;
       rec.start();
@@ -112,25 +123,21 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setAttachedImg({ dataUrl: reader.result, name: file.name });
-      }
+      if (typeof reader.result === 'string') setAttachedImg({ dataUrl: reader.result, name: file.name });
     };
     reader.readAsDataURL(file);
     e.target.value = '';
   };
 
-  const analyzeImageWithTelemetry = async (prompt: string, img: { dataUrl: string; name: string }) => {
+  const analyzeImage = async (prompt: string, img: { dataUrl: string; name: string }) => {
     const eco = getEcosystemConfig();
     const spot = livePrice || termData?.market?.price || 0;
-    const oi = termData?.oi_gex;
     const smc = termData?.smc;
-
     if (eco.gemini_api_key) {
       try {
         const [meta, base64Data] = img.dataUrl.split(',');
         const mimeType = meta.match(/data:([^;]+);/)?.[1] || 'image/png';
-        const contextStr = `Live TLaB OS Telemetry: ${symbol} Spot=${spot}, Trend=${smc?.trend}, Channel=${smc?.channel?.position_pct}%, CallWall=${oi?.call_wall?.cfd_price}, PutWall=${oi?.put_wall?.cfd_price}, GammaFlip=${oi?.gamma_flip_cfd}.`;
+        const contextStr = `Live TLaB OS Telemetry: ${symbol} Spot=${spot}, Trend=${smc?.trend}, Channel=${smc?.channel?.position_pct}%.`;
         const resp = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(eco.gemini_api_key)}`,
           {
@@ -140,9 +147,7 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice
               contents: [
                 {
                   parts: [
-                    {
-                      text: `คุณคือผู้ช่วยวิเคราะห์กราฟ Trade Like a Boss (TLAB Voice) ตอบภาษาไทยกระชับ แยกข้อเท็จจริงและแผน 2 ฝั่ง ระบุจุด Invalid ชัดเจน ห้ามให้คำแนะนำการลงทุน\n${contextStr}\nคำถามผู้ใช้: ${prompt || 'วิเคราะห์โครงสร้างกราฟจากภาพนี้เทียบกับข้อมูลสด'}`,
-                    },
+                    { text: `คุณคือผู้ช่วยวิเคราะห์กราฟ Trade Like a Boss ตอบภาษาไทยกระชับ แยกข้อเท็จจริงและแผน 2 ฝั่ง ระบุจุดยกเลิกแผนชัดเจน ห้ามให้คำแนะนำการลงทุน\n${contextStr}\nคำถามผู้ใช้: ${prompt || 'วิเคราะห์โครงสร้างกราฟจากภาพนี้เทียบกับข้อมูลสด'}` },
                     { inline_data: { mime_type: mimeType, data: base64Data } },
                   ],
                 },
@@ -153,20 +158,13 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice
         if (resp.ok) {
           const j = await resp.json();
           const txt = j?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (txt) return `[TLAB Voice Vision · Gemini] ${txt.trim()}`;
+          if (txt) return txt.trim();
         }
       } catch {
-        // fall through to deterministic telemetry summary
+        // fall through
       }
     }
-
-    const finalChecklist = `[TLAB Voice Chart Checklist · ${img.name}] รับภาพกราฟแล้วครับ เทียบกับข้อมูลสด ${symbol} Spot ${Number(spot).toFixed(2)}:
-• โครงสร้างหลัก: ${smc?.trend || 'NEUTRAL'} · ตำแหน่ง Channel ${smc?.channel?.position_pct ?? '—'}% · MSS ${smc?.mss?.completed_steps ?? 0}/4 ขั้น
-• โซนสภาพคล่องหลัก: ต้าน BSL ${smc?.smc?.bsl ?? '—'} | รับ SSL ${smc?.smc?.ssl ?? '—'} | VWAP ${smc?.vwap ?? '—'}
-• แนวทางเช็กภาพ: ตรวจว่าจุดเข้าบนรูปไม่ไล่ราคาในโซน >80% ของ Channel และมีระยะ SL ชัดเจน`;
-    return isAdmin
-      ? `${finalChecklist}\n• [Boss Only] Call Wall ${oi?.call_wall?.cfd_price ?? '—'} | Put Wall ${oi?.put_wall?.cfd_price ?? '—'} | Gamma Flip ${oi?.gamma_flip_cfd ?? '—'}`
-      : finalChecklist;
+    return `รับภาพกราฟ ${img.name} แล้วครับ เทียบกับข้อมูลสด ${symbol} ที่ ${Number(spot).toFixed(2)}:\n• โครงสร้างหลัก: ${smc?.trend || 'NEUTRAL'} · ตำแหน่งในกรอบ ${smc?.channel?.position_pct ?? '—'}%\n• เช็กว่าจุดเข้าบนภาพไม่ไล่ราคาในโซนปลายกรอบ และมีจุดยอมถอยชัดเจน`;
   };
 
   const ask = async (prompt: string) => {
@@ -177,178 +175,134 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice
     setInput('');
     setAttachedImg(null);
     setBusy(true);
-
     try {
       let reply = '';
+      let badge = 'ข้อมูลสด TLAB';
       const lower = q.toLowerCase();
-
       if (imgNow) {
-        reply = await analyzeImageWithTelemetry(q, imgNow);
-      } else if (lower.includes('lot') || lower.includes('ล็อต') || lower.includes('คำนวณ') || lower.includes('sl ')) {
-        const nums = (q.match(/\d+(?:\.\d+)?/g) || []).map(Number);
-        const balance = nums.find((n) => n >= 500) || 10000;
+        reply = await analyzeImage(q, imgNow);
+        badge = 'วิเคราะห์ภาพ';
+      } else if (/lot|ล็อต|ขนาดไม้/.test(lower) || /คำนวณ.*(lot|ไม้)/.test(lower)) {
+        const nums = (q.replace(/,/g, '').match(/\d+(?:\.\d+)?/g) || []).map(Number);
+        const balance = nums.find((n) => n >= 100) || 10000;
         const riskPct = nums.find((n) => n > 0 && n <= 10) || 1.0;
-        const slPips = nums.find((n) => n > 10 && n < 500) || 150;
+        const slPips = nums.find((n) => n > 10 && n < 500 && n !== balance) || 150;
         const calc = await apiPost('/api/calc/position', { account_balance: balance, risk_pct: riskPct, sl_pips: slPips, symbol });
-        reply = `[tlab-calc ✓ sig:${calc.signature}] พอร์ต $${balance.toLocaleString()} เสี่ยง ${riskPct}% ที่ SL ${slPips} pips (${symbol}) → ขนาดที่ถูกต้องคือ ${calc.recommended_lots} Lots (เสี่ยงจริง $${calc.actual_risk_usd})`;
-      } else if (lower.includes('journal') || lower.includes('บันทึก') || lower.includes('พอร์ต') || lower.includes('tilt')) {
+        reply = `พอร์ต $${balance.toLocaleString()} เสี่ยง ${riskPct}% ที่จุดตัดขาดทุน ${slPips} pips (${symbol}) → ขนาดที่เหมาะสมคือ ${calc.recommended_lots} Lots (เสี่ยงจริงประมาณ $${calc.actual_risk_usd})`;
+        badge = 'เครื่องคำนวณ Lot';
+      } else if (/journal|บันทึกเทรด|สมุดเทรด|tilt/.test(lower)) {
         const j = await apiGet('/api/journal');
-        reply = `[Journal Forensics] ปิดแล้ว ${j.kpis.total_trades} ไม้ · Win Rate ${j.kpis.win_rate_pct}% · PF ${j.kpis.profit_factor} · สุทธิ $${j.kpis.net_pnl.toLocaleString()} · ${j.forensics.diagnosis_th}`;
+        reply = `ปิดแล้ว ${j.kpis.total_trades} ไม้ · Win Rate ${j.kpis.win_rate_pct}% · PF ${j.kpis.profit_factor} · สุทธิ $${j.kpis.net_pnl.toLocaleString()} · ${j.forensics.diagnosis_th}`;
+        badge = 'สมุดบันทึกเทรด';
       } else {
-        const eco = getEcosystemConfig();
-        const res = await askBossAiSmart(q, 'auto', {
-          termData,
-          livePrice,
-          liveQuote,
-          symbol,
-          geminiApiKey: eco.gemini_api_key,
-        });
-        reply = `[${res.engine}] ${res.text}`;
+        const g = await groundedAnswer(q, { termData, price: livePrice, quote: liveQuote });
+        if (g) {
+          reply = g.text;
+        } else {
+          const eco = getEcosystemConfig();
+          const res = await askBossAiSmart(q, 'auto', { termData, livePrice, liveQuote, symbol, geminiApiKey: eco.gemini_api_key });
+          reply = res.text;
+          badge = res.engine || 'Boss AI';
+        }
       }
-
-      const safeReply = isAdmin ? reply : sanitizeForMembers(reply);
-      setMessages((prev) => [...prev, { role: 'ai', text: safeReply }]);
-      speakThai(safeReply);
+      const safe = isAdmin ? reply : sanitizeForMembers(reply);
+      setMessages((prev) => [...prev, { role: 'ai', text: safe, badge }]);
+      speakThai(safe);
+    } catch {
+      setMessages((prev) => [...prev, { role: 'ai', text: 'ขออภัยครับ ตอนนี้ดึงข้อมูลสดไม่สำเร็จ ลองใหม่อีกครั้งในอีกสักครู่' }]);
     } finally {
       setBusy(false);
     }
   };
 
+  const copyShareCard = async () => {
+    const card = buildShareCard({ termData, price: livePrice, quote: liveQuote });
+    setMessages((prev) => [...prev, { role: 'ai', text: card, badge: 'การ์ดแชร์' }]);
+    try {
+      await navigator.clipboard.writeText(card);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    } catch {
+      setVoiceNote('คัดลอกอัตโนมัติไม่ได้ กดค้างที่ข้อความการ์ดเพื่อคัดลอกเองได้ครับ');
+      setTimeout(() => setVoiceNote(''), 4000);
+    }
+    apiPost('/api/utm/track', { event_type: 'share_copy', page: 'ask_boss', utm_source: 'tlab_os' }).catch(() => {});
+  };
+
   return (
     <>
-      <button className="fab-ai" onClick={() => setOpen(!open)} aria-label="TLAB Voice & Boss AI Copilot">
-        {open ? <X size={24} /> : <MessageCircle size={24} />}
+      <button className="fab-ai v7-fab" onClick={() => setOpen(!open)} aria-label="ถามบอส AI">
+        {open ? <X size={22} /> : <MessageCircle size={22} />}
+        {!open && <span className="fab-label">ถามบอส</span>}
       </button>
 
       {open && (
-        <div
-          className="card"
-          style={{
-            position: 'fixed',
-            right: 22,
-            bottom: 86,
-            zIndex: 55,
-            width: 'min(400px, calc(100vw - 32px))',
-            padding: 14,
-            boxShadow: 'var(--shadow-lg)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 10,
-          }}
-        >
-          <div className="row-between" style={{ paddingBottom: 8, borderBottom: '1px solid var(--border)' }}>
+        <div className="ask-panel" role="dialog" aria-label="Ask Boss AI">
+          <div className="ask-head">
             <div>
-              <strong style={{ fontSize: 14 }}>TLAB Voice · ผู้ช่วยเสียง &amp; กราฟ</strong>
-              <div className="text-muted" style={{ fontSize: 11 }}>พูดภาษาไทย · แนบรูปกราฟ · คำนวณจาก Engine จริง</div>
+              <b>Ask Boss AI</b>
+              <small>ตอบจากข้อมูลสดของ TLAB · ภาษาคน</small>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div className="ask-head-actions">
               <button
-                className={`pill ${speakOut ? 'active' : ''}`}
-                style={{ padding: '4px 8px', fontSize: 11 }}
+                className={`chip ${speakOut ? 'on' : ''}`}
                 onClick={() => {
                   const next = !speakOut;
                   setSpeakOut(next);
                   if (!next && 'speechSynthesis' in window) window.speechSynthesis.cancel();
                 }}
-                title="เปิด/ปิดเสียงอ่านคำตอบภาษาไทย"
+                title="เปิด/ปิดเสียงอ่านคำตอบ"
+                aria-label="เสียงอ่านคำตอบ"
               >
-                {speakOut ? <Volume2 size={13} /> : <VolumeX size={13} />}
+                {speakOut ? <Volume2 size={14} /> : <VolumeX size={14} />}
               </button>
-              <span className="tag tag-green">Live</span>
+              <button className="icon-btn" onClick={() => setOpen(false)} aria-label="ปิด"><X size={16} /></button>
             </div>
           </div>
 
-          <div style={{ maxHeight: 270, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="ask-body">
             {messages.map((m, i) => (
-              <div
-                key={i}
-                style={{
-                  alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start',
-                  background: m.role === 'user' ? 'var(--gold)' : 'var(--surface-2)',
-                  color: m.role === 'user' ? '#111827' : 'var(--fg)',
-                  padding: '8px 11px',
-                  borderRadius: 12,
-                  fontSize: 12.5,
-                  maxWidth: '92%',
-                  whiteSpace: 'pre-wrap',
-                }}
-              >
-                {m.imagePreview && (
-                  <img
-                    src={m.imagePreview}
-                    alt="Chart attachment"
-                    style={{ width: '100%', maxHeight: 120, objectFit: 'cover', borderRadius: 8, marginBottom: 6 }}
-                  />
-                )}
+              <div key={i} className={`bubble ${m.role}`}>
+                {m.imagePreview && <img src={m.imagePreview} alt="ภาพกราฟที่แนบ" />}
+                {m.badge && m.role === 'ai' && <span className="bubble-badge">{m.badge}</span>}
                 {m.text}
               </div>
             ))}
+            {busy && <div className="bubble ai muted">กำลังดึงข้อมูลสด...</div>}
+            <div ref={endRef} />
           </div>
 
-          {voiceNote && (
-            <div className="card-soft" style={{ fontSize: 11.5, padding: '6px 10px', borderLeft: '3px solid var(--gold)' }}>
-              {voiceNote}
-            </div>
-          )}
-
+          {voiceNote && <div className="ask-note">{voiceNote}</div>}
           {attachedImg && (
-            <div className="card-soft row-between" style={{ padding: '6px 10px', fontSize: 11.5 }}>
+            <div className="ask-note row">
               <span className="mono">แนบรูป: {attachedImg.name}</span>
-              <button className="pill" style={{ padding: '2px 7px', fontSize: 10.5 }} onClick={() => setAttachedImg(null)}>
-                ลบ
-              </button>
+              <button className="chip" onClick={() => setAttachedImg(null)}>ลบ</button>
             </div>
           )}
 
-          <div className="wrap" style={{ gap: 5 }}>
-            {['แผนทองวันนี้', 'ราคาทองไทย', 'Order Flow POC', 'คำนวณ Lot 20000 1% SL 120'].map((q) => (
-              <button key={q} className="pill" style={{ fontSize: 11 }} onClick={() => ask(q)}>
-                {q}
-              </button>
+          <div className="chips ask-quick">
+            {QUICK[persona].map((q) => (
+              <button key={q} className="chip" onClick={() => ask(q)}>{q}</button>
             ))}
           </div>
 
           <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleImagePick} />
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              ask(input);
-            }}
-            style={{ display: 'flex', gap: 6 }}
-          >
-            <button
-              type="button"
-              className={`pill ${listening ? 'active' : ''}`}
-              style={{
-                padding: '0 10px',
-                borderColor: listening ? 'var(--red)' : undefined,
-                color: listening ? 'var(--red)' : undefined,
-              }}
-              onClick={toggleVoiceInput}
-              title="กดเพื่อพูดถามภาษาไทย (TLAB Voice)"
-            >
-              {listening ? <MicOff size={15} /> : <Mic size={15} />}
+          <form className="ask-form" onSubmit={(e) => { e.preventDefault(); ask(input); }}>
+            <button type="button" className={`icon-btn ${listening ? 'danger' : ''}`} onClick={toggleVoiceInput} aria-label="พูดถาม">
+              {listening ? <MicOff size={16} /> : <Mic size={16} />}
             </button>
-            <button
-              type="button"
-              className="pill"
-              style={{ padding: '0 10px' }}
-              onClick={() => fileRef.current?.click()}
-              title="แนบรูปกราฟให้ AI วิเคราะห์"
-            >
-              <ImagePlus size={15} />
+            <button type="button" className="icon-btn" onClick={() => fileRef.current?.click()} aria-label="แนบรูปกราฟ">
+              <ImagePlus size={16} />
             </button>
-            <input
-              className="input"
-              placeholder="พูดหรือพิมพ์ถาม เช่น แผนทองตอนนี้..."
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-            />
-            <button type="submit" className="btn btn-gold btn-sm" disabled={busy}>
-              <Send size={14} />
-            </button>
+            <input className="input" placeholder="พิมพ์ถาม เช่น แผนถือรอบ, ทองแท่งแพงไหม..." value={input} onChange={(e) => setInput(e.target.value)} />
+            <button type="submit" className="btn-v7 primary" disabled={busy} aria-label="ส่ง"><Send size={15} /></button>
           </form>
+          <div className="ask-foot">
+            <button className="btn-v7" onClick={copyShareCard}>
+              {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'คัดลอกแล้ว' : 'คัดลอกการ์ดแชร์'}
+            </button>
+            <a className="btn-v7" href={LINE_URL} target="_blank" rel="noreferrer">LINE</a>
+          </div>
         </div>
       )}
     </>

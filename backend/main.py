@@ -27,6 +27,7 @@ from backend.auth import (
 from backend.config import BASE_DIR, settings
 from backend.connectors.cme_oi_gex import build_cme_oi_gex
 from backend.connectors.fred_macro import fetch_fred_macro
+from backend.connectors.liquidity_service import compute_liquidity_payload, fetch_smart_money_cot
 from backend.connectors.market_data import (
     compute_cross_market,
     compute_gold_session_intel,
@@ -51,6 +52,7 @@ from backend.database import (
     set_setting,
 )
 from backend.engines.backtest_circuit import CIRCUIT_PRESETS, run_circuit_backtest
+from backend.engines.bias import normalize_morning_bias
 from backend.engines.calc_engine import calculate_kelly_ev, calculate_position_size, run_monte_carlo
 from backend.engines.firewall_journal import (
     PROP_PRESETS,
@@ -721,7 +723,8 @@ async def _load_fresh_public_json(rel_path: str) -> dict[str, Any] | None:
 async def _load_morning_intel_fresh() -> dict[str, Any] | None:
     snap = get_admin_snapshot("morning_intel")
     file_or_remote = await _load_fresh_public_json("morning_intel.json")
-    return _pick_fresher_json(file_or_remote, snap)
+    # One shared parser keeps the Up/Down bias identical on every card.
+    return normalize_morning_bias(_pick_fresher_json(file_or_remote, snap))
 
 
 @app.get("/api/morning-intel")
@@ -906,18 +909,35 @@ async def api_terminal(
     }
 
 
-@app.get("/api/macro")
-async def api_macro(symbol: str = Query("XAUUSD")) -> dict[str, Any]:
+_MACRO_TTL = 30.0          # fresh window: serve straight from memory
+_MACRO_STALE_MAX = 900.0   # serve stale instantly (and refresh in background) up to 15 min
+_MACRO_PART_TIMEOUT = 4.5  # one slow upstream never blocks the whole response
+_MACRO_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_MACRO_PARTS: dict[str, Any] = {}
+_MACRO_REFRESHING: set[str] = set()
+
+
+async def _macro_part(name: str, coro: Any) -> Any:
+    """Run one upstream with a timeout; fall back to its last good value."""
+    try:
+        value = await asyncio.wait_for(coro, timeout=_MACRO_PART_TIMEOUT)
+        _MACRO_PARTS[name] = value
+        return value
+    except Exception:
+        return _MACRO_PARTS.get(name)
+
+
+async def _build_macro(sym: str) -> dict[str, Any]:
     cross, cot, calendar, vol_clock, global_macro, fred, live_news, morning_intel, market_state = await asyncio.gather(
-        compute_cross_market(),
-        fetch_cftc_cot(),
-        fetch_economic_calendar(),
-        compute_thai_volatility_clock(symbol.upper()),
-        fetch_global_macro_spot(),
-        fetch_fred_macro(),
-        fetch_live_gold_news(),
-        _load_morning_intel_fresh(),
-        _load_fresh_public_json("market_state.json"),
+        _macro_part("cross", compute_cross_market()),
+        _macro_part("cot", fetch_cftc_cot()),
+        _macro_part("calendar", fetch_economic_calendar()),
+        _macro_part(f"vol:{sym}", compute_thai_volatility_clock(sym)),
+        _macro_part("global_macro", fetch_global_macro_spot()),
+        _macro_part("fred", fetch_fred_macro()),
+        _macro_part("news", fetch_live_gold_news()),
+        _macro_part("morning", _load_morning_intel_fresh()),
+        _macro_part("market_state", _load_fresh_public_json("market_state.json")),
     )
     return {
         "cross_market": cross,
@@ -929,7 +949,46 @@ async def api_macro(symbol: str = Query("XAUUSD")) -> dict[str, Any]:
         "calendar": calendar,
         "vol_clock": vol_clock,
         "live_news": live_news,
+        "generated_at": time.time(),
     }
+
+
+async def _refresh_macro(sym: str) -> None:
+    try:
+        _MACRO_CACHE[sym] = (time.time(), await _build_macro(sym))
+    finally:
+        _MACRO_REFRESHING.discard(sym)
+
+
+@app.get("/api/macro")
+async def api_macro(symbol: str = Query("XAUUSD")) -> dict[str, Any]:
+    """Parallel upstream fetch + TTL cache + stale-while-revalidate (was ~5.4 s cold on every call)."""
+    sym = symbol.upper()
+    hit = _MACRO_CACHE.get(sym)
+    if hit:
+        age = time.time() - hit[0]
+        if age < _MACRO_TTL:
+            return hit[1]
+        if age < _MACRO_STALE_MAX:
+            if sym not in _MACRO_REFRESHING:
+                _MACRO_REFRESHING.add(sym)
+                asyncio.create_task(_refresh_macro(sym))
+            return hit[1]
+    data = await _build_macro(sym)
+    _MACRO_CACHE[sym] = (time.time(), data)
+    return data
+
+
+@app.get("/api/liquidity-map")
+async def api_liquidity_map(expiry_mode: str = Query("all")) -> dict[str, Any]:
+    """Member-safe liquidity zones (no source names, no raw contract tables)."""
+    return await compute_liquidity_payload(expiry_mode if expiry_mode in ("all", "weekly", "0dte") else "all")
+
+
+@app.get("/api/smart-money")
+async def api_smart_money() -> dict[str, Any]:
+    """Weekly Managed Money vs Commercials positioning for gold (CFTC public data)."""
+    return await fetch_smart_money_cot()
 
 
 # =========================================================

@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-02 09:49 น.",
+  "updated_at": "2026-12-02 17:30 น.",
   "has_morning_brief": true,
   "xaudaily": {
     "attribution": "Source: Gold Data Reading · XAU Daily",
     "attribution_url": "https://xaudaily.com/",
-    "generated_at": "2026-12-02 11:43 JST",
+    "generated_at": "2026-12-02 19:13 JST",
     "highlights": [
       {
         "label": "SGE Au99.99 (ทองเซี่ยงไฮ้)",
@@ -54,8 +54,8 @@
   "asian_low": 3576.18,
   "market_regime": "TREND",
   "plan_mode": "ACTIVE_PLAN",
-  "bull_pct": 50,
-  "bear_pct": 50,
+  "bull_pct": 35,
+  "bear_pct": 65,
   "headline_hook": "ทองโลกหลุด $3,585 ทองไทยดิ่ง -900 บ. เหลือ 57,650... จุดเด้งดัก Sell อยู่ตรงไหน?",
   "daily_bias": "โครงสร้าง H4/H1 ขาลงชัดเจน ให้น้ำหนักฝั่งลง 65% / ฝั่งขึ้น 35% เน้นรอเด้งดัก Sell โซน $3,593 - $3,604",
   "buy_setup": "WATCH_ONLY (งดรับมีดสวนเทรนด์ H4/H1 ขาลง รอปิดแท่ง H1 ยืนเหนือ $3,624)",
@@ -220,5 +220,8 @@
         "netTonnes": 315
       }
     ]
-  }
+  },
+  "bias_up_pct": 35,
+  "bias_down_pct": 65,
+  "bias_source": "daily_bias"
 }

@@ -1,0 +1,148 @@
+{
+  "schema": "tlab-smart-money-v1",
+  "member_safe": true,
+  "source": "CFTC COT รายสัปดาห์ (ทองคำ)",
+  "series": [
+    {
+      "date": "2026-06-02",
+      "funds_net": 112179,
+      "commercial_net": -20154
+    },
+    {
+      "date": "2026-06-09",
+      "funds_net": 105863,
+      "commercial_net": -19300
+    },
+    {
+      "date": "2026-06-16",
+      "funds_net": 113721,
+      "commercial_net": -17047
+    },
+    {
+      "date": "2026-06-23",
+      "funds_net": 115395,
+      "commercial_net": -9336
+    },
+    {
+      "date": "2026-06-30",
+      "funds_net": 120091,
+      "commercial_net": -17046
+    },
+    {
+      "date": "2026-07-07",
+      "funds_net": 116161,
+      "commercial_net": -20986
+    },
+    {
+      "date": "2026-07-14",
+      "funds_net": 120779,
+      "commercial_net": -19149
+    },
+    {
+      "date": "2026-07-21",
+      "funds_net": 124831,
+      "commercial_net": -19321
+    },
+    {
+      "date": "2026-07-28",
+      "funds_net": 119795,
+      "commercial_net": -20549
+    },
+    {
+      "date": "2026-08-04",
+      "funds_net": 130766,
+      "commercial_net": -18856
+    },
+    {
+      "date": "2026-08-11",
+      "funds_net": 137662,
+      "commercial_net": -27935
+    },
+    {
+      "date": "2026-08-18",
+      "funds_net": 141648,
+      "commercial_net": -29761
+    },
+    {
+      "date": "2026-08-25",
+      "funds_net": 144747,
+      "commercial_net": -34558
+    },
+    {
+      "date": "2026-09-01",
+      "funds_net": 136771,
+      "commercial_net": -31289
+    },
+    {
+      "date": "2026-09-08",
+      "funds_net": 134972,
+      "commercial_net": -30961
+    },
+    {
+      "date": "2026-09-15",
+      "funds_net": 133116,
+      "commercial_net": -28061
+    },
+    {
+      "date": "2026-09-22",
+      "funds_net": 127389,
+      "commercial_net": -26777
+    },
+    {
+      "date": "2026-09-29",
+      "funds_net": 120318,
+      "commercial_net": -21263
+    },
+    {
+      "date": "2026-10-06",
+      "funds_net": 110987,
+      "commercial_net": -19501
+    },
+    {
+      "date": "2026-10-13",
+      "funds_net": 107089,
+      "commercial_net": -18437
+    },
+    {
+      "date": "2026-10-20",
+      "funds_net": 104206,
+      "commercial_net": -14783
+    },
+    {
+      "date": "2026-10-27",
+      "funds_net": 105562,
+      "commercial_net": -9574
+    },
+    {
+      "date": "2026-11-03",
+      "funds_net": 103614,
+      "commercial_net": -8912
+    },
+    {
+      "date": "2026-11-10",
+      "funds_net": 112341,
+      "commercial_net": -10881
+    },
+    {
+      "date": "2026-11-17",
+      "funds_net": 102942,
+      "commercial_net": -4591
+    },
+    {
+      "date": "2026-11-24",
+      "funds_net": 101411,
+      "commercial_net": -7121
+    }
+  ],
+  "summary": {
+    "latest_date": "2026-11-24",
+    "funds_net": 101411,
+    "commercial_net": -7121,
+    "funds_week_change": -1531,
+    "commercial_week_change": -2530,
+    "funds_4w_change": -4151,
+    "commercial_4w_change": 2453,
+    "funds_trend_th": "กองทุนทยอยลดฝั่งซื้อ",
+    "commercial_trend_th": "ผู้ผลิตและรายใหญ่ฝั่งป้องกันความเสี่ยงลดการขายลง"
+  }
+}

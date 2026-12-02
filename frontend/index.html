@@ -1,15 +1,31 @@
 <!doctype html>
-<html lang="th" data-theme="light">
+<html lang="th" data-theme="light" data-visual="editorial" data-persona="thai">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Trade Like a Boss (TLaB OS) — แพลตฟอร์มวิเคราะห์ทองคำโลก &amp; ทองไทย 96.5%</title>
-    <meta name="description" content="Trade Like a Boss OS: ศูนย์วิเคราะห์ทองคำ XAU/USD และทองแท่งไทย 96.5% ภาษาคนเข้าใจง่าย พร้อมกราฟสด Order Flow โครงสร้างราคา ปฏิทินข่าวแรง และเครื่องมือคุมความเสี่ยงพอร์ต" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Trade Like a Boss (TLaB OS) — แผนทองคำสด &amp; ทองแท่งไทย 96.5%</title>
+    <meta name="description" content="TLaB OS: แผนเทรดทองคำมีชีวิต ราคาแฟร์ทองแท่งไทย 96.5% เทียบสมาคมฯ โครงสร้างสภาพคล่อง สถานะรายใหญ่ และสนามซ้อมอ่านกับดัก ใช้ฟรี ภาษาคนเข้าใจง่าย" />
     <link rel="manifest" href="./manifest.json" />
-    <meta name="theme-color" content="#f6f8fb" />
+    <meta name="theme-color" content="#f7f7f4" />
+    <script>
+      // Apply the saved look before first paint (no flash): visual mode, theme and persona.
+      (function () {
+        try {
+          var v = localStorage.getItem('tlab_v7_visual');
+          var t = localStorage.getItem('tlab_v7_theme');
+          var p = localStorage.getItem('tlab_v7_persona');
+          var visual = v === 'terminal' ? 'terminal' : 'editorial';
+          var theme = visual === 'terminal' ? 'dark' : t === 'dark' ? 'dark' : 'light';
+          var root = document.documentElement;
+          root.setAttribute('data-visual', visual);
+          root.setAttribute('data-theme', theme);
+          root.setAttribute('data-persona', p === 'xau' ? 'xau' : 'thai');
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet" />
   </head>
   <body>
     <div id="root"></div>

@@ -14,6 +14,7 @@ Safe for public repository: strips [EA_DIRECTIVE] raw tags, local paths, and any
 import json
 import os
 import re
+import sys
 import urllib.request
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
@@ -23,6 +24,11 @@ from typing import Any
 import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from backend.engines.bias import normalize_morning_bias, resolve_bias_pct  # noqa: E402
+
 PUBLIC_DIR = ROOT / "frontend" / "public"
 PRIVATE_DATA_DIR = ROOT / "backend" / "data"
 OUT_OPTIONS = PRIVATE_DATA_DIR / "cme_snapshot.json"
@@ -395,8 +401,10 @@ def build_morning_intel_snapshot() -> dict[str, Any]:
         out["asian_low"] = snap.get("asianLow")
         out["market_regime"] = ana.get("marketRegime") or "TREND"
         out["plan_mode"] = ana.get("planMode") or "ACTIVE_PLAN"
-        out["bull_pct"] = ana.get("bullPct", 50)
-        out["bear_pct"] = ana.get("bearPct", 50)
+        out["bull_pct"] = ana.get("bullPct")
+        out["bear_pct"] = ana.get("bearPct")
+        out["bias_up_pct"] = ana.get("biasUpPct", ana.get("bias_up_pct"))
+        out["bias_down_pct"] = ana.get("biasDownPct", ana.get("bias_down_pct"))
         out["headline_hook"] = ana.get("headlineHook") or ho.get("mainAngle") or ""
         out["daily_bias"] = ana.get("dailyBias") or ""
         out["buy_setup"] = _strip_internal_tags(ana.get("buySetup") or "")
@@ -422,6 +430,9 @@ def build_morning_intel_snapshot() -> dict[str, Any]:
             "shortLowRef": cot.get("shortLowRef"),
             "weeklySeries": (cot.get("weeklySeries") or [])[-12:],
         } if cot else None
+
+    # Resolve bias_up_pct / bias_down_pct once (explicit fields -> real bull/bear split -> prose in daily_bias).
+    out = normalize_morning_bias(out) or out
 
     PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
     OUT_MORNING.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -752,8 +763,15 @@ def build_unified_market_state(
     if isinstance(pct_peak, (int, float)) and pct_peak < -25:
         flow_score = max(30, flow_score - 10)
 
-    bull_pct = int(morning_snap.get("bull_pct") or 50)
-    bear_pct = int(morning_snap.get("bear_pct") or 50)
+    # Same resolver as the API & frontend so every card shows the identical split.
+    bull_pct, bear_pct, _bias_src = resolve_bias_pct(
+        morning_snap.get("bias_up_pct"),
+        morning_snap.get("bias_down_pct"),
+        morning_snap.get("bull_pct"),
+        morning_snap.get("bear_pct"),
+        morning_snap.get("daily_bias"),
+        morning_snap.get("post_content"),
+    )
     plan_score = max(15, min(85, bull_pct))
 
     asia_score = 50
@@ -922,8 +940,43 @@ def build_unified_market_state(
     return state_payload
 
 
+def _write_json_if_valid(path: Path, payload: dict[str, Any], valid: bool, label: str) -> None:
+    """Never overwrite a good file with an empty/failed result."""
+    if not valid:
+        print(f"Skip {label}: upstream empty/unavailable, keeping last good {path.name}")
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"Wrote {path.name}")
+
+
+def build_liquidity_and_smart_money_feeds() -> None:
+    """Member-safe static fallbacks for GitHub Pages / Netlify (no backend needed)."""
+    import asyncio
+    import tempfile
+
+    os.environ.setdefault("TLAB_DB_PATH", str(Path(tempfile.gettempdir()) / "tlab_sync_scratch.db"))
+    try:
+        from backend.connectors.liquidity_service import compute_liquidity_payload, fetch_smart_money_cot
+        from backend.database import init_db
+        from backend.engines.liquidity_map import assert_member_safe
+
+        init_db()
+
+        async def _run() -> tuple[dict[str, Any], dict[str, Any]]:
+            return await asyncio.gather(compute_liquidity_payload(), fetch_smart_money_cot())
+
+        liq, cot = asyncio.run(_run())
+        assert_member_safe(liq)
+        _write_json_if_valid(PUBLIC_DIR / "liquidity_map.json", liq, bool(liq.get("zones")) and bool(liq.get("spot")), "liquidity_map")
+        _write_json_if_valid(PUBLIC_DIR / "smart_money.json", cot, bool(cot.get("series")), "smart_money")
+    except Exception as exc:  # keep the rest of the sync alive
+        print(f"Warning: liquidity/smart-money feeds skipped ({type(exc).__name__}: {exc})")
+
+
 if __name__ == "__main__":
     opt_snap = fetch_real_nasdaq_gld_options()
     morn_snap = build_morning_intel_snapshot()
     mac_snap = fetch_fred_snapshot()
     build_unified_market_state(mac_snap, morn_snap, opt_snap)
+    build_liquidity_and_smart_money_feeds()

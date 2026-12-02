@@ -9,7 +9,8 @@ This repository is a **public** web application for **Trade Like a Boss (TLaB OS
 - **Role Isolation:** Any back-office feature (sending `PLAN|` to Trading Bridge v3.08, Content Studio, Private Links, Member Management, CME Snapshot upload) MUST live under `role === 'admin'` (`require_admin` on backend, `isAdmin` on frontend) and be completely hidden from Guests & Members.
 
 ## 2. Brand & Compliance Rules (Trade Like a Boss)
-- Default UI theme is **Noir Dark Mode** (`#0c1018` + Champagne Gold `#f5b800`).
+- Default UI is **Clean Editorial Finance (Light)**; users can switch in 1 click to Editorial Dark or the **Institutional Quant Terminal** (Obsidian `#050608` + gold `#f5b800`). Choice persists in `localStorage` (`tlab_v7_visual`, `tlab_v7_theme`). Persona switch (ทองแท่งไทย 96.5% / XAU/USD trader) persists in `tlab_v7_persona`.
+- Raw option-market data (CME, Open Interest, OI, GEX, Call/Put Wall, Max Pain, strikes) must never reach member pages, static feeds or frontend code under `frontend/src/v7/`. Use only the member-safe zones from `/api/liquidity-map` (`backend/engines/liquidity_map.py`, guarded by `assert_member_safe`).
 - **Zero competitor leaks:** Never reference third-party competitor names in filenames, comments, or UI.
 - **Zero forbidden words in public UI/captions:** Never use `TMGM`, `ดูแลพอร์ต` (use `ดูแลบัญชี`), `@tradelikeaboss` (always use `https://lin.ee/S8m3XSx`), or guaranteed-profit claims.
 - **Honest Data Badges:** Live exchange/FRED/CFTC data gets a `LIVE` / `FRED` badge; estimated Black-Scholes OI/GEX models MUST clearly show `MODEL EST.` until a real CME snapshot is loaded.

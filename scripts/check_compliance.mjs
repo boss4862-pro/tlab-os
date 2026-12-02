@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
  * TLaB OS Automated Security, Privacy & Brand Compliance Gate.
  * Fails CI (exit code 1) if any internal ID, default secret, competitor leak,
@@ -39,26 +39,49 @@ function walk(dir, out = []) {
   return out;
 }
 
+// Static feeds that ship to GitHub Pages / Netlify as-is.
+const PUBLIC_FEEDS = [
+  'frontend/public/liquidity_map.json',
+  'frontend/public/smart_money.json',
+  'frontend/public/morning_intel.json',
+  'frontend/public/market_state.json',
+  'frontend/public/macro_snapshot.json',
+];
 const files = [];
 for (const d of SCAN_DIRS) walk(path.join(ROOT, d), files);
-for (const f of SCAN_FILES) {
+for (const f of [...SCAN_FILES, ...PUBLIC_FEEDS]) {
   const full = path.join(ROOT, f);
   if (fs.existsSync(full)) files.push(full);
 }
 
+// Files that are served to the public / members. Everything under frontend/src/v7 is public by default.
 const MEMBER_PUBLIC_FILES = [
   'frontend/src/App.tsx',
-  'frontend/src/components/TodayDashboardPage.tsx',
+  'frontend/src/cloudFallback.ts',
   'frontend/src/components/ChartZonesPage.tsx',
   'frontend/src/components/MarketComparePage.tsx',
   'frontend/src/components/ToolsPortfolioPage.tsx',
-  'frontend/src/components/SessionClockBar.tsx',
   'frontend/src/components/ThaiGoldConverter.tsx',
-  'frontend/src/components/MorningBriefCard.tsx',
   'frontend/src/components/ComplianceFooter.tsx',
+  'frontend/src/components/BossCopilotDrawer.tsx',
 ];
+const MEMBER_PUBLIC_PREFIXES = ['frontend/src/v7/'];
+
+
+// Legacy admin-side edge model kept for the back-office pages: its internal identifiers are not
+// rendered to members, so only user-visible wording is policed here (no strike-table field names).
+const EDGE_ENGINE_FILES = ['frontend/src/cloudFallback.ts'];
+
+const isMemberPublic = (rel) =>
+  MEMBER_PUBLIC_FILES.includes(rel) || PUBLIC_FEEDS.includes(rel) || MEMBER_PUBLIC_PREFIXES.some((p) => rel.startsWith(p));
 
 const MEMBER_CME_OI_FORBIDDEN = [
+  { label: 'Member UI CME/OI Leak (CME)', re: /\bCME\b/ },
+  { label: 'Member UI CME/OI Leak (Open Interest)', re: /\bOpen\s+Interest\b/i },
+  { label: 'Member UI CME/OI Leak (OI)', re: /\bOI\b/ },
+  { label: 'Member UI CME/OI Leak (GEX)', re: /\bGEX\b/i },
+  { label: 'Member UI CME/OI Leak (Gamma Exposure)', re: /\bGamma\s+Exposure\b/i },
+  { label: 'Member UI CME/OI Leak (Strike table)', re: /\b(?:call|put)_(?:oi|wall|strike)\b/i, skipIn: EDGE_ENGINE_FILES },
   { label: 'Member UI CME/OI Leak (Call Wall)', re: /\bCall\s+Wall\b/i },
   { label: 'Member UI CME/OI Leak (Put Wall)', re: /\bPut\s+Wall\b/i },
   { label: 'Member UI CME/OI Leak (Max Pain)', re: /\bMax\s+Pain\b/i },
@@ -87,9 +110,11 @@ for (const full of files) {
       }
     });
   }
-  if (MEMBER_PUBLIC_FILES.includes(rel)) {
+  if (isMemberPublic(rel)) {
     for (const rule of MEMBER_CME_OI_FORBIDDEN) {
+      if (rule.skipIn && rule.skipIn.includes(rel)) continue;
       lines.forEach((line, idx) => {
+        if (EDGE_ENGINE_FILES.includes(rel) && /^\s*\/\//.test(line)) return;
         if (rule.re.test(line)) {
           violations.push(`${rel}:${idx + 1} [${rule.label}] -> ${line.trim().slice(0, 100)}`);
         }

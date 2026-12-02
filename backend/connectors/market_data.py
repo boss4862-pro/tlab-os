@@ -1,9 +1,13 @@
+import asyncio
 import math
 import os
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 import httpx
+
+from backend.engines.macro_bias import compute_macro_bias
+from backend.engines.news_priority import effective_impact, is_gold_relevant, pick_next_high, priority_key
 
 THAI_TZ = timezone(timedelta(hours=7))
 
@@ -186,7 +190,9 @@ async def fetch_global_macro_spot() -> dict[str, Any]:
         "gold_oil_ratio": None,
         "copper_gold_ratio": None,
         "macro_bias": "NEUTRAL",
-        "macro_verdict_th": "Macro Mixed (ปัจจัยมหภาคทรงตัว — โฟกัสกำแพง OI & โครงสร้าง)",
+        "macro_verdict_th": "มหภาคเป็นกลาง — ปัจจัยหนุนและกดดันหักล้างกัน",
+        "macro_score": 0,
+        "macro_reasons_th": [],
     }
     try:
         async with httpx.AsyncClient(timeout=5.0, headers=HEADERS) as client:
@@ -221,7 +227,7 @@ async def fetch_global_macro_spot() -> dict[str, Any]:
                 if "COMEX:GC1!" in rows and rows["COMEX:GC1!"][0]:
                     out["futures_gc"] = round(float(rows["COMEX:GC1!"][0]), 2)
                 if "FX_IDC:USDTHB" in rows and rows["FX_IDC:USDTHB"][0]:
-                    out["usdthb"] = round(float(rows["FX_IDC:USDTHB"][0]), 3)
+                    out["usdthb"] = round(float(rows["FX_IDC:USDTHB"][0]), 2)  # clean 2dp (no float32 tails)
                     if out["thai_gold"]:
                         out["thai_gold"]["baht_per_10usd"] = round(10 * out["usdthb"] * 0.473)
                 if out["spot_xau"] and out["futures_gc"]:
@@ -245,31 +251,11 @@ async def fetch_global_macro_spot() -> dict[str, Any]:
                 if out["spot_xau"] and out["copper"] and out["copper"]["price"]:
                     out["copper_gold_ratio"] = round((out["copper"]["price"] * 1000.0) / out["spot_xau"], 3)
 
-                score = 0
-                if out["dxy"]["change_pct"] < -0.05:
-                    score += 1
-                elif out["dxy"]["change_pct"] > 0.1:
-                    score -= 1
-                if out["us10y"]["change_pct"] < -0.2:
-                    score += 1
-                elif out["us10y"]["change_pct"] > 0.3:
-                    score -= 1
-                if out["silver"]["change_pct"] > 0.3:
-                    score += 1
-                elif out["silver"]["change_pct"] < -0.3:
-                    score -= 1
-                if out["vix"]["change_pct"] > 2.0:
-                    score += 1
-                out["macro_bias"] = "BULLISH" if score >= 1 else ("BEARISH" if score <= -1 else "NEUTRAL")
-                out["macro_verdict_th"] = (
-                    "Macro Tailwind (หนุนทองคำขึ้น — DXY/Yield อ่อน หรือโลหะมีค่านำ)"
-                    if out["macro_bias"] == "BULLISH"
-                    else (
-                        "Macro Headwind (กดดันทองคำ — DXY หรือ US10Y แข็งตัว)"
-                        if out["macro_bias"] == "BEARISH"
-                        else "Macro Mixed (ปัจจัยมหภาคทรงตัว — โฟกัสกำแพง OI & โครงสร้าง)"
-                    )
-                )
+                verdict = compute_macro_bias(out["dxy"], out["us10y"], out["vix"], out["silver"])
+                out["macro_bias"] = verdict["bias"]
+                out["macro_verdict_th"] = verdict["verdict_th"]
+                out["macro_score"] = verdict["score"]
+                out["macro_reasons_th"] = verdict["reasons_th"]
     except Exception:
         pass
     return _cache_set("tv_global_macro_spot", out)
@@ -284,7 +270,7 @@ def compute_gold_session_intel(candles: list[dict[str, Any]]) -> dict[str, Any]:
     elif 13 <= hr < 17:
         kz = {"name": "London Open Killzone", "label_th": "London Killzone (13:00–17:00 น.)", "active": True, "grade": "PRIME", "advice_th": "โซนทำเงินรอบแรก! จับตาการกวาด Asia High/Low แล้วกลับตัวเข้า FVG"}
     elif 19 <= hr < 23:
-        kz = {"name": "NY Overlap Killzone", "label_th": "NY Overlap Killzone (19:00–23:00 น.)", "active": True, "grade": "PRIME", "advice_th": "ช่วงทองคำวิ่งแรงที่สุดของวัน! โฟกัส CME OI Wall + ข่าวสหรัฐฯ"}
+        kz = {"name": "NY Overlap Killzone", "label_th": "NY Overlap Killzone (19:00–23:00 น.)", "active": True, "grade": "PRIME", "advice_th": "ช่วงทองคำวิ่งแรงที่สุดของวัน! โฟกัสโซนสภาพคล่อง + ข่าวสหรัฐฯ"}
     elif hr == 23 or hr == 0:
         kz = {"name": "London Close", "label_th": "London Close (23:00–01:00 น.)", "active": True, "grade": "REVERSAL", "advice_th": "ช่วงปิดตลาดลอนดอน มักเกิดการย่อทำกำไรหรือกลับตัวหาก ADR เต็ม"}
     else:
@@ -485,9 +471,9 @@ async def fetch_cftc_cot() -> dict[str, Any]:
 
     assets = [
         ("XAUUSD", "ทองคำ (Gold COMEX)", "088", 38),
-        ("EURUSD", "ยูโร (Euro FX CME)", "099", 68),
-        ("USDJPY", "เยนญี่ปุ่น (JPY CME)", "097", 62),
-        ("BTCUSD", "บิตคอยน์ (Bitcoin CME)", "133", 74),
+        ("EURUSD", "ยูโร (Euro FX)", "099", 68),
+        ("USDJPY", "เยนญี่ปุ่น (JPY)", "097", 62),
+        ("BTCUSD", "บิตคอยน์ (Bitcoin)", "133", 74),
     ]
     results = []
     source = "CFTC Official Socrata API (Live)"
@@ -572,7 +558,7 @@ GOLD_POST_NEWS_PLAYBOOK = {
         "avg_spike_15m_pips": 290,
         "avg_spike_60m_pips": 440,
         "whipsaw_prob_pct": 75,
-        "playbook": "ห้ามตั้ง Pending Order ก่อนข่าว (Slippage สูงสุด) · รอ 15 นาทีหลังตัวเลขออกแล้วตาม Displacement สู่ CME OI Wall",
+        "playbook": "ห้ามตั้ง Pending Order ก่อนข่าว (Slippage สูงสุด) · รอ 15 นาทีหลังตัวเลขออกแล้วตามแรงวิ่ง (Displacement) ไปยังโซนสภาพคล่องถัดไป",
     },
     "FOMC": {
         "keyword": "FOMC",
@@ -586,7 +572,7 @@ GOLD_POST_NEWS_PLAYBOOK = {
         "avg_spike_15m_pips": 175,
         "avg_spike_60m_pips": 290,
         "whipsaw_prob_pct": 54,
-        "playbook": "เงินเฟ้อตัวโปรดของ Fed · หากต่ำกว่าคาดมักดันทองคำทะลุ Call Wall ภายใน 60 นาที",
+        "playbook": "เงินเฟ้อตัวโปรดของ Fed · หากต่ำกว่าคาดมักดันทองคำทะลุโซนต้านสำคัญภายใน 60 นาที",
     },
     "ECB": {
         "keyword": "ECB",
@@ -650,7 +636,10 @@ async def _fetch_calendar_raw(client: httpx.AsyncClient, url: str) -> tuple[list
 def _parse_calendar_events(raw: list[dict[str, Any]], now_utc: datetime) -> list[dict[str, Any]]:
     events: list[dict[str, Any]] = []
     for item in raw:
-        impact = item.get("impact", "Low")
+        raw_impact = item.get("impact", "Low")
+        title_raw = item.get("title", "")
+        country_raw = item.get("country", "")
+        impact = effective_impact(title_raw, country_raw, raw_impact)
         if impact not in ("High", "Medium"):
             continue
         try:
@@ -664,6 +653,8 @@ def _parse_calendar_events(raw: list[dict[str, Any]], now_utc: datetime) -> list
             "title": item.get("title", ""),
             "country": item.get("country", ""),
             "impact": impact,
+            "impact_feed": raw_impact,
+            "gold_relevant": is_gold_relevant(title_raw, country_raw),
             "impact_th": "ข่าวแรง" if impact == "High" else "ปานกลาง",
             "date_iso": dt_utc.isoformat(),
             "thai_date": dt_th.strftime("%d/%m"),
@@ -674,7 +665,7 @@ def _parse_calendar_events(raw: list[dict[str, Any]], now_utc: datetime) -> list
             "previous": item.get("previous") or "—",
             "gold_playbook": _match_playbook(item.get("title", "")),
         })
-    events.sort(key=lambda e: e["date_iso"])
+    events.sort(key=priority_key)
     return events
 
 
@@ -705,8 +696,8 @@ async def fetch_economic_calendar() -> dict[str, Any]:
 
     events = _parse_calendar_events(raw or [], now_utc)
     upcoming = [e for e in events if e["minutes_until"] >= -10]
-    upcoming_high = [e for e in upcoming if e["impact"] == "High"]
-    next_high = upcoming_high[0] if upcoming_high else (upcoming[0] if upcoming else None)
+    next_high = pick_next_high(upcoming, grace_min=-10)
+
 
     payload = {
         "source": source,
@@ -752,8 +743,8 @@ async def compute_thai_volatility_clock(symbol: str = "XAUUSD") -> dict[str, Any
         return {"avgs": avgs, "top3": top3, "cur": cur_bar, "avg": cur_avg, "pct": pct}
 
     profiles: dict[str, dict[str, Any]] = {}
-    for s in syms:
-        d = await fetch_candles(s, "H1", limit=180)
+    fetched = await asyncio.gather(*[fetch_candles(s, "H1", limit=180) for s in syms])
+    for s, d in zip(syms, fetched):
         profiles[s] = _build_profile(d["candles"], s)
 
     target = symbol.upper() if symbol.upper() in profiles else "XAUUSD"
@@ -788,8 +779,8 @@ async def compute_cross_market() -> dict[str, Any]:
     series: dict[str, list[float]] = {}
     times_ref: list[int] = []
     strengths = []
-    for s in syms:
-        d = await fetch_candles(s, "H1", limit=180)
+    fetched_all = await asyncio.gather(*[fetch_candles(s, "H1", limit=180) for s in syms])
+    for s, d in zip(syms, fetched_all):
         c = d["candles"]
         closes = [x["close"] for x in c]
         series[s] = closes

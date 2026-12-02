@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { cleanDecimalInput } from '../v7/lib/format';
 import { convertSpotToThaiGold } from '../tlabAnalytics';
 
 interface Props {
@@ -96,7 +97,7 @@ export const ThaiGoldConverter: React.FC<Props> = ({ termData, livePrice, liveQu
             type="number"
             step="0.05"
             value={targetThb}
-            onChange={(e) => { setDirtyThb(true); setTargetThb(e.target.value); }}
+            onChange={(e) => { setDirtyThb(true); setTargetThb(cleanDecimalInput(e.target.value, 2)); }}
           />
         </div>
       </div>

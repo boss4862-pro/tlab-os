@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CandlestickSeries,
   ColorType,
@@ -1000,7 +1000,7 @@ export const ChartZonesPage: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Clean Institutional Price Ladder (BSL / VAH / Asia / POC / VWAP / VAL / SSL — ZERO CME/OI) */}
+          {/* Clean Institutional Price Ladder (BSL / VAH / Asia / POC / VWAP / VAL / SSL — zero raw option data) */}
           <div className="card stack-sm">
             <strong style={{ fontSize: 15 }}>บันไดระดับราคาสำคัญ (เรียงสูง → ต่ำ · ข้อมูล Order Flow &amp; โครงสร้างสด)</strong>
             <div className="grid-4 mono" style={{ fontSize: 12 }}>
