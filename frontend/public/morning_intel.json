@@ -1,14 +1,14 @@
 {
-  "updated_at": "2026-12-02 17:30 น.",
+  "updated_at": "2026-12-02 21:28 น.",
   "has_morning_brief": true,
   "xaudaily": {
     "attribution": "Source: Gold Data Reading · XAU Daily",
     "attribution_url": "https://xaudaily.com/",
-    "generated_at": "2026-12-02 19:13 JST",
+    "generated_at": "2026-12-02 23:13 JST",
     "highlights": [
       {
         "label": "SGE Au99.99 (ทองเซี่ยงไฮ้)",
-        "value": "774.42 CNY/g",
+        "value": "775.36 CNY/g",
         "as_of": "2026-12-02"
       },
       {
@@ -38,8 +38,8 @@
       },
       {
         "label": "FOMC Pricing (2026-12-10)",
-        "value": "ขึ้น 98.6% / คง 1.1% / ลด 0.3%",
-        "as_of": "2026-12-02 06:32"
+        "value": "ขึ้น 98.4% / คง 1.4% / ลด 0.3%",
+        "as_of": "2026-12-02 22:42"
       }
     ]
   },
@@ -223,5 +223,5 @@
   },
   "bias_up_pct": 35,
   "bias_down_pct": 65,
-  "bias_source": "daily_bias"
+  "bias_source": "bias_up_pct"
 }
