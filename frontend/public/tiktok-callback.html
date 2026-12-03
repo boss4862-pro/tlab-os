@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TikTok OAuth Callback — TLAB Creator Studio</title>
+  <style>
+    body{font-family:system-ui,-apple-system,sans-serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6;color:#e5e7eb;background:#070d1f}
+    h1{color:#f4c152} .box{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:24px}
+    pre{background:#020617;padding:14px;border-radius:8px;overflow:auto;word-break:break-all;color:#34e0c8}
+    button{background:#f4c152;color:#070d1f;border:none;padding:10px 18px;border-radius:8px;font-weight:700;cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>TLAB Creator Studio — TikTok Authorization</h1>
+    <p id="status">Reading authorization parameters...</p>
+    <pre id="out"></pre>
+    <button id="copyBtn" style="display:none">Copy Authorization Code</button>
+  </div>
+  <script>
+    const p = new URLSearchParams(window.location.search);
+    const code = p.get('code');
+    const state = p.get('state');
+    const err = p.get('error');
+    const desc = p.get('error_description');
+    const status = document.getElementById('status');
+    const out = document.getElementById('out');
+    const btn = document.getElementById('copyBtn');
+    if (err) {
+      status.textContent = 'Authorization failed: ' + err;
+      out.textContent = desc || err;
+    } else if (code) {
+      status.textContent = 'Authorization code received! Copy this code to complete token exchange:';
+      out.textContent = code;
+      btn.style.display = 'inline-block';
+      btn.onclick = () => { navigator.clipboard.writeText(code); btn.textContent = 'Copied!'; };
+    } else {
+      status.textContent = 'Ready as OAuth Redirect URI for TLAB Creator Studio.';
+      out.textContent = window.location.origin + window.location.pathname;
+    }
+  </script>
+</body>
+</html>
