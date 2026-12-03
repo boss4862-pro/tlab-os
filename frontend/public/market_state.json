@@ -1,56 +1,130 @@
 {
-  "schema": "tlab-market-state-v1",
+  "schema": "tlab-market-state-v2",
+  "pipeline_version": "v4.7",
+  "strategy_version": "TLAB Adaptive v4.0",
   "member_safe": true,
   "date_ict": "2026-12-03",
-  "updated_at_ict": "2026-12-03 07:26 น.",
+  "updated_at_ict": "2026-12-03 13:27 น.",
+  "active_plan_chain": {
+    "pipeline_version": "v4.7",
+    "strategy_version": "TLAB Adaptive v4.0",
+    "date_ict": "2026-12-03",
+    "active_session": "morning",
+    "sessions": {
+      "morning": {
+        "session": "morning",
+        "updated_at_ict": "2026-12-03 07:22",
+        "spot_ref": 3646.29,
+        "headline_hook": "ทองโลกเหวี่ยง $111 ในวันเดียว ก่อนย่อพัก $3,646 เช้าวันพฤหัส... เกมก่อน ISM Services และ NFP วางแผนอย่างไร?",
+        "daily_bias": "โครงสร้าง Range ใต้ H4 EMA50 · ฝั่งลง 55% / ฝั่งขึ้น 45% รอเด้ง Sell $3,652-$3,660 (M15 Confirm) ก่อน ISM 22:00 น.",
+        "prior_plan_status": "",
+        "market_regime_v4": "RANGE_MEAN_REVERT",
+        "bias_up_pct": 45,
+        "bias_down_pct": 55,
+        "invalidation_level": 3672,
+        "short_term_plan": {
+          "timeframe": "H1/M15",
+          "biasUpPct": 45,
+          "biasDownPct": 55,
+          "invalidationLevel": 3672,
+          "summaryThai": "แผนหลักเด้ง Sell โซน $3,652 - $3,660 รอแท่ง M15 ปิดยืนยัน (SL $3,674 / TP $3,635 / $3,620) ยกเลิกเมื่อปิด H1 ยืนเหนือ $3,672 · แผนรองย่อ Buy $3,626 - $3,634 (0.5x M15 Confirm)",
+          "guard": {
+            "buyMode": "CONFIRM_ONLY",
+            "sellMode": "ALLOW"
+          }
+        },
+        "swing_plan": {
+          "timeframe": "H4/D1",
+          "biasUpPct": 45,
+          "biasDownPct": 55,
+          "invalidationLevel": 3580,
+          "summaryThai": "ภาพใหญ่ H4 ยังไร้เทรนด์ก่อน US NFP ศุกร์ 4 ธ.ค. ไม่ไล่กลางกรอบ รอสะสมฐาน $3,585 - $3,600 (ยกเลิกหากปิดวันหลุด $3,580) หรือรอปิด H4 ยืนเหนือ $3,685"
+        },
+        "buy_setup": "Entry $3,626-$3,634 (0.5x M15 Confirm) | SL $3,612 | TP $3,650 / $3,664 (BE +$13)",
+        "sell_setup": "Entry $3,652-$3,660 (M15 Confirm) | SL $3,674 | TP $3,635 / $3,620 / $3,604 (BE +$13)"
+      }
+    },
+    "active_plan": {
+      "session": "morning",
+      "updated_at_ict": "2026-12-03 07:22",
+      "spot_ref": 3646.29,
+      "headline_hook": "ทองโลกเหวี่ยง $111 ในวันเดียว ก่อนย่อพัก $3,646 เช้าวันพฤหัส... เกมก่อน ISM Services และ NFP วางแผนอย่างไร?",
+      "daily_bias": "โครงสร้าง Range ใต้ H4 EMA50 · ฝั่งลง 55% / ฝั่งขึ้น 45% รอเด้ง Sell $3,652-$3,660 (M15 Confirm) ก่อน ISM 22:00 น.",
+      "prior_plan_status": "",
+      "market_regime_v4": "RANGE_MEAN_REVERT",
+      "bias_up_pct": 45,
+      "bias_down_pct": 55,
+      "invalidation_level": 3672,
+      "short_term_plan": {
+        "timeframe": "H1/M15",
+        "biasUpPct": 45,
+        "biasDownPct": 55,
+        "invalidationLevel": 3672,
+        "summaryThai": "แผนหลักเด้ง Sell โซน $3,652 - $3,660 รอแท่ง M15 ปิดยืนยัน (SL $3,674 / TP $3,635 / $3,620) ยกเลิกเมื่อปิด H1 ยืนเหนือ $3,672 · แผนรองย่อ Buy $3,626 - $3,634 (0.5x M15 Confirm)",
+        "guard": {
+          "buyMode": "CONFIRM_ONLY",
+          "sellMode": "ALLOW"
+        }
+      },
+      "swing_plan": {
+        "timeframe": "H4/D1",
+        "biasUpPct": 45,
+        "biasDownPct": 55,
+        "invalidationLevel": 3580,
+        "summaryThai": "ภาพใหญ่ H4 ยังไร้เทรนด์ก่อน US NFP ศุกร์ 4 ธ.ค. ไม่ไล่กลางกรอบ รอสะสมฐาน $3,585 - $3,600 (ยกเลิกหากปิดวันหลุด $3,580) หรือรอปิด H4 ยืนเหนือ $3,685"
+      },
+      "buy_setup": "Entry $3,626-$3,634 (0.5x M15 Confirm) | SL $3,612 | TP $3,650 / $3,664 (BE +$13)",
+      "sell_setup": "Entry $3,652-$3,660 (M15 Confirm) | SL $3,674 | TP $3,635 / $3,620 / $3,604 (BE +$13)"
+    }
+  },
   "thai_gold_decomposer": {
-    "spot_xau_usd": 3645.26,
-    "spot_change_usd": -15.7,
-    "spot_change_pct": -0.43,
-    "usdthb": 34.035,
-    "usdthb_change": 0.025,
-    "bar_sell": 58500,
-    "bar_buy": 58300,
-    "update_date": "02/12/2569",
-    "update_time": "เวลา 16:51 น. (ครั้งที่ 30)",
-    "theoretical_baht": 58677,
-    "local_premium_baht": -177,
-    "spot_driver_baht": -253,
-    "fx_driver_baht": 43,
-    "net_model_move_baht": -210,
+    "spot_xau_usd": 3667.32,
+    "spot_change_usd": 6.36,
+    "spot_change_pct": 0.17,
+    "usdthb": 33.96,
+    "usdthb_change": -0.05,
+    "bar_sell": 58850,
+    "bar_buy": 58650,
+    "update_date": "03/12/2569",
+    "update_time": "เวลา 13:22 น. (ครั้งที่ 21)",
+    "theoretical_baht": 58902,
+    "local_premium_baht": -52,
+    "spot_driver_baht": 102,
+    "fx_driver_baht": -87,
+    "net_model_move_baht": 15,
     "baht_per_10usd": 161,
-    "baht_per_010thb": 172,
-    "primary_driver_th": "ราคาทองโลก XAU/USD เป็นตัวนำหลัก",
+    "baht_per_010thb": 173,
+    "primary_driver_th": "ทองโลกและค่าเงินบาทแกว่งตัวสมดุล",
     "shanghai_cny_g": 785.04,
-    "shanghai_usd_oz": 3666.01,
-    "shanghai_premium_usd": 20.75,
+    "shanghai_usd_oz": 3666.23,
+    "shanghai_premium_usd": -1.09,
     "shanghai_as_of": "2026-12-03",
-    "shanghai_verdict_th": "พรีเมียมบวก → แรงซื้อทองคำกายภาพฝั่งจีน/เอเชียหนุนฐาน"
+    "shanghai_verdict_th": "ราคาทองเซี่ยงไฮ้เกาะใกล้ราคาตลาดโลก (เป็นกลาง)"
   },
   "macro_divergence": {
     "status": "STRUCTURAL_DIVERGENCE",
     "title_th": "ทองคำยืนสูงสวนทางดอกเบี้ยแท้จริง (Structural Bid)",
-    "description_th": "ดอกเบี้ยแท้จริงสหรัฐ 10 ปี (Real Yield) สูงที่ 2.88% แต่ทองคำยังยืนระดับ $3,645 สะท้อนแรงซื้อเชิงโครงสร้างจากธนาคารกลางและความเสี่ยงมหภาค มากกว่าเล่นตามดอกเบี้ยอย่างเดียว",
+    "description_th": "ดอกเบี้ยแท้จริงสหรัฐ 10 ปี (Real Yield) สูงที่ 2.88% แต่ทองคำยังยืนระดับ $3,667 สะท้อนแรงซื้อเชิงโครงสร้างจากธนาคารกลางและความเสี่ยงมหภาค มากกว่าเล่นตามดอกเบี้ยอย่างเดียว",
     "real_yield_10y": 2.88,
     "real_yield_as_of": "2026-12-01",
-    "us10y": 5.06,
+    "us10y": 5.08,
     "breakeven_10y": 2.16,
     "yield_curve_10y2y": 0.21,
     "fed_balance_sheet_trillion": 6.73,
     "vix": 18.37,
-    "gold_silver_ratio": 82.27
+    "gold_silver_ratio": 80.19
   },
   "confluence": {
-    "score": 51,
+    "score": 43,
     "bias": "MIXED",
     "verdict_th": "ฐานข้อมูลยังคานกัน — เน้นรอจังหวะในโซนสำคัญ",
     "factors": [
       {
         "id": "macro",
         "label": "มหภาค FRED (Real Yield · US10Y · VIX · DXY)",
-        "score": 40,
+        "score": 30,
         "signal": "BEARISH",
-        "value": "Real 2.88% · VIX 18.4 · DXY 104.842",
+        "value": "Real 2.88% · VIX 18.4 · DXY 105.054",
         "as_of": "2026-12-01",
         "freshness": "สด/รายวัน"
       },
@@ -75,9 +149,9 @@
       {
         "id": "asia_physical",
         "label": "แรงซื้อทองจริงเอเชีย & พรีเมียมไทย",
-        "score": 72,
-        "signal": "BULLISH",
-        "value": "เซี่ยงไฮ้ +20.8$/oz · พรีเมียมไทย -177 บ.",
+        "score": 48,
+        "signal": "NEUTRAL",
+        "value": "เซี่ยงไฮ้ -1.1$/oz · พรีเมียมไทย -52 บ.",
         "as_of": "2026-12-03",
         "freshness": "รายวัน"
       }
@@ -85,17 +159,17 @@
   },
   "cross_assets": {
     "dxy": {
-      "price": 104.842,
-      "change_pct": 0.11,
-      "change_abs": 0.113,
-      "high": 104.904,
-      "low": 104.598
+      "price": 105.054,
+      "change_pct": 0.2,
+      "change_abs": 0.212,
+      "high": 105.094,
+      "low": 104.84
     },
-    "us10y": 5.06,
+    "us10y": 5.08,
     "vix": 18.37,
-    "silver": 44.31,
-    "gold_silver_ratio": 82.27,
-    "oil_wti": 87.18,
+    "silver": 45.73,
+    "gold_silver_ratio": 80.19,
+    "oil_wti": 86.71,
     "spdr_tonnes": 1031.6
   },
   "morning_summary_safe": "ทองโลกเหวี่ยง $111 ในวันเดียว ก่อนย่อพัก $3,646 เช้าวันพฤหัส... เกมก่อน ISM Services และ NFP วางแผนอย่างไร?",
@@ -139,24 +213,24 @@
     },
     {
       "date_ict": "2026-12-03",
-      "synced_at_ict": "2026-12-03 07:26 น.",
-      "spot_xau": 3645.26,
-      "thai_bar_sell": 58500,
-      "usdthb": 34.035,
-      "local_premium_baht": -177,
-      "shanghai_premium_usd": 20.75,
-      "dxy": 104.84,
-      "us10y": 5.06,
+      "synced_at_ict": "2026-12-03 13:27 น.",
+      "spot_xau": 3667.32,
+      "thai_bar_sell": 58850,
+      "usdthb": 33.96,
+      "local_premium_baht": -52,
+      "shanghai_premium_usd": -1.09,
+      "dxy": 105.05,
+      "us10y": 5.08,
       "real_yield_10y": 2.88,
       "vix": 18.37,
-      "gold_silver_ratio": 82.27,
+      "gold_silver_ratio": 80.19,
       "cot_net": 101411,
       "spdr_tonnes": 1031.6,
-      "confluence_score": 51,
+      "confluence_score": 43,
       "morning_bias": "ขึ้น 45% / ลง 55%"
     }
   ],
-  "share_summary_th": "สรุปสถานะทองคำ Trade Like a Boss (2026-12-03)\nทองโลก Spot: $3,645.26 (-15.7$) | ทองแท่งไทย 96.5%: 58,500 บาท\nตัวแยกแรงขับวันนี้: ทองโลก -253 บ. | เงินบาท +43 บ. (ราคาทองโลก XAU/USD เป็นตัวนำหลัก)\nคะแนนสอดคล้อง 4 ฐานข้อมูล: 51/100 (ฐานข้อมูลยังคานกัน — เน้นรอจังหวะในโซนสำคัญ)\nเช็กแผนและคำนวณ Lot ฟรี: https://boss4862-pro.github.io/tlab-os/?utm_source=share_card\nข้อมูลเพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำการลงทุน",
+  "share_summary_th": "สรุปสถานะทองคำ Trade Like a Boss (2026-12-03)\nทองโลก Spot: $3,667.32 (+6.4$) | ทองแท่งไทย 96.5%: 58,850 บาท\nตัวแยกแรงขับวันนี้: ทองโลก +102 บ. | เงินบาท -87 บ. (ทองโลกและค่าเงินบาทแกว่งตัวสมดุล)\nคะแนนสอดคล้อง 4 ฐานข้อมูล: 43/100 (ฐานข้อมูลยังคานกัน — เน้นรอจังหวะในโซนสำคัญ)\nเช็กแผนและคำนวณ Lot ฟรี: https://boss4862-pro.github.io/tlab-os/?utm_source=share_card\nข้อมูลเพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำการลงทุน",
   "sources": [
     "Federal Reserve Economic Data (FRED Official CSV/API)",
     "Official CFTC Commitments of Traders (COT)",

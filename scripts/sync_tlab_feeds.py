@@ -42,6 +42,12 @@ MORNING_ANALYSIS_CANDIDATES = [
     Path(r"C:\Users\boss-\Projects\Trade-Like-a-Boss\cloud-automation\handoff\latest.json"),
     Path(r"C:\Users\boss-\Projects\Trade-Like-a-Boss\cloud-automation\handoff\market_snapshot_latest.json"),
 ]
+ACTIVE_PLAN_CHAIN_PATH = Path(r"C:\Users\boss-\Projects\Trade-Like-a-Boss\cloud-automation\handoff\active_plan_latest.json")
+SESSION_HANDOFF_PATHS = {
+    "morning": Path(r"C:\Users\boss-\Projects\Trade-Like-a-Boss\cloud-automation\handoff\latest.json"),
+    "london": Path(r"C:\Users\boss-\Projects\Trade-Like-a-Boss\cloud-automation\handoff\latest_london.json"),
+    "postnews": Path(r"C:\Users\boss-\Projects\Trade-Like-a-Boss\cloud-automation\handoff\latest_postnews.json"),
+}
 
 FRED_SERIES = {
     "fed_rate": ("DFF", "Federal Funds Effective Rate", "%"),
@@ -900,11 +906,77 @@ def build_unified_market_state(
         f"ข้อมูลเพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำการลงทุน"
     )
 
+    # 4.5) Member-safe Active Plan Chain (Morning -> London -> Post-News, v4.7 Adaptive v4.0)
+    active_plan_chain: dict[str, Any] = {
+        "pipeline_version": "v4.7",
+        "strategy_version": "TLAB Adaptive v4.0",
+        "date_ict": date_ict,
+        "active_session": "morning",
+        "sessions": {},
+    }
+
+    def _safe_plan_node(raw_node: dict[str, Any], sess: str) -> dict[str, Any]:
+        ana = raw_node.get("analysis") if isinstance(raw_node.get("analysis"), dict) else raw_node
+        return {
+            "session": sess,
+            "updated_at_ict": raw_node.get("updatedAtICT") or raw_node.get("generatedAtICT") or "",
+            "spot_ref": raw_node.get("spotLive") or (raw_node.get("snapshot") or {}).get("spotLive"),
+            "headline_hook": _sanitize_public_text(ana.get("headlineHook") or ""),
+            "daily_bias": _sanitize_public_text(ana.get("dailyBias") or ""),
+            "prior_plan_status": _sanitize_public_text(
+                raw_node.get("priorPlanStatus") or raw_node.get("morningPlanStatus") or ana.get("morningPlanStatus") or ""
+            ),
+            "market_regime_v4": (
+                ana.get("marketRegimeV4", {}).get("regime")
+                if isinstance(ana.get("marketRegimeV4"), dict)
+                else ana.get("marketRegimeV4")
+            ),
+            "bias_up_pct": ana.get("biasUpPct"),
+            "bias_down_pct": ana.get("biasDownPct"),
+            "invalidation_level": ana.get("invalidationLevel"),
+            "short_term_plan": ana.get("shortTermPlan"),
+            "swing_plan": ana.get("swingPlan"),
+            "buy_setup": _strip_internal_tags(ana.get("buySetup") or ""),
+            "sell_setup": _strip_internal_tags(ana.get("sellSetup") or ""),
+        }
+
+    if ACTIVE_PLAN_CHAIN_PATH.exists():
+        try:
+            ap = json.loads(ACTIVE_PLAN_CHAIN_PATH.read_text(encoding="utf-8-sig"))
+            if isinstance(ap, dict) and ap.get("dateICT") == date_ict:
+                active_plan_chain["active_session"] = ap.get("activeSession") or "morning"
+                for sk, sv in (ap.get("sessions") or {}).items():
+                    if isinstance(sv, dict):
+                        active_plan_chain["sessions"][sk] = _safe_plan_node(sv, sk)
+        except Exception as exc:
+            print(f"Warn: active_plan_latest load skipped ({exc})")
+
+    if not active_plan_chain["sessions"]:
+        for sk in ("morning", "london", "postnews"):
+            p = SESSION_HANDOFF_PATHS[sk]
+            if not p.exists():
+                continue
+            try:
+                doc = json.loads(p.read_text(encoding="utf-8-sig"))
+                d_ict = doc.get("dateICT") or (doc.get("snapshot") or {}).get("dateICT") or (doc.get("handoff") or {}).get("dateICT")
+                if d_ict == date_ict:
+                    active_plan_chain["sessions"][sk] = _safe_plan_node(doc, sk)
+                    active_plan_chain["active_session"] = sk
+            except Exception:
+                pass
+
+    if active_plan_chain["sessions"]:
+        cur_s = active_plan_chain["active_session"]
+        active_plan_chain["active_plan"] = active_plan_chain["sessions"].get(cur_s) or next(reversed(active_plan_chain["sessions"].values()))
+
     state_payload = {
-        "schema": "tlab-market-state-v1",
+        "schema": "tlab-market-state-v2",
+        "pipeline_version": "v4.7",
+        "strategy_version": "TLAB Adaptive v4.0",
         "member_safe": True,
         "date_ict": date_ict,
         "updated_at_ict": updated_ict,
+        "active_plan_chain": active_plan_chain,
         "thai_gold_decomposer": thai_gold_decomposer,
         "macro_divergence": macro_divergence,
         "confluence": confluence,
