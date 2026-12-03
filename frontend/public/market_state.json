@@ -9,30 +9,127 @@
     "pipeline_version": "v4.7",
     "strategy_version": "TLAB Adaptive v4.0",
     "date_ict": "2026-12-03",
-    "active_session": "morning",
-    "sessions": {}
+    "active_session": "postnews",
+    "sessions": {
+      "london": {
+        "session": "london",
+        "updated_at_ict": "2026-12-03 14:39",
+        "spot_ref": 3662.57,
+        "headline_hook": "ทองโลกดีดทะลุ $3,686 ดันทองแท่งพุ่งแตะ 59,200... ปรับแผนรอบบ่ายก่อนเปิดลอนดอน",
+        "daily_bias": "แผนเช้าเป็นโมฆะ หลังราคาผ่าน $3,672 และโมเมนตัมรายชั่วโมงพลิกขึ้น ให้น้ำหนักฝั่งขึ้น 60% / ฝั่งลง 40% รอย่อ Buy $3,652-$3,659",
+        "prior_plan_status": "",
+        "market_regime_v4": "RANGE_MEAN_REVERT",
+        "bias_up_pct": 60,
+        "bias_down_pct": 40,
+        "invalidation_level": 3645,
+        "short_term_plan": {
+          "timeframe": "H1/M15",
+          "biasUpPct": 60,
+          "biasDownPct": 40,
+          "invalidationLevel": 3645,
+          "summaryThai": "แผนเช้าเป็นโมฆะหลังราคาทะลุ $3,672 ขึ้นแตะ $3,686 ปรับแผนเป็นรอย่อ Buy โซน $3,652-$3,659 (รอแท่ง 15 นาทียืนยัน) จุดเปลี่ยนหน้า $3,645",
+          "guard": {
+            "buyMode": "ALLOW",
+            "sellMode": "ALLOW"
+          }
+        },
+        "swing_plan": {
+          "timeframe": "H4/D1",
+          "biasUpPct": 50,
+          "biasDownPct": 50,
+          "invalidationLevel": 3600,
+          "summaryThai": "ระยะ 2-5 วันยังแกว่งตัวในกรอบใหญ่รอตัวเลขจ้างงานสหรัฐฯ คืนวันศุกร์ โซนรับกลางอยู่แถว $3,600-$3,615 หากปิด 4 ชั่วโมงยืนเหนือ $3,690 ได้จึงลุ้นกลับเป็นขาขึ้นรอบใหม่"
+        },
+        "buy_setup": "Entry $3,652-$3,659 (M15 Confirm) | SL $3,638 | TP $3,676 / $3,688 / $3,705 (BE +$15)",
+        "sell_setup": "Entry $3,682-$3,688 (0.5x M15 Confirm) | SL $3,702 | TP $3,664 / $3,650 (BE +$15)"
+      },
+      "postnews": {
+        "session": "postnews",
+        "updated_at_ict": "2026-12-03 21:23",
+        "spot_ref": 3740.66,
+        "headline_hook": "เคลมว่างงานสหรัฐฯ ดิ่ง 181K ต่ำสุดรอบหลายสิบปี... แต่ทำไมทองพุ่งสวนทะลุ $3,724?",
+        "daily_bias": "แผนรอบลอนดอนเป็นโมฆะ (ทะลุเป้าครบและผ่าน $3,687) · ปรับแผนสั้นฝั่งขึ้น 65% / ฝั่งลง 35%",
+        "prior_plan_status": "แผนรอบก่อนหน้าเป็นโมฆะ",
+        "market_regime_v4": "SHORT_LONG_SQUEEZE",
+        "bias_up_pct": 65,
+        "bias_down_pct": 35,
+        "invalidation_level": 3687,
+        "short_term_plan": {
+          "timeframe": "H1/M15",
+          "biasUpPct": 65,
+          "biasDownPct": 35,
+          "invalidationLevel": 3687,
+          "summaryThai": "ราคาดีดทะลุ $3,705 ขึ้นมาที่ $3,724 สวนทางตัวเลข Jobless Claims แกร่ง จึงเน้นรอย่อ Buy โซน $3,695-$3,705 โดยรอแท่ง M15 ยืนยันหลังพ้นข่าว ISM Services 22:30 น. จุดเปลี่ยนหน้าที่ $3,687",
+          "guard": {
+            "buyMode": "ALLOW",
+            "sellMode": "WAIT"
+          }
+        },
+        "swing_plan": {
+          "timeframe": "H4/D1",
+          "biasUpPct": 55,
+          "biasDownPct": 45,
+          "invalidationLevel": 3648,
+          "summaryThai": "การปิดยืนเหนือ $3,687 พลิกโครงสร้าง H4 เป็นขาขึ้นระยะกลาง ให้น้ำหนักขึ้น 55% โดยมีแนวต้านถัดไปที่ $3,755-$3,780 และจุดเปลี่ยนหน้าอยู่ที่ H4 EMA50 แถว $3,648"
+        },
+        "buy_setup": "Entry $3,695-$3,705 | SL $3,680 | TP $3,742 / $3,758 / $3,778 (BE +$16)",
+        "sell_setup": "WATCH_ONLY (ไม่เข้าเงื่อนไข)"
+      }
+    },
+    "active_plan": {
+      "session": "postnews",
+      "updated_at_ict": "2026-12-03 21:23",
+      "spot_ref": 3740.66,
+      "headline_hook": "เคลมว่างงานสหรัฐฯ ดิ่ง 181K ต่ำสุดรอบหลายสิบปี... แต่ทำไมทองพุ่งสวนทะลุ $3,724?",
+      "daily_bias": "แผนรอบลอนดอนเป็นโมฆะ (ทะลุเป้าครบและผ่าน $3,687) · ปรับแผนสั้นฝั่งขึ้น 65% / ฝั่งลง 35%",
+      "prior_plan_status": "แผนรอบก่อนหน้าเป็นโมฆะ",
+      "market_regime_v4": "SHORT_LONG_SQUEEZE",
+      "bias_up_pct": 65,
+      "bias_down_pct": 35,
+      "invalidation_level": 3687,
+      "short_term_plan": {
+        "timeframe": "H1/M15",
+        "biasUpPct": 65,
+        "biasDownPct": 35,
+        "invalidationLevel": 3687,
+        "summaryThai": "ราคาดีดทะลุ $3,705 ขึ้นมาที่ $3,724 สวนทางตัวเลข Jobless Claims แกร่ง จึงเน้นรอย่อ Buy โซน $3,695-$3,705 โดยรอแท่ง M15 ยืนยันหลังพ้นข่าว ISM Services 22:30 น. จุดเปลี่ยนหน้าที่ $3,687",
+        "guard": {
+          "buyMode": "ALLOW",
+          "sellMode": "WAIT"
+        }
+      },
+      "swing_plan": {
+        "timeframe": "H4/D1",
+        "biasUpPct": 55,
+        "biasDownPct": 45,
+        "invalidationLevel": 3648,
+        "summaryThai": "การปิดยืนเหนือ $3,687 พลิกโครงสร้าง H4 เป็นขาขึ้นระยะกลาง ให้น้ำหนักขึ้น 55% โดยมีแนวต้านถัดไปที่ $3,755-$3,780 และจุดเปลี่ยนหน้าอยู่ที่ H4 EMA50 แถว $3,648"
+      },
+      "buy_setup": "Entry $3,695-$3,705 | SL $3,680 | TP $3,742 / $3,758 / $3,778 (BE +$16)",
+      "sell_setup": "WATCH_ONLY (ไม่เข้าเงื่อนไข)"
+    }
   },
   "thai_gold_decomposer": {
-    "spot_xau_usd": 3764.83,
-    "spot_change_usd": 103.87,
-    "spot_change_pct": 2.84,
-    "usdthb": 33.816,
-    "usdthb_change": -0.194,
+    "spot_xau_usd": 3764.51,
+    "spot_change_usd": 103.56,
+    "spot_change_pct": 2.83,
+    "usdthb": 33.8,
+    "usdthb_change": -0.21,
     "bar_sell": 59550,
     "bar_buy": 59350,
     "update_date": "03/12/2569",
     "update_time": "เวลา 17:24 น. (ครั้งที่ 57)",
-    "theoretical_baht": 60212,
-    "local_premium_baht": -662,
-    "spot_driver_baht": 1661,
-    "fx_driver_baht": -345,
-    "net_model_move_baht": 1316,
+    "theoretical_baht": 60178,
+    "local_premium_baht": -628,
+    "spot_driver_baht": 1655,
+    "fx_driver_baht": -374,
+    "net_model_move_baht": 1281,
     "baht_per_10usd": 160,
     "baht_per_010thb": 178,
     "primary_driver_th": "ราคาทองโลก XAU/USD เป็นตัวนำหลัก",
     "shanghai_cny_g": 791.62,
     "shanghai_usd_oz": 3697.52,
-    "shanghai_premium_usd": -67.31,
+    "shanghai_premium_usd": -66.99,
     "shanghai_as_of": "2026-12-03",
     "shanghai_verdict_th": "พรีเมียมติดลบ → แรงซื้อทองจริงฝั่งจีนยังชะลอ"
   },
@@ -86,7 +183,7 @@
         "label": "แรงซื้อทองจริงเอเชีย & พรีเมียมไทย",
         "score": 35,
         "signal": "BEARISH",
-        "value": "เซี่ยงไฮ้ -67.3$/oz · พรีเมียมไทย -662 บ.",
+        "value": "เซี่ยงไฮ้ -67.0$/oz · พรีเมียมไทย -628 บ.",
         "as_of": "2026-12-03",
         "freshness": "รายวัน"
       }
@@ -149,11 +246,11 @@
     {
       "date_ict": "2026-12-03",
       "synced_at_ict": "2026-12-03 22:02 น.",
-      "spot_xau": 3764.83,
+      "spot_xau": 3764.51,
       "thai_bar_sell": 59550,
-      "usdthb": 33.816,
-      "local_premium_baht": -662,
-      "shanghai_premium_usd": -67.31,
+      "usdthb": 33.8,
+      "local_premium_baht": -628,
+      "shanghai_premium_usd": -66.99,
       "dxy": 105.01,
       "us10y": 5.06,
       "real_yield_10y": 2.88,
@@ -165,7 +262,7 @@
       "morning_bias": "ขึ้น 45% / ลง 55%"
     }
   ],
-  "share_summary_th": "สรุปสถานะทองคำ Trade Like a Boss (2026-12-03)\nทองโลก Spot: $3,764.83 (+103.9$) | ทองแท่งไทย 96.5%: 59,550 บาท\nตัวแยกแรงขับวันนี้: ทองโลก +1,661 บ. | เงินบาท -345 บ. (ราคาทองโลก XAU/USD เป็นตัวนำหลัก)\nคะแนนสอดคล้อง 4 ฐานข้อมูล: 40/100 (ฐานข้อมูลยังคานกัน — เน้นรอจังหวะในโซนสำคัญ)\nเช็กแผนและคำนวณ Lot ฟรี: https://boss4862-pro.github.io/tlab-os/?utm_source=share_card\nข้อมูลเพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำการลงทุน",
+  "share_summary_th": "สรุปสถานะทองคำ Trade Like a Boss (2026-12-03)\nทองโลก Spot: $3,764.51 (+103.6$) | ทองแท่งไทย 96.5%: 59,550 บาท\nตัวแยกแรงขับวันนี้: ทองโลก +1,655 บ. | เงินบาท -374 บ. (ราคาทองโลก XAU/USD เป็นตัวนำหลัก)\nคะแนนสอดคล้อง 4 ฐานข้อมูล: 40/100 (ฐานข้อมูลยังคานกัน — เน้นรอจังหวะในโซนสำคัญ)\nเช็กแผนและคำนวณ Lot ฟรี: https://boss4862-pro.github.io/tlab-os/?utm_source=share_card\nข้อมูลเพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำการลงทุน",
   "sources": [
     "Federal Reserve Economic Data (FRED Official CSV/API)",
     "Official CFTC Commitments of Traders (COT)",
