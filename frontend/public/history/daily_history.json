@@ -1,7 +1,7 @@
 {
   "schema": "tlab-daily-history-v1",
   "timezone": "Asia/Bangkok",
-  "updated_at_ict": "2026-12-04 18:33 น.",
+  "updated_at_ict": "2026-12-04 21:46 น.",
   "total_days": 4,
   "days": [
     {
@@ -60,20 +60,20 @@
     },
     {
       "date_ict": "2026-12-04",
-      "synced_at_ict": "2026-12-04 18:33 น.",
-      "spot_xau": 3655.68,
+      "synced_at_ict": "2026-12-04 21:46 น.",
+      "spot_xau": 3727.2,
       "thai_bar_sell": 58850,
-      "usdthb": 34.052,
-      "local_premium_baht": -24,
-      "shanghai_premium_usd": 99.7,
-      "dxy": 105.21,
-      "us10y": 5.08,
+      "usdthb": 33.95,
+      "local_premium_baht": -996,
+      "shanghai_premium_usd": -69.66,
+      "dxy": 104.84,
+      "us10y": 5.01,
       "real_yield_10y": 2.91,
-      "vix": 20.14,
-      "gold_silver_ratio": 83.66,
+      "vix": 20.06,
+      "gold_silver_ratio": 82.19,
       "cot_net": 101411,
       "spdr_tonnes": 1029.9,
-      "confluence_score": 51,
+      "confluence_score": 46,
       "morning_bias": "ขึ้น 45% / ลง 55%"
     }
   ]
