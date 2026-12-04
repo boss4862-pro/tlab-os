@@ -615,6 +615,142 @@ def _sanitize_public_text(text: str) -> str:
     return s
 
 
+
+def fetch_order_flow_and_polymarket(spot_ref: float) -> dict[str, Any]:
+    """Fetch 24/7 perpetual gold orderbook walls (Hyperliquid) & Polymarket Fed probabilities (100% member-safe, 0 API key)."""
+    out: dict[str, Any] = {
+        "ok": False,
+        "perp_venue": "Hyperliquid",
+        "perp_price": None,
+        "futures_active_value_usd": None,
+        "funding_rate_8h_pct": None,
+        "bid_ask_wall_ratio": None,
+        "bid_liquidity_walls": [],
+        "ask_liquidity_walls": [],
+        "polymarket_fed": [],
+    }
+    with httpx.Client(timeout=10.0, headers=HEADERS) as client:
+        try:
+            r_meta = client.post("https://api.hyperliquid.xyz/info", json={"type": "metaAndAssetCtxs", "dex": "xyz"})
+            r_b4 = client.post("https://api.hyperliquid.xyz/info", json={"type": "l2Book", "coin": "xyz:GOLD", "nSigFigs": 4})
+            r_b3 = client.post("https://api.hyperliquid.xyz/info", json={"type": "l2Book", "coin": "xyz:GOLD", "nSigFigs": 3})
+            if r_meta.status_code == 200:
+                mc = r_meta.json()
+                univ = (mc[0] or {}).get("universe") or []
+                ctxs = mc[1] or []
+                g_idx = next((i for i, u in enumerate(univ) if str(u.get("name") or "").endswith("GOLD")), -1)
+                if 0 <= g_idx < len(ctxs):
+                    ctx = ctxs[g_idx]
+                    px = float(ctx.get("midPx") or ctx.get("markPx") or ctx.get("oraclePx") or 0)
+                    if 1000 < px < 10000 and (spot_ref <= 0 or abs(px - spot_ref) / spot_ref <= 0.06):
+                        out["ok"] = True
+                        out["perp_price"] = round(px, 2)
+                        contracts = float(ctx.get("openInterest") or 0)
+                        out["futures_active_value_usd"] = round(contracts * px) if contracts > 0 else None
+                        if ctx.get("funding") is not None:
+                            out["funding_rate_8h_pct"] = round(float(ctx["funding"]) * 8 * 100, 4)
+
+                        b4 = r_b4.json() if r_b4.status_code == 200 else {}
+                        b3 = r_b3.json() if r_b3.status_code == 200 else {}
+
+                        def _walls(s_idx: int) -> list[dict[str, Any]]:
+                            near_lvls = ((b4.get("levels") or [[], []])[s_idx]) or []
+                            deep_lvls = ((b3.get("levels") or [[], []])[s_idx]) or []
+                            buckets: dict[int, float] = defaultdict(float)
+                            n_min, n_max = 1e9, -1e9
+                            for lv in near_lvls:
+                                lpx, lsz = float(lv.get("px") or 0), float(lv.get("sz") or 0)
+                                if lpx > 0 and lsz > 0:
+                                    n_min, n_max = min(n_min, lpx), max(n_max, lpx)
+                                    buckets[int(lpx // 5) * 5] += lsz
+                            rows: list[dict[str, Any]] = []
+                            for bpx, bsz in buckets.items():
+                                if s_idx == 0 and bpx > px:
+                                    continue
+                                if s_idx == 1 and bpx < px - 5:
+                                    continue
+                                rows.append({"price": bpx, "size_oz": round(bsz, 2), "notional_usd": round(bpx * bsz)})
+                            for lv in deep_lvls:
+                                lpx, lsz = float(lv.get("px") or 0), float(lv.get("sz") or 0)
+                                if lpx <= 0 or lsz <= 0:
+                                    continue
+                                if n_min <= n_max and (n_min - 5) <= lpx <= (n_max + 5):
+                                    continue
+                                if abs(lpx - px) / px > 0.045:
+                                    continue
+                                rows.append({"price": round(lpx, 2), "size_oz": round(lsz, 2), "notional_usd": round(lpx * lsz)})
+                            rows.sort(key=lambda x: x["notional_usd"], reverse=True)
+                            return rows[:3]
+
+                        bids = _walls(0)
+                        asks = _walls(1)
+                        out["bid_liquidity_walls"] = bids
+                        out["ask_liquidity_walls"] = asks
+                        b_sum = sum(x["notional_usd"] for x in bids)
+                        a_sum = sum(x["notional_usd"] for x in asks)
+                        out["bid_ask_wall_ratio"] = round(b_sum / a_sum, 2) if a_sum > 0 else None
+        except Exception as exc:
+            print(f"Warn: Hyperliquid order flow fetch skipped ({exc})")
+
+        try:
+            r_pm = client.get("https://gamma-api.polymarket.com/public-search", params={"q": "Fed decision"})
+            if r_pm.status_code == 200:
+                events = (r_pm.json() or {}).get("events") or []
+                pm_out = []
+                for ev in events:
+                    if ev.get("closed") or "fed" not in str(ev.get("title") or "").lower():
+                        continue
+                    hike_pct = cut_pct = hold_pct = 0.0
+                    outcomes = []
+                    for m in (ev.get("markets") or []):
+                        prob = None
+                        op = m.get("outcomePrices")
+                        if isinstance(op, str):
+                            try:
+                                prob = float(json.loads(op)[0])
+                            except Exception:
+                                pass
+                        if prob is None and m.get("lastTradePrice") is not None:
+                            prob = float(m["lastTradePrice"])
+                        if prob is None:
+                            continue
+                        pct = round(prob * 100, 2)
+                        q = str(m.get("question") or m.get("groupItemTitle") or "")
+                        ql = q.lower()
+                        act = "HOLD" if ("no change" in ql or "unchanged" in ql) else ("CUT" if ("decrease" in ql or "cut" in ql) else ("HIKE" if ("increase" in ql or "hike" in ql) else "OTHER"))
+                        if act == "HIKE":
+                            hike_pct += pct
+                        elif act == "CUT":
+                            cut_pct += pct
+                        elif act == "HOLD":
+                            hold_pct += pct
+                        outcomes.append({
+                            "label": str(m.get("groupItemTitle") or q),
+                            "action": act,
+                            "last_traded_pct": pct,
+                        })
+                    outcomes.sort(key=lambda x: x["last_traded_pct"], reverse=True)
+                    if outcomes:
+                        dom = max(
+                            [("HIKE", round(hike_pct, 2), "ขึ้นดอกเบี้ย"), ("HOLD", round(hold_pct, 2), "คงดอกเบี้ย"), ("CUT", round(cut_pct, 2), "ลดดอกเบี้ย")],
+                            key=lambda t: t[1],
+                        )
+                        pm_out.append({
+                            "title": ev.get("title"),
+                            "total_volume_usd": round(float(ev.get("volume") or 0)),
+                            "dominant_action": dom[0],
+                            "dominant_action_th": dom[2],
+                            "dominant_pct": dom[1],
+                            "outcomes": outcomes[:3],
+                        })
+                    if len(pm_out) >= 2:
+                        break
+                out["polymarket_fed"] = pm_out
+        except Exception as exc:
+            print(f"Warn: Polymarket Fed fetch skipped ({exc})")
+    return out
+
+
 def build_unified_market_state(
     macro_snap: dict[str, Any],
     morning_snap: dict[str, Any],
@@ -908,8 +1044,8 @@ def build_unified_market_state(
 
     # 4.5) Member-safe Active Plan Chain (Morning -> London -> Post-News, v4.7 Adaptive v4.0)
     active_plan_chain: dict[str, Any] = {
-        "pipeline_version": "v4.7",
-        "strategy_version": "TLAB Adaptive v4.0",
+        "pipeline_version": "v4.9",
+        "strategy_version": "TLAB Adaptive v4.2",
         "date_ict": date_ict,
         "active_session": "morning",
         "sessions": {},
@@ -980,6 +1116,7 @@ def build_unified_market_state(
         "thai_gold_decomposer": thai_gold_decomposer,
         "macro_divergence": macro_divergence,
         "confluence": confluence,
+        "order_flow_intel": fetch_order_flow_and_polymarket(spot),
         "cross_assets": {
             "dxy": dxy_node,
             "us10y": round(us10y_val, 2),
