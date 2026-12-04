@@ -1,6 +1,6 @@
 {
   "source": "FRED Official Public CSV",
-  "updated_at": "2026-12-05 00:54 น.",
+  "updated_at": "2026-12-05 06:37 น.",
   "series": {
     "fed_rate": {
       "series_id": "DFF",
@@ -9,37 +9,37 @@
       "value": 3.89,
       "prev_value": 3.89,
       "delta": 0.0,
-      "date": "2026-12-02",
+      "date": "2026-12-03",
       "is_live": true
     },
     "us10y": {
       "series_id": "DGS10",
       "label": "US 10-Year Treasury Yield",
       "unit": "%",
-      "value": 5.07,
-      "prev_value": 5.06,
+      "value": 5.08,
+      "prev_value": 5.07,
       "delta": 0.01,
-      "date": "2026-12-02",
+      "date": "2026-12-03",
       "is_live": true
     },
     "real_yield_10y": {
       "series_id": "DFII10",
       "label": "US 10-Year Real TIPS Yield",
       "unit": "%",
-      "value": 2.91,
-      "prev_value": 2.88,
-      "delta": 0.03,
-      "date": "2026-12-02",
+      "value": 2.95,
+      "prev_value": 2.91,
+      "delta": 0.04,
+      "date": "2026-12-03",
       "is_live": true
     },
     "breakeven_10y": {
       "series_id": "T10YIE",
       "label": "10-Year Breakeven Inflation",
       "unit": "%",
-      "value": 2.13,
-      "prev_value": 2.16,
-      "delta": -0.03,
-      "date": "2026-12-03",
+      "value": 2.11,
+      "prev_value": 2.13,
+      "delta": -0.02,
+      "date": "2026-12-04",
       "is_live": true
     },
     "yield_curve_10y2y": {
@@ -47,9 +47,9 @@
       "label": "US 10Y-2Y Yield Spread",
       "unit": "%",
       "value": 0.22,
-      "prev_value": 0.21,
-      "delta": 0.01,
-      "date": "2026-12-03",
+      "prev_value": 0.22,
+      "delta": 0.0,
+      "date": "2026-12-04",
       "is_live": true
     },
     "dxy_broad": {
