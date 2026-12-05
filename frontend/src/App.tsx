@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { apiGet, connectLiveQuotes, subscribeConnectionMode, type ConnectionMode } from './api';
+import { subscribeFeedChanges } from './lib/feeds';
 import { useAuth } from './auth';
 import { getActiveFirewallConfig, getBrokerOffset } from './cloudFallback';
 import { ChartZonesPage } from './components/ChartZonesPage';
@@ -14,6 +15,7 @@ import type { PageKey } from './v7/nav';
 import { BottomNav, Ticker, TopBar } from './v7/components/AppChrome';
 import { HomePage, LabPage, MapPage, PlanPage, ThaiPage } from './v7/pages';
 import './v7/v7.css';
+import './v8/v8.css';
 
 class PageErrorBoundary extends React.Component<
   { children: React.ReactNode; onReset: () => void },
@@ -75,6 +77,18 @@ function Shell() {
     return stop;
   }, []);
 
+  // Time of the last real XAU/USD price change (shown when the market is closed or the feed is not live).
+  const lastPx = useRef<number | null>(null);
+  const [lastTickAt, setLastTickAt] = useState<number | null>(null);
+  const xauPrice = quotes.XAUUSD?.price;
+  useEffect(() => {
+    if (typeof xauPrice !== 'number' || !Number.isFinite(xauPrice)) return;
+    if (lastPx.current !== xauPrice) {
+      lastPx.current = xauPrice;
+      setLastTickAt(Date.now());
+    }
+  }, [xauPrice]);
+
   const loadTerminal = (sym = symbol, tf = timeframe, silent = false) => {
     if (!silent) setLoading(true);
     const offset = getBrokerOffset();
@@ -92,7 +106,17 @@ function Shell() {
   useEffect(() => {
     loadTerminal(symbol, timeframe, false);
     const autoTimer = setInterval(() => loadTerminal(symbol, timeframe, true), 60000);
-    return () => clearInterval(autoTimer);
+    // A new plan round or feed in Supabase refreshes the page data at once (Realtime).
+    let pending: number | undefined;
+    const off = subscribeFeedChanges(() => {
+      window.clearTimeout(pending);
+      pending = window.setTimeout(() => loadTerminal(symbol, timeframe, true), 800);
+    });
+    return () => {
+      clearInterval(autoTimer);
+      window.clearTimeout(pending);
+      off();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol, timeframe]);
 
@@ -117,8 +141,9 @@ function Shell() {
         onRefresh={() => loadTerminal()}
         loading={loading}
         connMode={connMode}
+        lastTickAt={lastTickAt}
       />
-      <Ticker quote={xau} termData={termData} showKillzone={persona === 'xau'} />
+      <Ticker quote={xau} termData={termData} />
 
       <main className="v7-main">
         <PageErrorBoundary key={`${page}-${persona}`} onReset={() => loadTerminal()}>
@@ -154,6 +179,7 @@ function Shell() {
               <ToolsPortfolioPage
                 symbol={symbol}
                 livePrice={quotes[symbol]?.price ?? quotes.XAUUSD?.price}
+                liveQuote={quotes.XAUUSD}
                 termData={termData}
                 onFirewallUpdated={() => loadTerminal(symbol, timeframe, true)}
                 onOpenVoice={() => setVoiceOpenSignal((v) => v + 1)}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { loadPublicFeed } from '../lib/feeds';
+import { loadPublicFeed, subscribeFeedChanges } from '../lib/feeds';
 
 export type FeedSource = 'static' | 'none';
 
@@ -27,9 +27,14 @@ export function useFeed<T>(file: string, refreshMs = 60_000) {
     };
     run();
     const t = setInterval(run, refreshMs);
+    const key = file.replace(/^.*\//, '').replace(/\.json$/, '');
+    const off = subscribeFeedChanges((c) => {
+      if ((c.table === 'market_feeds' && c.key === key) || (c.table === 'trade_plans' && (key === 'morning_intel' || key === 'market_state'))) run();
+    });
     return () => {
       stop = true;
       clearInterval(t);
+      off();
     };
   }, [file, refreshMs]);
 

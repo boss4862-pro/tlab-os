@@ -41,12 +41,12 @@ function write(key: string, value: string) {
 const Ctx = createContext<Prefs | null>(null);
 
 export function PrefsProvider({ children }: { children: React.ReactNode }) {
-  // Defaults: Clean Editorial Finance · light · Thai bar-gold persona
-  const [visual, setVisualState] = useState<Visual>(() => read<Visual>(K_VISUAL, ['editorial', 'terminal'], 'editorial'));
-  const [theme, setThemeState] = useState<Theme>(() => read<Theme>(K_THEME, ['light', 'dark'], 'light'));
+  // v8: one Minimal Premium visual. Defaults: dark (Obsidian) and the Thai bar-gold persona.
+  const visual: Visual = 'editorial';
+  const [theme, setThemeState] = useState<Theme>(() => read<Theme>(K_THEME, ['light', 'dark'], 'dark'));
   const [persona, setPersonaState] = useState<Persona>(() => read<Persona>(K_PERSONA, ['thai', 'xau'], 'thai'));
 
-  const effectiveTheme: Theme = visual === 'terminal' ? 'dark' : theme;
+  const effectiveTheme: Theme = theme;
 
   useEffect(() => {
     const root = document.documentElement;
@@ -54,12 +54,12 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     root.setAttribute('data-theme', effectiveTheme);
     root.setAttribute('data-persona', persona);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', visual === 'terminal' ? '#050608' : effectiveTheme === 'dark' ? '#0f1012' : '#f7f7f4');
+    if (meta) meta.setAttribute('content', effectiveTheme === 'dark' ? '#090b10' : '#f8f7f4');
   }, [visual, effectiveTheme, persona]);
 
-  const setVisual = useCallback((v: Visual) => {
-    setVisualState(v);
-    write(K_VISUAL, v);
+  // Kept for compatibility: the terminal skin was retired in v8.
+  const setVisual = useCallback((_v: Visual) => {
+    write(K_VISUAL, 'editorial');
   }, []);
   const setTheme = useCallback((t: Theme) => {
     setThemeState(t);
@@ -77,7 +77,7 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
       persona,
       effectiveTheme,
       setVisual,
-      toggleVisual: () => setVisual(visual === 'editorial' ? 'terminal' : 'editorial'),
+      toggleVisual: () => setVisual('editorial'),
       setTheme,
       setPersona,
     }),

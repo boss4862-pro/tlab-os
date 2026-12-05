@@ -1,15 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Activity, Clock, ExternalLink, Newspaper, RefreshCw } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Activity } from 'lucide-react';
 import { apiGet } from '../api';
-import { sanitizeForMembers } from '../memberSafe';
 import { MAJOR_CENTRAL_BANKS, fetchGlobalMarketBoard, type GlobalBoardItem } from '../tlabAnalytics';
 import { TermHint } from './TermHint';
-
-interface Props {
-  symbol: string;
-  termData?: any;
-  isAdmin?: boolean;
-}
+import { EconomicCalendar } from '../v8/EconomicCalendar';
 
 function formatCountdownTh(mins?: number | null): string {
   if (mins === undefined || mins === null || !Number.isFinite(mins)) return '—';
@@ -20,52 +14,23 @@ function formatCountdownTh(mins?: number | null): string {
   return m > 0 ? `อีก ${h} ชม. ${m} น.` : `อีก ${h} ชม.`;
 }
 
-function parseNumLoose(s?: string | null): number | null {
-  if (!s) return null;
-  const cleaned = String(s).replace(/[,%$KMBkmb\s]/g, '');
-  const n = parseFloat(cleaned);
-  return Number.isFinite(n) ? n : null;
+interface Props {
+  symbol: string;
+  termData?: any;
+  isAdmin?: boolean;
 }
 
-export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin = false }) => {
-  const [view, setView] = useState<'calendar' | 'compare' | 'macro'>('calendar');
+const MarketInsights: React.FC<Props & { view: 'compare' | 'macro' }> = ({ symbol, termData, view }) => {
   const [data, setData] = useState<any>(null);
   const [globalBoard, setGlobalBoard] = useState<GlobalBoardItem[]>([]);
   const [boardCat, setBoardCat] = useState<'all' | 'metals_energy' | 'forex' | 'indices' | 'crypto'>('all');
-  const [impactFilter, setImpactFilter] = useState<'ALL' | 'High'>('ALL');
-  const [currencyFilter, setCurrencyFilter] = useState('ALL');
-  const [selectedDayKey, setSelectedDayKey] = useState<string>('ALL');
   const [strengthWin, setStrengthWin] = useState<'1d' | '3d' | '10d'>('3d');
-  const [showPlaybooks, setShowPlaybooks] = useState(false);
-  const [newsFilter, setNewsFilter] = useState<'ALL' | 'High' | 'BULLISH' | 'BEARISH'>('ALL');
   const [corrWin, setCorrWin] = useState<'w48' | 'w120'>('w48');
-  const [liveNewsOverride, setLiveNewsOverride] = useState<any>(null);
-  const [newsLoading, setNewsLoading] = useState(false);
-
-  const clean = (s?: string | null) => (isAdmin ? String(s || '') : sanitizeForMembers(s));
 
   useEffect(() => {
     apiGet(`/api/macro?symbol=${symbol}`).then(setData);
     fetchGlobalMarketBoard().then(setGlobalBoard);
   }, [symbol]);
-
-  const weekDays = useMemo(() => {
-    const nowTh = new Date(Date.now() + 7 * 3600 * 1000);
-    const dow = nowTh.getUTCDay();
-    const diffToMon = dow === 0 ? -6 : 1 - dow;
-    const monday = new Date(nowTh.getTime() + diffToMon * 86400000);
-    const dayNames = ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
-    const allEvs: any[] = data?.calendar?.events || [];
-
-    return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(monday.getTime() + i * 86400000);
-      const key = `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-      const matched = allEvs.filter((e) => e.thai_date === key);
-      const highCnt = matched.filter((e) => e.impact === 'High').length;
-      const isToday = d.getUTCDate() === nowTh.getUTCDate() && d.getUTCMonth() === nowTh.getUTCMonth();
-      return { key, name: dayNames[i], dayNum: d.getUTCDate(), total: matched.length, highCnt, isToday };
-    });
-  }, [data?.calendar?.events]);
 
   if (!data) {
     return (
@@ -76,20 +41,12 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
   }
 
   const { cross_market: cross, cot, calendar, vol_clock: clock, global_macro: gm } = data;
-  const morningIntel = data?.morning_intel || termData?.morning_intel;
-
-  const events = (calendar.events || []).filter(
-    (e: any) =>
-      (impactFilter === 'ALL' || e.impact === 'High') &&
-      (currencyFilter === 'ALL' || e.country === currencyFilter) &&
-      (selectedDayKey === 'ALL' || e.thai_date === selectedDayKey)
-  );
-
   const todayKeyTh = (() => {
     const d = new Date(Date.now() + 7 * 3600 * 1000);
     return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
   })();
   const todayEvents = (calendar.events || []).filter((e: any) => e.thai_date === todayKeyTh);
+
 
   const b100 = cross.base100 || {};
   const allValsB100: number[] = Object.values(b100).flat() as number[];
@@ -158,55 +115,11 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
 
   return (
     <div className="stack-md">
-      {/* Clean 3-View Switch (Down from 9 cluttered tabs!) */}
-      <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
-        <div className="subtab-bar" style={{ marginBottom: 0 }}>
-          <button className={`subtab-btn ${view === 'calendar' ? 'active' : ''}`} onClick={() => setView('calendar')}>
-            ปฏิทินข่าวแรง ({calendar.total_events})
-          </button>
-          <button className={`subtab-btn ${view === 'compare' ? 'active' : ''}`} onClick={() => setView('compare')}>
-            เปรียบเทียบ 4 ตลาด &amp; CFTC COT
-          </button>
-          <button className={`subtab-btn ${view === 'macro' ? 'active' : ''}`} onClick={() => setView('macro')}>
-            ธนาคารกลาง &amp; อารมณ์ตลาด
-          </button>
-        </div>
-        <span className="tag tag-green mono" style={{ fontSize: 11 }}>
-          <span className="dot" style={{ background: 'var(--green)' }} />
-          อัปเดต {clock.thai_time_now}
-        </span>
-      </div>
-
       {/* ========================================================= */}
-      {/* VIEW 1: ECONOMIC CALENDAR + NEXT HIGH-IMPACT + PLAYBOOKS  */}
+      {/* VIEW 2: 4-ASSET MARKET COMPARISON & OFFICIAL CFTC COT     */}
       {/* ========================================================= */}
-      {view === 'calendar' && (
+      {view === 'compare' && (
         <div className="stack-md">
-          {/* Next High-Impact Hero Countdown */}
-          {calendar.next_high_impact && (
-            <div className="card-tint row-between" style={{ flexWrap: 'wrap', gap: 14, borderLeft: '4px solid var(--red)' }}>
-              <div className="stack-sm" style={{ gap: 4 }}>
-                <div className="wrap" style={{ gap: 6 }}>
-                  <span className="tag tag-red mono"><Clock size={11} /> ข่าวแรงถัดไป</span>
-                  <span className="tag tag-gold mono">{calendar.next_high_impact.country}</span>
-                  <span className="text-muted mono" style={{ fontSize: 11.5 }}>
-                    {calendar.next_high_impact.thai_date} · {calendar.next_high_impact.thai_time}
-                  </span>
-                </div>
-                <strong style={{ fontSize: 17 }}>{calendar.next_high_impact.title}</strong>
-                <div className="text-muted" style={{ fontSize: 12.5 }}>
-                  <strong>แผนก่อนข่าว · ทอง:</strong> {clean(calendar.next_high_impact.gold_playbook?.playbook)}
-                </div>
-              </div>
-              <div className="card mono" style={{ padding: '10px 16px', textAlign: 'center', minWidth: 155 }}>
-                <div className="text-muted" style={{ fontSize: 10.5 }}>นับถอยหลัง</div>
-                <div className="text-red" style={{ fontSize: 20, fontWeight: 900 }}>
-                  {formatCountdownTh(calendar.next_high_impact.minutes_until)}
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* Base-100 Weekly Multi-Asset Chart with Red/Yellow News Pins */}
           <div className="card stack-sm">
             <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
@@ -276,252 +189,6 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
               })()}
             </svg>
           </div>
-
-          {/* Interactive 7-Day Calendar Strip + Filters */}
-          <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
-            <div className="wrap" style={{ gap: 8 }}>
-              <strong style={{ fontSize: 16 }}>รายการข่าว ({events.length})</strong>
-              {selectedDayKey !== 'ALL' && (
-                <button className="pill active" style={{ fontSize: 11 }} onClick={() => setSelectedDayKey('ALL')}>
-                  แสดงทุกวัน ×
-                </button>
-              )}
-              <button className={`pill ${showPlaybooks ? 'active' : ''}`} onClick={() => setShowPlaybooks(!showPlaybooks)}>
-                คู่มือทองหลังข่าว (CPI · NFP · FOMC)
-              </button>
-            </div>
-            <div className="wrap" style={{ gap: 5 }}>
-              <button className={`pill ${impactFilter === 'ALL' ? 'active' : ''}`} onClick={() => setImpactFilter('ALL')}>ทั้งหมด</button>
-              <button className={`pill ${impactFilter === 'High' ? 'active' : ''}`} onClick={() => setImpactFilter('High')}>เฉพาะข่าวแรง</button>
-              <span className="text-muted">|</span>
-              {['ALL', 'USD', 'EUR', 'JPY', 'GBP'].map((c) => (
-                <button key={c} className={`pill ${currencyFilter === c ? 'active' : ''}`} onClick={() => setCurrencyFilter(c)}>
-                  {c === 'ALL' ? 'ทุกสกุล' : c}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {showPlaybooks && (
-            <div className="grid-3">
-              {(calendar.playbooks || []).map((pb: any) => (
-                <div key={pb.keyword} className="card-soft stack-sm" style={{ gap: 6 }}>
-                  <strong>ทองหลังข่าว · {pb.keyword}</strong>
-                  <div className="text-muted" style={{ fontSize: 12 }}>{clean(pb.playbook)}</div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(84px, 1fr))', gap: 8, overflowX: 'auto' }}>
-            {weekDays.map((d) => {
-              const active = selectedDayKey === d.key;
-              return (
-                <button
-                  key={d.key}
-                  onClick={() => setSelectedDayKey(active ? 'ALL' : d.key)}
-                  className="card-soft"
-                  style={{
-                    cursor: 'pointer',
-                    textAlign: 'center',
-                    padding: '10px 6px',
-                    fontFamily: 'inherit',
-                    color: 'var(--fg)',
-                    borderColor: active ? 'var(--gold)' : d.isToday ? 'var(--border-strong)' : 'var(--border)',
-                    borderWidth: active ? 2 : 1,
-                    background: active ? 'var(--gold-soft)' : 'var(--surface)',
-                  }}
-                >
-                  <div className="text-muted" style={{ fontSize: 11 }}>{d.name}</div>
-                  <div className="mono" style={{ fontSize: 18, fontWeight: 800, margin: '2px 0' }}>{d.dayNum}</div>
-                  <div style={{ fontSize: 10.5 }} className={d.highCnt > 0 ? 'text-red' : 'text-muted'}>
-                    {d.total > 0 ? `${d.total} ข่าว${d.highCnt > 0 ? ` · แรง ${d.highCnt}` : ''}` : 'ว่าง'}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Rich News Event Cards */}
-          <div className="grid-4">
-            {events.length === 0 ? (
-              <div className="card text-muted" style={{ gridColumn: '1 / -1' }}>
-                ไม่พบข่าวในตัวกรองที่เลือก — กด "แสดงทุกวัน" เพื่อดูปฏิทินทั้งสัปดาห์
-              </div>
-            ) : (
-              events.slice(0, 20).map((ev: any, idx: number) => {
-                const fNum = parseNumLoose(ev.forecast);
-                const pNum = parseNumLoose(ev.previous);
-                const hasNums = fNum !== null && pNum !== null;
-                const maxBar = hasNums ? Math.max(0.01, Math.abs(fNum!), Math.abs(pNum!)) : 1;
-                return (
-                  <div key={idx} className="card stack-sm" style={{ padding: 14, borderLeft: `4px solid ${ev.impact === 'High' ? 'var(--red)' : 'var(--gold)'}` }}>
-                    <div className="row-between" style={{ gap: 4 }}>
-                      <div className="wrap" style={{ gap: 5 }}>
-                        <strong className="mono" style={{ fontSize: 15 }}>{ev.thai_time.replace(' น.', '')}</strong>
-                        <span className={`tag ${ev.impact === 'High' ? 'tag-red' : 'tag-gold'}`}>{ev.country}</span>
-                      </div>
-                      <span className="text-muted mono" style={{ fontSize: 10.5 }}>{formatCountdownTh(ev.minutes_until)}</span>
-                    </div>
-
-                    <div style={{ fontWeight: 800, fontSize: 13.5, lineHeight: 1.35 }}>{ev.title}</div>
-
-                    <div className="grid-3 mono" style={{ gap: 6, textAlign: 'center', fontSize: 11 }}>
-                      <div className="card-soft" style={{ padding: '5px 4px' }}><div className="text-muted" style={{ fontSize: 9.5 }}>คาดการณ์</div><strong>{ev.forecast}</strong></div>
-                      <div className="card-soft" style={{ padding: '5px 4px' }}><div className="text-muted" style={{ fontSize: 9.5 }}>ครั้งก่อน</div><strong>{ev.previous}</strong></div>
-                      <div className="card-soft" style={{ padding: '5px 4px' }}><div className="text-muted" style={{ fontSize: 9.5 }}>สถานะ</div><strong>{ev.minutes_until < 0 ? 'ออกแล้ว' : 'รอออก'}</strong></div>
-                    </div>
-
-                    {hasNums ? (
-                      <div className="card-soft stack-sm" style={{ padding: '7px 10px', gap: 4 }}>
-                        <div className="text-muted" style={{ fontSize: 10 }}>เทียบตัวเลขครั้งนี้</div>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', alignItems: 'end', gap: 8, height: 48 }} className="mono">
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-                            <div style={{ width: 20, height: Math.max(8, (Math.abs(pNum!) / maxBar) * 28), borderRadius: 4, background: '#94a3b8' }} />
-                            <span style={{ fontSize: 9 }}>{ev.previous}</span>
-                          </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-                            <div style={{ width: 20, height: Math.max(8, (Math.abs(fNum!) / maxBar) * 28), borderRadius: 4, border: '1.5px dashed var(--gold)', background: 'var(--gold-soft)' }} />
-                            <span style={{ fontSize: 9 }}>{ev.forecast}</span>
-                          </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-                            <div style={{ width: 20, height: 8, borderRadius: 4, background: 'var(--border)' }} />
-                            <span style={{ fontSize: 9 }}>—</span>
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="card-soft text-muted" style={{ fontSize: 11, padding: '7px 10px' }}>
-                        ถ้อยแถลง/รายงาน ไม่มีตัวเลข · จับตาโทนเข้มงวด (Hawkish) หรือผ่อนคลาย (Dovish)
-                      </div>
-                    )}
-
-                    <div className="card-soft" style={{ fontSize: 11.5, marginTop: 'auto' }}>
-                      <strong className="text-gold">แผนก่อนข่าว · ทอง: </strong>
-                      <span className="text-muted">{clean(ev.gold_playbook?.playbook)}</span>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          {/* LIVE MACRO & GOLD NEWS SQUAWK (FinancialJuice / FXStreet Style) */}
-          {(() => {
-            const newsPack = liveNewsOverride || data?.live_news;
-            const rawItems: any[] = newsPack?.items || [];
-            const filteredNews = rawItems.filter((n) => {
-              if (newsFilter === 'ALL') return true;
-              if (newsFilter === 'High') return n.impact === 'High';
-              return n.bias === newsFilter;
-            });
-            return (
-              <div className="card stack-sm" style={{ borderLeft: '4px solid var(--gold)' }}>
-                <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
-                  <div>
-                    <div className="wrap" style={{ gap: 7 }}>
-                      <Newspaper size={16} className="text-gold" />
-                      <strong style={{ fontSize: 16 }}>ฟีดข่าวด่วนทองคำ &amp; มหภาคสด (Live Squawk)</strong>
-                      <span className="tag tag-green mono" style={{ fontSize: 10 }}>
-                        {newsPack?.is_live ? `LIVE · ${newsPack.updated_at}` : 'STANDBY'}
-                      </span>
-                    </div>
-                    <div className="text-muted" style={{ fontSize: 11.5 }}>
-                      หัวข้อและตัวเลขมหภาคจากแหล่งที่ระบุในแต่ละการ์ด พร้อมวันที่ของข้อมูล
-                    </div>
-                  </div>
-                  <div className="wrap" style={{ gap: 5 }}>
-                    {([
-                      { id: 'ALL', l: 'ทั้งหมด' },
-                      { id: 'High', l: 'ข่าวแรง' },
-                      { id: 'BULLISH', l: 'หนุนทอง ↑' },
-                      { id: 'BEARISH', l: 'กดทอง ↓' },
-                    ] as const).map((f) => (
-                      <button key={f.id} className={`pill ${newsFilter === f.id ? 'active' : ''}`} onClick={() => setNewsFilter(f.id)}>
-                        {f.l}
-                      </button>
-                    ))}
-                    <button
-                      className="pill"
-                      disabled={newsLoading}
-                      onClick={() => {
-                        setNewsLoading(true);
-                        apiGet('/api/news?limit=20', true)
-                          .then(setLiveNewsOverride)
-                          .catch(() => {})
-                          .finally(() => setNewsLoading(false));
-                      }}
-                    >
-                      <RefreshCw size={11} className={newsLoading ? 'spin' : ''} /> รีเฟรชข่าว
-                    </button>
-                  </div>
-                </div>
-
-                {filteredNews.length === 0 ? (
-                  <div className="card-soft text-muted" style={{ fontSize: 12, padding: 14 }}>
-                    {rawItems.length === 0
-                      ? 'ยังไม่มีรายการ กดปุ่ม "รีเฟรชข่าว" เพื่อดึงข้อมูลล่าสุด'
-                      : 'ไม่มีพาดหัวข่าวในตัวกรองที่เลือก — กด "ทั้งหมด" เพื่อดูทุกข่าว'}
-                  </div>
-                ) : (
-                  <div className="grid-2" style={{ gap: 10 }}>
-                    {filteredNews.slice(0, 12).map((item: any, idx: number) => (
-                      <a
-                        key={idx}
-                        href={item.link || '#'}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="card-soft stack-sm"
-                        style={{
-                          gap: 5,
-                          textDecoration: 'none',
-                          color: 'var(--fg)',
-                          borderLeft: `3px solid ${item.bias === 'BULLISH' ? 'var(--green)' : item.bias === 'BEARISH' ? 'var(--red)' : 'var(--border-strong)'}`,
-                        }}
-                      >
-                        <div className="row-between mono" style={{ fontSize: 10.5 }}>
-                          <div className="wrap" style={{ gap: 5 }}>
-                            <span className={`tag ${item.bias === 'BULLISH' ? 'tag-green' : item.bias === 'BEARISH' ? 'tag-red' : 'tag-muted'}`} style={{ fontSize: 10 }}>
-                              {item.bias_th}
-                            </span>
-                            {item.impact === 'High' && <span className="tag tag-gold" style={{ fontSize: 9.5 }}>ข่าวแรง</span>}
-                            <span className="text-muted">{item.source}</span>
-                          </div>
-                          <span className="text-muted">{item.thai_time}</span>
-                        </div>
-                        <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.4 }}>{item.title}</div>
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-
-          {/* Latest Off-Calendar Headlines + XAU Daily Attribution */}
-          {morningIntel?.xaudaily && (
-            <div className="card row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
-              <div className="stack-sm" style={{ gap: 3 }}>
-                <strong style={{ fontSize: 13.5 }}>สรุปตัวเลขมหภาคทองคำล่าสุด (XAU Daily)</strong>
-                <div className="wrap mono" style={{ gap: 12, fontSize: 11.5 }}>
-                  {(morningIntel.xaudaily.highlights || []).slice(0, 5).map((h: any, i: number) => (
-                    <span key={i}><span className="text-muted">{h.label}: </span><strong>{h.value}</strong></span>
-                  ))}
-                </div>
-              </div>
-              <a href="https://xaudaily.com/" target="_blank" rel="noreferrer" className="tag tag-muted mono" style={{ textDecoration: 'none' }}>
-                Source: Gold Data Reading · XAU Daily <ExternalLink size={10} />
-              </a>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ========================================================= */}
-      {/* VIEW 2: 4-ASSET MARKET COMPARISON & OFFICIAL CFTC COT     */}
-      {/* ========================================================= */}
-      {view === 'compare' && (
-        <div className="stack-md">
           <div className="grid-5">
             <div className="card" style={{ padding: 14 }}>
               <div className="text-muted" style={{ fontSize: 11.5 }}>แข็งสุด / อ่อนสุด (24 ชม.)</div>
@@ -1067,6 +734,31 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
           </div>
         </div>
       )}
+    </div>
+  );
+};
+
+
+type MarketView = 'calendar' | 'compare' | 'macro';
+
+/** Calendar first (loads at once); the heavier 4-market and central-bank views load only when opened. */
+export const MarketComparePage: React.FC<Props> = (props) => {
+  const [view, setView] = useState<MarketView>('calendar');
+  return (
+    <div className="v8-page">
+      <div className="v8-head">
+        <div>
+          <div className="v8-eyebrow">Economic Calendar</div>
+          <h1>ปฏิทินข่าวเศรษฐกิจ</h1>
+          <p>ข่าวที่ขยับทองคำทั้งสัปดาห์ เวลาไทย นับถอยหลังสด กดที่ข่าวเพื่อดูแผนรับมือ</p>
+        </div>
+        <div className="v8-seg" role="tablist" aria-label="มุมมองตลาด">
+          <button className={view === 'calendar' ? 'on' : ''} onClick={() => setView('calendar')}>ปฏิทินข่าว</button>
+          <button className={view === 'compare' ? 'on' : ''} onClick={() => setView('compare')}>เปรียบเทียบ 4 ตลาด &amp; CFTC COT</button>
+          <button className={view === 'macro' ? 'on' : ''} onClick={() => setView('macro')}>ธนาคารกลาง &amp; อารมณ์ตลาด</button>
+        </div>
+      </div>
+      {view === 'calendar' ? <EconomicCalendar isAdmin={props.isAdmin} /> : <MarketInsights {...props} view={view} />}
     </div>
   );
 };

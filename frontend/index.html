@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="th" data-theme="light" data-visual="editorial" data-persona="thai">
+<html lang="th" data-theme="dark" data-visual="editorial" data-persona="thai">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -8,16 +8,15 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.json" />
-    <meta name="theme-color" content="#f7f7f4" />
+    <meta name="theme-color" content="#090b10" />
     <script>
       // Apply the saved look before first paint (no flash): visual mode, theme and persona.
       (function () {
         try {
-          var v = localStorage.getItem('tlab_v7_visual');
           var t = localStorage.getItem('tlab_v7_theme');
           var p = localStorage.getItem('tlab_v7_persona');
-          var visual = v === 'terminal' ? 'terminal' : 'editorial';
-          var theme = visual === 'terminal' ? 'dark' : t === 'dark' ? 'dark' : 'light';
+          var visual = 'editorial';
+          var theme = t === 'light' ? 'light' : 'dark';
           var root = document.documentElement;
           root.setAttribute('data-visual', visual);
           root.setAttribute('data-theme', theme);
