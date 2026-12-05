@@ -4,7 +4,7 @@
   "strategy_version": "TLAB Adaptive v4.0",
   "member_safe": true,
   "date_ict": "2026-12-05",
-  "updated_at_ict": "2026-12-05 08:16 น.",
+  "updated_at_ict": "2026-12-05 13:41 น.",
   "active_plan_chain": {
     "pipeline_version": "v4.9",
     "strategy_version": "TLAB Adaptive v4.2",
@@ -13,68 +13,128 @@
     "sessions": {
       "morning": {
         "session": "morning",
-        "updated_at_ict": "2026-12-05 07:04",
         "spot_ref": 3794.92,
-        "headline_hook": "นอนฟาร์มติดลบ 6,000 ตำแหน่ง ดันทองโลกปิดพุ่ง $3,790 ทองไทยเช้าวันเสาร์จ่อทะลุ 60,800",
+        "switches": [
+          {
+            "be": 16,
+            "sl": 3774,
+            "tps": [
+              3820,
+              3845
+            ],
+            "newSide": "Buy",
+            "trigger": 3797,
+            "zoneLow": 3792,
+            "zoneHigh": 3798,
+            "condition": "H1_CLOSE_ABOVE"
+          },
+          {
+            "be": 16,
+            "sl": 3728,
+            "tps": [
+              3685,
+              3665
+            ],
+            "newSide": "Sell",
+            "trigger": 3707,
+            "zoneLow": 3705,
+            "zoneHigh": 3712,
+            "condition": "H1_CLOSE_BELOW"
+          }
+        ],
+        "buy_setup": "WATCH_ONLY (วันเสาร์ตลาดปิดทำการ · รอเปิดตลาดวันจันทร์โซนรับ $3,735-$3,745 คุมไม้ 0.75x)",
         "daily_bias": "วันเสาร์ตลาดโลกปิด (NO TRADE) · ภาพรวมขาขึ้นหลังนอนฟาร์ม คุมไม้ 0.75x รอเปิดตลาดวันจันทร์",
-        "prior_plan_status": "",
-        "market_regime_v4": "TRENDING",
+        "sell_setup": "WATCH_ONLY (วันเสาร์ตลาดปิดทำการ · รอเงื่อนไขหลุด $3,707 ใน Switch วันจันทร์)",
+        "swing_plan": {
+          "biasUpPct": 55,
+          "timeframe": "H4/D1",
+          "biasDownPct": 45,
+          "summaryThai": "ภาพรวม 2-5 วันโครงสร้าง 4 ชั่วโมงเป็นขาขึ้นชัดเจน ลุ้นทดสอบโซนต้านสถาบัน $3,820-$3,875 ตราบใดที่ไม่หลุด $3,662",
+          "invalidationLevel": 3662
+        },
         "bias_up_pct": 60,
         "bias_down_pct": 40,
-        "invalidation_level": 3707,
+        "headline_hook": "นอนฟาร์มติดลบ 6,000 ตำแหน่ง ดันทองโลกปิดพุ่ง $3,790 ทองไทยเช้าวันเสาร์จ่อทะลุ 60,800",
+        "thai_gold_bar": "ปิดวันศุกร์ 4 ธ.ค. รับซื้อ 58,650 / ขายออก 58,850 บาท (Spot $3,644, บาท 34.08) | เช้าเสาร์ 5 ธ.ค. Spot ปิด $3,790.43 บาท 33.96 คาด 09:00 น. บวก 2,000-2,300 บาท กรอบขายออก 60,850 - 61,150 บาท",
+        "updated_at_ict": "2026-12-05 07:04",
         "short_term_plan": {
-          "timeframe": "H1/M15",
-          "biasUpPct": 60,
-          "biasDownPct": 40,
-          "invalidationLevel": 3707,
-          "summaryThai": "วันเสาร์ตลาดปิดทำการ เฝ้าดูกรอบเปิดตลาดวันจันทร์ โซนรับหลัก $3,735-$3,745 และจุดเปลี่ยนหน้า $3,707",
           "guard": {
             "buyMode": "CONFIRM_ONLY",
             "sellMode": "CONFIRM_ONLY"
-          }
+          },
+          "biasUpPct": 60,
+          "timeframe": "H1/M15",
+          "biasDownPct": 40,
+          "summaryThai": "วันเสาร์ตลาดปิดทำการ เฝ้าดูกรอบเปิดตลาดวันจันทร์ โซนรับหลัก $3,735-$3,745 และจุดเปลี่ยนหน้า $3,707",
+          "invalidationLevel": 3707
         },
-        "swing_plan": {
-          "timeframe": "H4/D1",
-          "biasUpPct": 55,
-          "biasDownPct": 45,
-          "invalidationLevel": 3662,
-          "summaryThai": "ภาพรวม 2-5 วันโครงสร้าง 4 ชั่วโมงเป็นขาขึ้นชัดเจน ลุ้นทดสอบโซนต้านสถาบัน $3,820-$3,875 ตราบใดที่ไม่หลุด $3,662"
-        },
-        "buy_setup": "WATCH_ONLY (วันเสาร์ตลาดปิดทำการ · รอเปิดตลาดวันจันทร์โซนรับ $3,735-$3,745 คุมไม้ 0.75x)",
-        "sell_setup": "WATCH_ONLY (วันเสาร์ตลาดปิดทำการ · รอเงื่อนไขหลุด $3,707 ใน Switch วันจันทร์)"
+        "market_regime_v4": "TRENDING",
+        "no_trade_windows": [],
+        "prior_plan_status": "",
+        "invalidation_level": 3707
       }
     },
     "active_plan": {
       "session": "morning",
-      "updated_at_ict": "2026-12-05 07:04",
       "spot_ref": 3794.92,
-      "headline_hook": "นอนฟาร์มติดลบ 6,000 ตำแหน่ง ดันทองโลกปิดพุ่ง $3,790 ทองไทยเช้าวันเสาร์จ่อทะลุ 60,800",
+      "switches": [
+        {
+          "be": 16,
+          "sl": 3774,
+          "tps": [
+            3820,
+            3845
+          ],
+          "newSide": "Buy",
+          "trigger": 3797,
+          "zoneLow": 3792,
+          "zoneHigh": 3798,
+          "condition": "H1_CLOSE_ABOVE"
+        },
+        {
+          "be": 16,
+          "sl": 3728,
+          "tps": [
+            3685,
+            3665
+          ],
+          "newSide": "Sell",
+          "trigger": 3707,
+          "zoneLow": 3705,
+          "zoneHigh": 3712,
+          "condition": "H1_CLOSE_BELOW"
+        }
+      ],
+      "buy_setup": "WATCH_ONLY (วันเสาร์ตลาดปิดทำการ · รอเปิดตลาดวันจันทร์โซนรับ $3,735-$3,745 คุมไม้ 0.75x)",
       "daily_bias": "วันเสาร์ตลาดโลกปิด (NO TRADE) · ภาพรวมขาขึ้นหลังนอนฟาร์ม คุมไม้ 0.75x รอเปิดตลาดวันจันทร์",
-      "prior_plan_status": "",
-      "market_regime_v4": "TRENDING",
+      "sell_setup": "WATCH_ONLY (วันเสาร์ตลาดปิดทำการ · รอเงื่อนไขหลุด $3,707 ใน Switch วันจันทร์)",
+      "swing_plan": {
+        "biasUpPct": 55,
+        "timeframe": "H4/D1",
+        "biasDownPct": 45,
+        "summaryThai": "ภาพรวม 2-5 วันโครงสร้าง 4 ชั่วโมงเป็นขาขึ้นชัดเจน ลุ้นทดสอบโซนต้านสถาบัน $3,820-$3,875 ตราบใดที่ไม่หลุด $3,662",
+        "invalidationLevel": 3662
+      },
       "bias_up_pct": 60,
       "bias_down_pct": 40,
-      "invalidation_level": 3707,
+      "headline_hook": "นอนฟาร์มติดลบ 6,000 ตำแหน่ง ดันทองโลกปิดพุ่ง $3,790 ทองไทยเช้าวันเสาร์จ่อทะลุ 60,800",
+      "thai_gold_bar": "ปิดวันศุกร์ 4 ธ.ค. รับซื้อ 58,650 / ขายออก 58,850 บาท (Spot $3,644, บาท 34.08) | เช้าเสาร์ 5 ธ.ค. Spot ปิด $3,790.43 บาท 33.96 คาด 09:00 น. บวก 2,000-2,300 บาท กรอบขายออก 60,850 - 61,150 บาท",
+      "updated_at_ict": "2026-12-05 07:04",
       "short_term_plan": {
-        "timeframe": "H1/M15",
-        "biasUpPct": 60,
-        "biasDownPct": 40,
-        "invalidationLevel": 3707,
-        "summaryThai": "วันเสาร์ตลาดปิดทำการ เฝ้าดูกรอบเปิดตลาดวันจันทร์ โซนรับหลัก $3,735-$3,745 และจุดเปลี่ยนหน้า $3,707",
         "guard": {
           "buyMode": "CONFIRM_ONLY",
           "sellMode": "CONFIRM_ONLY"
-        }
+        },
+        "biasUpPct": 60,
+        "timeframe": "H1/M15",
+        "biasDownPct": 40,
+        "summaryThai": "วันเสาร์ตลาดปิดทำการ เฝ้าดูกรอบเปิดตลาดวันจันทร์ โซนรับหลัก $3,735-$3,745 และจุดเปลี่ยนหน้า $3,707",
+        "invalidationLevel": 3707
       },
-      "swing_plan": {
-        "timeframe": "H4/D1",
-        "biasUpPct": 55,
-        "biasDownPct": 45,
-        "invalidationLevel": 3662,
-        "summaryThai": "ภาพรวม 2-5 วันโครงสร้าง 4 ชั่วโมงเป็นขาขึ้นชัดเจน ลุ้นทดสอบโซนต้านสถาบัน $3,820-$3,875 ตราบใดที่ไม่หลุด $3,662"
-      },
-      "buy_setup": "WATCH_ONLY (วันเสาร์ตลาดปิดทำการ · รอเปิดตลาดวันจันทร์โซนรับ $3,735-$3,745 คุมไม้ 0.75x)",
-      "sell_setup": "WATCH_ONLY (วันเสาร์ตลาดปิดทำการ · รอเงื่อนไขหลุด $3,707 ใน Switch วันจันทร์)"
+      "market_regime_v4": "TRENDING",
+      "no_trade_windows": [],
+      "prior_plan_status": "",
+      "invalidation_level": 3707
     }
   },
   "thai_gold_decomposer": {
@@ -83,12 +143,12 @@
     "spot_change_pct": 1.64,
     "usdthb": 33.96,
     "usdthb_change": 0.15,
-    "bar_sell": 58850,
-    "bar_buy": 58650,
-    "update_date": "04/12/2569",
-    "update_time": "เวลา 17:23 น. (ครั้งที่ 36)",
+    "bar_sell": 60950,
+    "bar_buy": 60750,
+    "update_date": "05/12/2569",
+    "update_time": "เวลา 09:10 น. (ครั้งที่ 1)",
     "theoretical_baht": 60946,
-    "local_premium_baht": -2096,
+    "local_premium_baht": 4,
     "spot_driver_baht": 982,
     "fx_driver_baht": 269,
     "net_model_move_baht": 1251,
@@ -151,7 +211,7 @@
         "label": "แรงซื้อทองจริงเอเชีย & พรีเมียมไทย",
         "score": 35,
         "signal": "BEARISH",
-        "value": "เซี่ยงไฮ้ -27.5$/oz · พรีเมียมไทย -2,096 บ.",
+        "value": "เซี่ยงไฮ้ -27.5$/oz · พรีเมียมไทย +4 บ.",
         "as_of": "2026-12-05",
         "freshness": "รายวัน"
       }
@@ -160,80 +220,80 @@
   "order_flow_intel": {
     "ok": true,
     "perp_venue": "Hyperliquid",
-    "perp_price": 3793.25,
-    "futures_active_value_usd": 236093939,
-    "funding_rate_8h_pct": 0.0342,
-    "bid_ask_wall_ratio": 0.89,
+    "perp_price": 3786.05,
+    "futures_active_value_usd": 233650666,
+    "funding_rate_8h_pct": 0.005,
+    "bid_ask_wall_ratio": 1.0,
     "bid_liquidity_walls": [
       {
+        "price": 3720.0,
+        "size_oz": 494.71,
+        "notional_usd": 1840305
+      },
+      {
         "price": 3630.0,
-        "size_oz": 473.54,
-        "notional_usd": 1718943
+        "size_oz": 459.73,
+        "notional_usd": 1668810
       },
       {
-        "price": 3730.0,
-        "size_oz": 420.73,
-        "notional_usd": 1569339
-      },
-      {
-        "price": 3775,
-        "size_oz": 396.24,
-        "notional_usd": 1495812
+        "price": 3700.0,
+        "size_oz": 383.68,
+        "notional_usd": 1419615
       }
     ],
     "ask_liquidity_walls": [
       {
         "price": 3870.0,
-        "size_oz": 607.67,
-        "notional_usd": 2351665
+        "size_oz": 574.04,
+        "notional_usd": 2221517
       },
       {
-        "price": 3840.0,
-        "size_oz": 397.14,
-        "notional_usd": 1525014
+        "price": 3795,
+        "size_oz": 369.11,
+        "notional_usd": 1400773
       },
       {
-        "price": 3820.0,
-        "size_oz": 387.53,
-        "notional_usd": 1480348
+        "price": 3830.0,
+        "size_oz": 340.22,
+        "notional_usd": 1303036
       }
     ],
     "polymarket_fed": [
       {
         "title": "Fed Decision in December?",
-        "total_volume_usd": 105049876,
+        "total_volume_usd": 105752279,
         "dominant_action": "HIKE",
         "dominant_action_th": "ขึ้นดอกเบี้ย",
-        "dominant_pct": 97.9,
+        "dominant_pct": 97.8,
         "outcomes": [
           {
             "label": "25 bps increase",
             "action": "HIKE",
-            "last_traded_pct": 96.45
+            "last_traded_pct": 96.65
           },
           {
             "label": "No change",
             "action": "HOLD",
-            "last_traded_pct": 1.85
+            "last_traded_pct": 1.75
           },
           {
             "label": "50+ bps increase",
             "action": "HIKE",
-            "last_traded_pct": 1.45
+            "last_traded_pct": 1.15
           }
         ]
       },
       {
         "title": "Fed Decision in January?",
-        "total_volume_usd": 6736339,
+        "total_volume_usd": 6756891,
         "dominant_action": "HIKE",
         "dominant_action_th": "ขึ้นดอกเบี้ย",
-        "dominant_pct": 56.0,
+        "dominant_pct": 54.85,
         "outcomes": [
           {
             "label": "25 bps increase",
             "action": "HIKE",
-            "last_traded_pct": 54.5
+            "last_traded_pct": 53.5
           },
           {
             "label": "No change",
@@ -241,9 +301,9 @@
             "last_traded_pct": 42.5
           },
           {
-            "label": "50+ bps increase",
-            "action": "HIKE",
-            "last_traded_pct": 1.5
+            "label": "25 bps decrease",
+            "action": "CUT",
+            "last_traded_pct": 1.55
           }
         ]
       }
@@ -341,11 +401,11 @@
     },
     {
       "date_ict": "2026-12-05",
-      "synced_at_ict": "2026-12-05 08:16 น.",
+      "synced_at_ict": "2026-12-05 13:41 น.",
       "spot_xau": 3794.59,
-      "thai_bar_sell": 58850,
+      "thai_bar_sell": 60950,
       "usdthb": 33.96,
-      "local_premium_baht": -2096,
+      "local_premium_baht": 4,
       "shanghai_premium_usd": -27.53,
       "dxy": 104.94,
       "us10y": 5.02,
@@ -358,7 +418,7 @@
       "morning_bias": "ขึ้น 60% / ลง 40%"
     }
   ],
-  "share_summary_th": "สรุปสถานะทองคำ Trade Like a Boss (2026-12-05)\nทองโลก Spot: $3,794.59 (+61.2$) | ทองแท่งไทย 96.5%: 58,850 บาท\nตัวแยกแรงขับวันนี้: ทองโลก +982 บ. | เงินบาท +269 บ. (ราคาทองโลก XAU/USD เป็นตัวนำหลัก)\nคะแนนสอดคล้อง 4 ฐานข้อมูล: 49/100 (ฐานข้อมูลยังคานกัน — เน้นรอจังหวะในโซนสำคัญ)\nเช็กแผนและคำนวณ Lot ฟรี: https://boss4862-pro.github.io/tlab-os/?utm_source=share_card\nข้อมูลเพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำการลงทุน",
+  "share_summary_th": "สรุปสถานะทองคำ Trade Like a Boss (2026-12-05)\nทองโลก Spot: $3,794.59 (+61.2$) | ทองแท่งไทย 96.5%: 60,950 บาท\nตัวแยกแรงขับวันนี้: ทองโลก +982 บ. | เงินบาท +269 บ. (ราคาทองโลก XAU/USD เป็นตัวนำหลัก)\nคะแนนสอดคล้อง 4 ฐานข้อมูล: 49/100 (ฐานข้อมูลยังคานกัน — เน้นรอจังหวะในโซนสำคัญ)\nเช็กแผนและคำนวณ Lot ฟรี: https://tradelikeaboss.pages.dev/?utm_source=share_card\nข้อมูลเพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำการลงทุน",
   "sources": [
     "Federal Reserve Economic Data (FRED Official CSV/API)",
     "Official CFTC Commitments of Traders (COT)",

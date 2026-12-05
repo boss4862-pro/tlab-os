@@ -1,7 +1,7 @@
 {
   "schema": "tlab-daily-history-v1",
   "timezone": "Asia/Bangkok",
-  "updated_at_ict": "2026-12-05 08:16 น.",
+  "updated_at_ict": "2026-12-05 13:41 น.",
   "total_days": 5,
   "days": [
     {
@@ -78,11 +78,11 @@
     },
     {
       "date_ict": "2026-12-05",
-      "synced_at_ict": "2026-12-05 08:16 น.",
+      "synced_at_ict": "2026-12-05 13:41 น.",
       "spot_xau": 3794.59,
-      "thai_bar_sell": 58850,
+      "thai_bar_sell": 60950,
       "usdthb": 33.96,
-      "local_premium_baht": -2096,
+      "local_premium_baht": 4,
       "shanghai_premium_usd": -27.53,
       "dxy": 104.94,
       "us10y": 5.02,
