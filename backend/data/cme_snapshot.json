@@ -4,7 +4,7 @@
   "is_real_exchange_oi": true,
   "cme_direct_note": "CME Group blocks automated scraping (HTTP 403); using live Nasdaq GLD institutional options OI converted to Spot XAU/USD (same proxy as Boss Morning Analysis).",
   "as_of": "LAST TRADE: $346.865 (AS OF DEC 4, 2026)",
-  "updated_at": "2026-12-05 08:16 น.",
+  "updated_at": "2026-12-05 15:55 น.",
   "gld_last": 346.87,
   "spot_ref": 3794.59,
   "futures_gc_ref": 3783.3,

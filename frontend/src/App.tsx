@@ -4,7 +4,8 @@ import { subscribeFeedChanges } from './lib/feeds';
 import { useAuth } from './auth';
 import { getActiveFirewallConfig, getBrokerOffset } from './cloudFallback';
 import { ChartZonesPage } from './components/ChartZonesPage';
-import { MarketComparePage } from './components/MarketComparePage';
+import { MarketComparePage, type MarketTab } from './components/MarketComparePage';
+import { AcademyPage } from './v8/academy/AcademyPage';
 import { ToolsPortfolioPage } from './components/ToolsPortfolioPage';
 import { AdminStudioPage } from './components/AdminStudioPage';
 import { BossCopilotDrawer } from './components/BossCopilotDrawer';
@@ -57,6 +58,7 @@ function Shell() {
   const { persona, effectiveTheme } = usePrefs();
   const [connMode, setConnMode] = useState<ConnectionMode>('connecting');
   const [page, setPage] = useState<PageKey>('today');
+  const [marketTab, setMarketTab] = useState<MarketTab | undefined>(undefined);
   const [voiceOpenSignal, setVoiceOpenSignal] = useState<number>(0);
   const [symbol, setSymbol] = useState('XAUUSD');
   const [timeframe, setTimeframe] = useState('M15');
@@ -121,7 +123,13 @@ function Shell() {
   }, [symbol, timeframe]);
 
   const navigate = (p: PageKey) => {
+    if (p !== 'market') setMarketTab(undefined);
     setPage(p === 'admin' && !isAdmin ? 'today' : p);
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const openMarketTab = (tab: MarketTab) => {
+    setMarketTab(tab);
+    setPage('market');
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -170,9 +178,11 @@ function Shell() {
 
           {page === 'market' && (
             <div className="legacy-page">
-              <MarketComparePage symbol={symbol} termData={termData} isAdmin={isAdmin} />
+              <MarketComparePage symbol={symbol} termData={termData} isAdmin={isAdmin} initialTab={marketTab} />
             </div>
           )}
+
+          {page === 'academy' && <AcademyPage onNavigate={navigate} />}
 
           {page === 'tools' && (
             <div className="legacy-page">
@@ -201,7 +211,7 @@ function Shell() {
         </PageErrorBoundary>
       </main>
 
-      <ComplianceFooter />
+      <ComplianceFooter onOpenEditorial={() => openMarketTab('editorial')} onOpenAcademy={() => navigate('academy')} />
       <BottomNav page={page} onNavigate={navigate} isAdmin={isAdmin} />
 
       <BossCopilotDrawer

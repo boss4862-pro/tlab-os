@@ -10,6 +10,7 @@ import { ThaiFairValue } from './components/ThaiFairValue';
 import { ShockSimulator } from './components/ShockSimulator';
 import { TrapTrainer } from './components/TrapTrainer';
 import { BiasMeter, LineCta, NextNews, PriceHeadline } from './components/Cards';
+import { PastMacroCard } from '../v8/PastMacroCard';
 
 interface PageProps {
   persona: Persona;
@@ -63,6 +64,7 @@ export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavi
             <NextNews event={m.nextNews} plain />
           </div>
         </div>
+        <PastMacroCard termData={termData} compact onOpenCalendar={() => onNavigate('market')} />
         <div className="quick-grid">
           <QuickLink label="ดูราคาแฟร์ + จำลองพอร์ต" sub="ใส่จำนวนบาททองและต้นทุนของคุณ" onClick={() => onNavigate('thai')} />
           <QuickLink label="จำลองข่าวช็อกตลาด" sub="ถ้าดอลลาร์/บาท/ทองโลกขยับ ทองไทยไปไหน" onClick={() => onNavigate('lab')} />
@@ -86,6 +88,7 @@ export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavi
           <NextNews event={m.nextNews} />
         </div>
       </div>
+      <PastMacroCard termData={termData} compact onOpenCalendar={() => onNavigate('market')} />
       <SmartMoney compact />
       <div className="quick-grid">
         <QuickLink label="แผนสดเต็มรูปแบบ (สั้น + ถือรอบ)" sub="เรดาร์ระยะห่างจุดเข้า SL TP แบบเรียลไทม์" onClick={() => onNavigate('plan')} />
@@ -96,7 +99,7 @@ export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavi
   );
 };
 
-export const PlanPage: React.FC<PageProps> = ({ persona, termData, quote }) => {
+export const PlanPage: React.FC<PageProps> = ({ persona, termData, quote, onNavigate }) => {
   const m = useMarket(termData, quote);
   const plain = persona === 'thai';
   return (
@@ -119,6 +122,7 @@ export const PlanPage: React.FC<PageProps> = ({ persona, termData, quote }) => {
           </ol>
         </section>
       </div>
+      <PastMacroCard termData={termData} compact onOpenCalendar={() => onNavigate('market')} />
       <NextNews event={m.nextNews} plain={plain} />
     </div>
   );

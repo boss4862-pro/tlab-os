@@ -10,7 +10,8 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   --r-card: 16px;
   --r-ctl: 10px;
-  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease: var(--ease-out-expo);
 }
 
 :root[data-visual][data-theme='dark'] {
@@ -327,4 +328,41 @@ input[type='range'].v8-range { width: 100%; accent-color: var(--gold); }
   .v7-user { padding: 0 9px; font-size: 12px; height: 32px; }
   .icon-btn { width: 32px; height: 32px; }
   .v8-tk-clock .v8-session { display: inline-flex; }
+}
+
+/* ---------- ai-design-skills visual discipline (Part B) & 7-tab TopBar fit ---------- */
+h1, h2, h3, h4 { text-wrap: balance; font-weight: 600; }
+p { text-wrap: pretty; }
+em, i, cite, dfn { font-style: normal; }
+.page-head p, .v8-head p { max-width: 680px; }
+
+.v8-btn, .v7-tab, .v8-seg button, .icon-btn, .v7-user, .more-item {
+  transition: background 0.3s var(--ease-out-expo), border-color 0.3s var(--ease-out-expo), color 0.3s var(--ease-out-expo), transform 0.2s var(--ease-out-expo);
+}
+.v8-btn:active, .v7-tab:active, .v8-seg button:active, .icon-btn:active, .v7-user:active { transform: scale(0.98); }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.v8-footer-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.v8-foot-link { background: transparent; border: 0; padding: 0; color: var(--fg-2); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; transition: color 0.25s var(--ease-out-expo), text-decoration-color 0.25s var(--ease-out-expo); }
+.v8-foot-link:hover { color: var(--gold); text-decoration-color: var(--gold); }
+
+/* Smooth 7-tab TopBar spacing: zero collision from 1024px to 1920px */
+.v7-top-inner { max-width: 1420px; }
+.v8-ticker-inner { max-width: 1420px; }
+.v7-tab { padding: 7px 9px !important; font-size: 12.5px !important; gap: 5px !important; }
+@media (max-width: 1380px) {
+  .v7-top-inner { gap: 10px; padding: 8px 16px; }
+  .v7-brand-text small { display: none; }
+  .v7-tab { padding: 6px 8px !important; font-size: 12.5px !important; }
+  .v7-tab svg { display: none; }
+}
+@media (max-width: 1120px) {
+  .v7-top-inner { gap: 8px; padding: 8px 12px; }
+  .v7-tab { padding: 6px 7px !important; font-size: 12px !important; }
+  .v7-tabs { overflow-x: auto; scrollbar-width: none; }
+  .v7-tabs::-webkit-scrollbar { display: none; }
+  .v7-tab.on::after { display: none; }
 }

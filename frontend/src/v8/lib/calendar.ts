@@ -1,4 +1,4 @@
-// Economic calendar model: ForexFactory weekly rows -> grouped, filterable events with a one-line gold read.
+// Economic calendar model: TradingView/FF rows -> grouped, filterable events with gold impact read.
 import { effectiveImpact, isGoldRelevant } from '../../v7/lib/newsPriority';
 import { zoneParts } from './market';
 
@@ -17,6 +17,9 @@ export interface CalEvent {
   forecast: string;
   previous: string;
   actual: string;
+  goldBias?: 'bullish' | 'bearish' | 'neutral';
+  goldNoteTh?: string;
+  source?: string;
   kind: Kind;
 }
 
@@ -26,7 +29,7 @@ const KIND_RULES: [Kind, RegExp][] = [
   ['unemployment', /unemployment|jobless|claims/i],
   ['jobs', /non[-\s]?farm|payroll|\bADP\b|employment change|JOLTS|job openings|earnings/i],
   ['inflation', /\bCPI\b|\bPPI\b|\bPCE\b|inflation|price index|prices/i],
-  ['rates', /rate decision|funds rate|cash rate|bank rate|policy rate|FOMC|monetary policy|minutes/i],
+  ['rates', /rate decision|funds rate|cash rate|bank rate|policy rate|FOMC|monetary policy|minutes|interest rate/i],
   ['speech', /speaks|speech|testifies|press conference|chair|governor|president/i],
   ['growth', /\bGDP\b|retail sales|\bPMI\b|\bISM\b|industrial|manufacturing|durable|housing|trade balance|production/i],
   ['sentiment', /sentiment|confidence|\bZEW\b|\bIfo\b/i],
@@ -55,8 +58,8 @@ export function buildEvents(raw: any[]): CalEvent[] {
       const feedImpact = String(item.impact || 'Low');
       const impact: Impact = feedImpact === 'Holiday' ? 'Holiday' : effectiveImpact(title, currency, feedImpact);
       const p = zoneParts(ts, 'Asia/Bangkok');
-      // ForexFactory marks bank holidays with impact "Holiday" and a midnight time.
       const allDay = feedImpact === 'Holiday';
+      const gb = item.gold_bias;
       return {
         id: `${ts}-${currency}-${i}`,
         ts,
@@ -70,6 +73,9 @@ export function buildEvents(raw: any[]): CalEvent[] {
         forecast: String(item.forecast || '').trim(),
         previous: String(item.previous || '').trim(),
         actual: String(item.actual || '').trim(),
+        goldBias: gb === 'bullish' || gb === 'bearish' || gb === 'neutral' ? gb : undefined,
+        goldNoteTh: item.gold_note_th ? String(item.gold_note_th).trim() : undefined,
+        source: item.source ? String(item.source) : undefined,
         kind: kindOf(title),
       };
     })
@@ -88,7 +94,6 @@ export function parseNum(s?: string | null): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** +1 when a higher number usually strengthens the currency, -1 when it weakens it, 0 unknown. */
 function higherIsStronger(kind: Kind): number {
   if (kind === 'unemployment') return -1;
   if (kind === 'inflation' || kind === 'jobs' || kind === 'growth' || kind === 'rates' || kind === 'sentiment') return 1;
@@ -96,15 +101,22 @@ function higherIsStronger(kind: Kind): number {
 }
 
 export interface GoldRead {
-  /** One short line: what the release tends to mean for gold. */
   line: string;
   tone: 'up' | 'down' | 'neutral';
-  /** Result vs forecast, when the actual number is out. */
   result?: string;
 }
 
-/** One-line gold read. USD data moves gold inversely to the dollar; other currencies only through the dollar index. */
 export function goldRead(e: CalEvent): GoldRead {
+  if (e.actual && e.goldBias) {
+    if (e.goldBias === 'bullish') {
+      return { line: e.goldNoteTh || 'ตัวเลขจริงหนุนทองคำผ่านดอลลาร์อ่อนค่า', tone: 'up', result: 'หนุนทอง' };
+    }
+    if (e.goldBias === 'bearish') {
+      return { line: e.goldNoteTh || 'ตัวเลขจริงกดดันทองคำผ่านดอลลาร์แข็งค่า', tone: 'down', result: 'กดดันทอง' };
+    }
+    return { line: e.goldNoteTh || 'ตัวเลขจริงใกล้เคียงคาด ผลต่อทองเป็นกลาง', tone: 'neutral', result: 'ตามคาด' };
+  }
+
   const dir = higherIsStronger(e.kind);
   const isUsd = e.currency === 'USD';
   const a = parseNum(e.actual);
@@ -114,45 +126,75 @@ export function goldRead(e: CalEvent): GoldRead {
     const better = stronger ? 'สูงกว่าคาด' : 'ต่ำกว่าคาด';
     if (isUsd) {
       return stronger
-        ? { line: `${better}: ดอลลาร์แข็ง มักกดดันทอง`, tone: 'down', result: 'ดอลลาร์แข็ง' }
-        : { line: `${better}: ดอลลาร์อ่อน มักหนุนทอง`, tone: 'up', result: 'ดอลลาร์อ่อน' };
+        ? { line: `${better}: ดอลลาร์แข็ง มักกดดันทอง`, tone: 'down', result: 'กดดันทอง' }
+        : { line: `${better}: ดอลลาร์อ่อน มักหนุนทอง`, tone: 'up', result: 'หนุนทอง' };
     }
-    return { line: `${better}: ${e.currency} ${stronger ? 'แข็ง' : 'อ่อน'} ผลต่อทองผ่านดอลลาร์เล็กน้อย`, tone: 'neutral', result: `${e.currency} ${stronger ? 'แข็ง' : 'อ่อน'}` };
+    return {
+      line: `${e.currency} ${better} — กระทบทองทางอ้อมผ่านค่าเงินดอลลาร์`,
+      tone: 'neutral',
+      result: stronger ? `${e.currency} แข็ง` : `${e.currency} อ่อน`,
+    };
+  }
+  if (a !== null && f !== null && a === f) {
+    return { line: 'ออกตามคาด — ตลาดมักกลับไปตามเทรนด์เดิมหลังผันผวนช่วงแรก', tone: 'neutral', result: 'ตามคาด' };
   }
   if (!isUsd) {
-    if (e.kind === 'rates') return { line: `ดอกเบี้ย ${e.currency}: กระทบดอลลาร์และทองทางอ้อม`, tone: 'neutral' };
-    return { line: 'กระทบทองทางอ้อมผ่านค่าเงินดอลลาร์', tone: 'neutral' };
+    return { line: `ข่าวของ ${e.currency} กระทบดัชนีดอลลาร์ทางอ้อม ไม่ค่อยเปลี่ยนเทรนด์ทองหลัก`, tone: 'neutral' };
   }
   switch (e.kind) {
     case 'inflation':
-      return { line: 'เงินเฟ้อสูงกว่าคาด = ดอกเบี้ยสูงนาน กดดันทอง / ต่ำกว่าคาด หนุนทอง', tone: 'neutral' };
+      return { line: 'สูงกว่าคาด = กดดันทอง (เฟดลดดอกเบี้ยช้า) · ต่ำกว่าคาด = หนุนทอง', tone: 'neutral' };
     case 'jobs':
-      return { line: 'จ้างงานแข็งกว่าคาด กดดันทอง / อ่อนกว่าคาด หนุนทอง', tone: 'neutral' };
+      return { line: 'จ้างงานแกร่งกว่าคาด = กดดันทอง · อ่อนกว่าคาด = หนุนทอง', tone: 'neutral' };
     case 'unemployment':
-      return { line: 'ว่างงานสูงกว่าคาด หนุนทอง / ต่ำกว่าคาด กดดันทอง', tone: 'neutral' };
+      return { line: 'คนว่างงานสูงกว่าคาด = หนุนทอง · ต่ำกว่าคาด = กดดันทอง', tone: 'neutral' };
     case 'rates':
-      return { line: 'ขึ้นหรือส่งสัญญาณคุมเข้ม กดดันทอง / ลดหรือผ่อนคลาย หนุนทอง', tone: 'neutral' };
-    case 'speech':
-      return { line: 'ถ้อยแถลง: น้ำเสียงคุมเข้มกดดันทอง น้ำเสียงผ่อนคลายหนุนทอง', tone: 'neutral' };
+      return { line: 'ถ้อยคำเข้มงวดกดดันทอง · ส่งสัญญาณลดดอกเบี้ยหนุนทอง', tone: 'neutral' };
     case 'growth':
-      return { line: 'เศรษฐกิจดีกว่าคาด ดอลลาร์แข็ง กดดันทอง / แย่กว่าคาด หนุนทอง', tone: 'neutral' };
+      return { line: 'เศรษฐกิจโตแรงกว่าคาดมักหนุนดอลลาร์และกดดันทอง · อ่อนกว่าคาดหนุนทอง', tone: 'neutral' };
+    case 'speech':
+      return { line: 'ฟังน้ำเสียงเรื่องดอกเบี้ยและเงินเฟ้อ ราคามักสะบัดเร็วทั้งสองทาง', tone: 'neutral' };
     case 'sentiment':
-      return { line: 'ความเชื่อมั่นดีกว่าคาด กดดันทองเล็กน้อย', tone: 'neutral' };
+      return { line: 'ความเชื่อมั่นสูงกว่าคาดหนุนดอลลาร์ · ต่ำกว่าคาดหนุนทอง', tone: 'neutral' };
     default:
-      return { line: 'ดูตัวเลขจริงเทียบคาดการณ์ ข้อมูลสหรัฐฯ แย่กว่าคาดมักหนุนทอง', tone: 'neutral' };
+      return { line: 'เทียบตัวเลขจริงกับคาดการณ์และดูทิศทางดอลลาร์ช่วง 15 นาทีแรก', tone: 'neutral' };
   }
 }
 
-/** Short playbook for the expanded row. Generic risk rules, not a trade signal. */
-export function playbook(e: CalEvent): { before: string; after: string } {
-  if (e.impact !== 'High') {
-    return { before: 'ข่าวระดับกลาง/ต่ำ: ปกติไม่ต้องปรับแผน แต่ระวังถ้าตลาดบางช่วงเปิดตลาด', after: 'ใช้แผนเดิม ดูว่าราคายืนเหนือหรือใต้โซนสำคัญหลังข่าว' };
+export interface Playbook {
+  before: string;
+  after: string;
+}
+
+export function playbook(e: CalEvent): Playbook {
+  if (e.impact === 'Holiday') {
+    return {
+      before: 'ตลาดประเทศนี้หยุด สภาพคล่องช่วงเซสชันนั้นจะบางกว่าปกติ',
+      after: 'ระวังการหลุดกรอบหลอกตอนวอลุ่มบาง รอเซสชันถัดไปเปิดยืนยัน',
+    };
   }
-  const blackout = e.kind === 'rates' || /non[-\s]?farm|payroll|\bCPI\b|FOMC/i.test(e.title) ? 15 : 10;
+  if (e.currency !== 'USD') {
+    return {
+      before: 'ทองคำมักไม่สะบัดแรงเท่าข่าวสหรัฐฯ แต่หากออกห่างคาดมากอาจดึง DXY ขยับ',
+      after: 'ดูแค่ว่า DXY หลุดกรอบหรือไม่ก่อนปรับแผนทอง',
+    };
+  }
+  if (e.kind === 'rates' || e.kind === 'speech') {
+    return {
+      before: 'ลดขนาดไม้หรือพักรอก่อนเวลา 15 นาที เพราะสเปรดขยายและแท่งแรกมักหลอกทั้งสองฝั่ง',
+      after: 'รอจบถ้อยแถลงและรอแท่ง M15 ปิดยืนยันทิศทางจริงก่อนค่อยวางแผนเข้า',
+    };
+  }
+  if (e.impact === 'High') {
+    return {
+      before: 'หลีกเลี่ยงการเปิดไม้ใหม่ก่อนประกาศ 15 นาที และอย่าตั้ง SL แคบกว่าความผันผวนช่วงข่าว',
+      after: 'ปล่อยให้แท่ง 5–15 นาทีแรกเคลียร์สภาพคล่องก่อน แล้วค่อยดูโครงสร้าง H1 ว่ายังไปทางเดียวกับแผนหรือไม่',
+    };
+  }
   return {
-    before: `งดเปิดไม้ใหม่ ${blackout} นาทีก่อนข่าว เลื่อน SL ไปบังหน้าทุนถ้ามีกำไร และไม่ตั้ง Pending ใกล้ราคา`,
-    after: `รอ ${blackout} นาทีหลังตัวเลขออก ให้แท่ง M15 ปิดยืนยันทิศ แล้วค่อยเข้าตามแผนพร้อม SL ชัดเจน`,
+    before: 'ความผันผวนระดับกลาง ยังเทรดตามแผนเดิมได้แต่ไม่ควรไล่ราคานาทีประกาศ',
+    after: 'ใช้ยืนยันภาพรวมร่วมกับข่าวแรงหลักของสัปดาห์',
   };
 }
 
-export const CURRENCIES = ['USD', 'ALL', 'EUR', 'JPY', 'GBP'] as const;
+export const CURRENCIES = ['ALL', 'USD', 'EUR', 'GBP', 'JPY', 'CNY', 'AUD', 'CAD'] as const;

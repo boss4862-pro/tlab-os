@@ -1,8 +1,8 @@
 import React from 'react';
-import { CalendarDays, CandlestickChart, Coins, Crosshair, Gamepad2, LayoutDashboard, Layers, Lock, Wrench } from 'lucide-react';
+import { CalendarDays, CandlestickChart, Coins, Crosshair, Gamepad2, GraduationCap, Layers, LayoutDashboard, Lock, Wrench } from 'lucide-react';
 import type { Persona } from './prefs';
 
-export type PageKey = 'today' | 'plan' | 'thai' | 'map' | 'lab' | 'chart' | 'market' | 'tools' | 'admin';
+export type PageKey = 'today' | 'plan' | 'thai' | 'map' | 'lab' | 'market' | 'academy' | 'chart' | 'tools' | 'admin';
 
 export interface NavDef {
   id: PageKey;
@@ -11,20 +11,21 @@ export interface NavDef {
   icon: React.ReactNode;
 }
 
-const ic = 17;
+const ic = 16;
 const DEF: Record<PageKey, NavDef> = {
   today: { id: 'today', label: 'ภาพรวม', short: 'ภาพรวม', icon: <LayoutDashboard size={ic} /> },
   plan: { id: 'plan', label: 'แผนเทรด', short: 'แผนเทรด', icon: <Crosshair size={ic} /> },
-  market: { id: 'market', label: 'ปฏิทินข่าว', short: 'ปฏิทิน', icon: <CalendarDays size={ic} /> },
+  market: { id: 'market', label: 'ข่าว & วิเคราะห์', short: 'ข่าว', icon: <CalendarDays size={ic} /> },
+  academy: { id: 'academy', label: 'สถาบัน', short: 'สถาบัน', icon: <GraduationCap size={ic} /> },
   tools: { id: 'tools', label: 'เครื่องมือ', short: 'เครื่องมือ', icon: <Wrench size={ic} /> },
-  thai: { id: 'thai', label: 'ทองแท่งไทย', short: 'ทองไทย', icon: <Coins size={ic} /> },
+  thai: { id: 'thai', label: 'ทองไทย', short: 'ทองไทย', icon: <Coins size={ic} /> },
   chart: { id: 'chart', label: 'กราฟ', short: 'กราฟ', icon: <CandlestickChart size={ic} /> },
   map: { id: 'map', label: 'สภาพคล่อง & รายใหญ่', short: 'สภาพคล่อง', icon: <Layers size={ic} /> },
   lab: { id: 'lab', label: 'สนามซ้อม & จำลองข่าว', short: 'สนามซ้อม', icon: <Gamepad2 size={ic} /> },
   admin: { id: 'admin', label: 'Admin', short: 'Admin', icon: <Lock size={ic} /> },
 };
 
-const PRIMARY: PageKey[] = ['today', 'plan', 'market', 'tools', 'thai', 'chart'];
+const PRIMARY: PageKey[] = ['today', 'plan', 'market', 'academy', 'tools', 'thai', 'chart'];
 const MORE: PageKey[] = ['map', 'lab'];
 const MOBILE_PRIMARY = 4;
 

@@ -1,52 +1,82 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ExternalLink, RefreshCw } from 'lucide-react';
+import { ExternalLink, Globe, RefreshCw, Search } from 'lucide-react';
+import { loadPublicFeed, subscribeFeedChanges } from '../lib/feeds';
 import { sanitizeForMembers } from '../memberSafe';
 import { ictClock, useNow } from './lib/market';
 
-// Headlines straight from public feeds that allow browser access (no server needed):
-// MarketWatch (Dow Jones) RSS sends CORS headers; FXStreet is read through the rss2json service.
-const DIRECT_RSS = [
-  { url: 'https://feeds.content.dowjones.io/public/rss/mw_bulletins', source: 'MarketWatch' },
-  { url: 'https://feeds.content.dowjones.io/public/rss/mw_topstories', source: 'MarketWatch' },
-];
-const VIA_JSON = [{ url: 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent('https://www.fxstreet.com/rss/news'), source: 'FXStreet' }];
-const GOLD_RE = /gold|xau|bullion|precious|fed\b|fomc|powell|warsh|treasur|yield|dollar|\busd\b|dxy|inflation|\bcpi\b|\bpce\b|payroll|jobs|rate cut|rate hike|interest rate|geopolit|tariff|safe[-\s]haven/i;
-
-export interface Headline {
+export interface WireItem {
   id: string;
-  title: string;
-  link: string;
+  title_th: string;
+  title_en?: string;
+  summary_th?: string;
+  category: string;
+  kind: 'news' | 'insight' | string;
+  gold_impact: 'bullish' | 'bearish' | 'watch' | string;
   source: string;
+  url: string;
+  published_at: string;
   ts: number;
-  gold: boolean;
 }
 
-async function fromRss(url: string, source: string): Promise<Headline[]> {
-  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(9000) });
-  if (!res.ok) return [];
-  const xml = new DOMParser().parseFromString(await res.text(), 'text/xml');
-  return [...xml.querySelectorAll('item')].map((it) => {
-    const title = (it.querySelector('title')?.textContent || '').trim();
-    const link = (it.querySelector('link')?.textContent || '').trim();
-    const ts = Date.parse(it.querySelector('pubDate')?.textContent || '');
-    return { id: link || title, title, link, source, ts, gold: GOLD_RE.test(title) };
-  });
+const CATEGORIES = ['ทั้งหมด', 'ทองคำ', 'เศรษฐกิจ', 'สกุลเงิน', 'สินค้าโภคภัณฑ์', 'เจาะลึก'] as const;
+
+export function useNewsWire() {
+  const [items, setItems] = useState<WireItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [wire, macro] = await Promise.all([
+        loadPublicFeed<any>('news_wire.json', (d) => Array.isArray(d?.items) && d.items.length > 0),
+        loadPublicFeed<any>('macro_snapshot.json'),
+      ]);
+      const rawItems = wire?.items?.length ? wire.items : macro?.news_wire?.items || [];
+      if (rawItems.length) {
+        const parsed: WireItem[] = rawItems
+          .map((it: any) => {
+            const ts = Date.parse(String(it.published_at || ''));
+            return {
+              id: String(it.id || it.url || it.title_th),
+              title_th: String(it.title_th || it.title_en || '').trim(),
+              title_en: String(it.title_en || '').trim(),
+              summary_th: String(it.summary_th || '').trim(),
+              category: String(it.category || 'เศรษฐกิจ'),
+              kind: String(it.kind || 'news'),
+              gold_impact: String(it.gold_impact || 'watch'),
+              source: String(it.source || 'Market News'),
+              url: String(it.url || ''),
+              published_at: String(it.published_at || ''),
+              ts: Number.isFinite(ts) ? ts : Date.now(),
+            };
+          })
+          .filter((x: WireItem) => x.title_th && x.url.startsWith('http'))
+          .sort((a: WireItem, b: WireItem) => b.ts - a.ts);
+        setItems(parsed);
+        setUpdatedAt(Date.now());
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+    const t = window.setInterval(load, 60_000);
+    const off = subscribeFeedChanges((c) => {
+      if (c.table === 'market_feeds' && (c.key === 'news_wire' || c.key === 'macro_snapshot')) load();
+    });
+    return () => {
+      window.clearInterval(t);
+      off();
+    };
+  }, [load]);
+
+  return { items, loading, updatedAt, reload: load };
 }
 
-async function fromJson(url: string, source: string): Promise<Headline[]> {
-  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(9000) });
-  if (!res.ok) return [];
-  const d = await res.json();
-  if (d?.status !== 'ok' || !Array.isArray(d.items)) return [];
-  return d.items.map((it: any) => {
-    const title = String(it.title || '').trim();
-    // rss2json returns "YYYY-MM-DD HH:MM:SS" in UTC
-    const ts = Date.parse(String(it.pubDate || '').replace(' ', 'T') + 'Z');
-    return { id: String(it.link || title), title, link: String(it.link || ''), source, ts, gold: GOLD_RE.test(title) };
-  });
-}
-
-function ago(ts: number, now: number) {
+export function agoTh(ts: number, now: number) {
   const m = Math.max(0, Math.round((now - ts) / 60000));
   if (m < 1) return 'เมื่อสักครู่';
   if (m < 60) return `${m} นาทีที่แล้ว`;
@@ -55,80 +85,122 @@ function ago(ts: number, now: number) {
   return `${Math.floor(h / 24)} วันที่แล้ว`;
 }
 
-export const NewsWire: React.FC<{ isAdmin?: boolean }> = ({ isAdmin = false }) => {
+const IMPACT_BADGE: Record<string, { label: string; cls: string }> = {
+  bullish: { label: 'หนุนทอง', cls: 'green' },
+  bearish: { label: 'กดดันทอง', cls: 'red' },
+  watch: { label: 'จับตา', cls: '' },
+};
+
+export const NewsWire: React.FC<{
+  isAdmin?: boolean;
+  mode?: 'compact' | 'full' | 'insights';
+  limit?: number;
+}> = ({ isAdmin = false, mode = 'compact', limit }) => {
   const now = useNow(30_000);
-  const [items, setItems] = useState<Headline[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
-  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
-  const [goldOnly, setGoldOnly] = useState(true);
+  const { items, loading, updatedAt, reload } = useNewsWire();
+  const [cat, setCat] = useState<string>('ทั้งหมด');
+  const [q, setQ] = useState('');
+  const [showEn, setShowEn] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const results = await Promise.allSettled([
-      ...DIRECT_RSS.map((s) => fromRss(s.url, s.source)),
-      ...VIA_JSON.map((s) => fromJson(s.url, s.source)),
-    ]);
-    const all = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
-    const seen = new Set<string>();
-    const merged = all
-      .filter((h) => h.title && h.link.startsWith('https://') && Number.isFinite(h.ts))
-      .filter((h) => (seen.has(h.title) ? false : (seen.add(h.title), true)))
-      .sort((a, b) => b.ts - a.ts)
-      .slice(0, 40);
-    if (merged.length) {
-      setItems(merged);
-      setUpdatedAt(Date.now());
-      setFailed(false);
-    } else {
-      setFailed(true);
-    }
-    setLoading(false);
-  }, []);
-
-  useEffect(() => {
-    load();
-    const t = window.setInterval(load, 60_000);
-    return () => window.clearInterval(t);
-  }, [load]);
+  const clean = (s: string) => (isAdmin ? s : sanitizeForMembers(s));
 
   const shown = useMemo(() => {
-    const list = goldOnly ? items.filter((h) => h.gold) : items;
-    return (list.length ? list : items).slice(0, 14);
-  }, [items, goldOnly]);
-  const clean = (s: string) => (isAdmin ? s : sanitizeForMembers(s));
+    const needle = q.trim().toLowerCase();
+    let list = items;
+    if (mode === 'insights') {
+      list = list.filter((it) => it.kind === 'insight' || it.category === 'เจาะลึก');
+    } else if (mode === 'full' && cat !== 'ทั้งหมด') {
+      list = list.filter((it) => it.category === cat);
+    } else if (mode === 'compact') {
+      const goldFirst = list.filter((it) => it.category === 'ทองคำ' || it.category === 'เศรษฐกิจ');
+      list = goldFirst.length ? goldFirst : list;
+    }
+    if (needle) {
+      list = list.filter((it) => `${it.title_th} ${it.title_en || ''} ${it.summary_th || ''} ${it.source}`.toLowerCase().includes(needle));
+    }
+    const cap = limit ?? (mode === 'compact' ? 8 : 40);
+    return list.slice(0, cap);
+  }, [items, mode, cat, q, limit]);
 
   return (
     <section className="v8-card nw">
       <div className="v8-card-head">
         <div>
-          <h3>ข่าวด่วนตลาดโลก</h3>
-          <p>{updatedAt ? `อัปเดต ${ictClock(updatedAt)} · รีเฟรชอัตโนมัติทุก 60 วินาที` : 'กำลังโหลดข่าวล่าสุด'} · พาดหัวต้นฉบับภาษาอังกฤษ</p>
+          <h3>{mode === 'insights' ? 'บทวิเคราะห์มหภาค & ตลาดโลกรายสัปดาห์ (แปลไทย)' : 'ข่าวตลาดโลกแปลไทย (FXStreet · Investing · ข่าวทองไทย)'}</h3>
+          <p>{updatedAt ? `อัปเดต ${ictClock(updatedAt)} · รีเฟรชอัตโนมัติทุก 60 วินาที` : 'กำลังโหลดข่าวตลาดล่าสุด'}</p>
         </div>
         <div className="v8-row">
-          <div className="v8-seg">
-            <button className={goldOnly ? 'on' : ''} onClick={() => setGoldOnly(true)}>กระทบทอง</button>
-            <button className={!goldOnly ? 'on' : ''} onClick={() => setGoldOnly(false)}>ทั้งหมด</button>
-          </div>
-          <button className="v8-btn sm ghost" onClick={load} aria-label="รีเฟรชข่าว" disabled={loading}>
+          {mode !== 'compact' && (
+            <button type="button" className={`v8-btn sm ${showEn ? 'primary' : 'ghost'}`} onClick={() => setShowEn((v) => !v)}>
+              <Globe size={13} /> {showEn ? 'ซ่อนต้นฉบับ EN' : 'ดูหัวข้อต้นฉบับ EN'}
+            </button>
+          )}
+          <button type="button" className="v8-btn sm ghost" onClick={reload} aria-label="รีเฟรชข่าว" disabled={loading}>
             <RefreshCw size={13} className={loading ? 'spin' : ''} />
           </button>
         </div>
       </div>
-      {loading && !items.length && [0, 1, 2, 3, 4].map((i) => <div key={i} className="v8-skeleton" style={{ height: 18, margin: '12px 0' }} />)}
-      {!loading && !items.length && <div className="v8-empty">{failed ? 'โหลดข่าวไม่สำเร็จ ระบบจะลองใหม่อัตโนมัติใน 60 วินาที' : 'ยังไม่มีข่าว'}</div>}
-      <ul className="nw-list">
-        {shown.map((h) => (
-          <li key={h.id}>
-            <span className="nw-time v8-num" title={new Date(h.ts).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })}>{ago(h.ts, now)}</span>
-            <a href={h.link} target="_blank" rel="noreferrer noopener">
-              {clean(h.title)}
-              <ExternalLink size={11} />
-            </a>
-            <span className="nw-src">{h.source}</span>
-          </li>
-        ))}
-      </ul>
+
+      {mode === 'full' && (
+        <div className="nw-filters v8-row between">
+          <div className="v8-seg" role="tablist" aria-label="หมวดข่าว">
+            {CATEGORIES.map((c) => (
+              <button key={c} type="button" className={cat === c ? 'on' : ''} onClick={() => setCat(c)}>
+                {c}
+              </button>
+            ))}
+          </div>
+          <label className="ec-search">
+            <Search size={14} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาข่าว เช่น ทองคำ, เฟด, ดอลลาร์" aria-label="ค้นหาข่าวตลาด" />
+          </label>
+        </div>
+      )}
+
+      {loading && !items.length && [0, 1, 2, 3, 4].map((i) => <div key={i} className="v8-skeleton" style={{ height: 20, margin: '12px 0' }} />)}
+      {!loading && !shown.length && <div className="v8-empty">ไม่พบข่าวตามเงื่อนไขที่เลือก</div>}
+
+      {mode === 'compact' ? (
+        <ul className="nw-list">
+          {shown.map((h) => {
+            const imp = IMPACT_BADGE[h.gold_impact] || IMPACT_BADGE.watch;
+            return (
+              <li key={h.id}>
+                <span className="nw-time v8-num">{agoTh(h.ts, now)}</span>
+                <a href={h.url} target="_blank" rel="noreferrer noopener">
+                  {clean(h.title_th)}
+                  <ExternalLink size={11} />
+                </a>
+                <span className="nw-tags">
+                  {h.gold_impact !== 'watch' && <span className={`v8-badge ${imp.cls}`}>{imp.label}</span>}
+                  <span className="nw-src">{h.source}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className="nw-cards">
+          {shown.map((h) => {
+            const imp = IMPACT_BADGE[h.gold_impact] || IMPACT_BADGE.watch;
+            return (
+              <article key={h.id} className="nw-card">
+                <div className="nw-card-meta">
+                  <span className="v8-badge gold">{h.category}</span>
+                  <span className={`v8-badge ${imp.cls}`}>{imp.label}</span>
+                  <span className="nw-src">{h.source}</span>
+                  <span className="nw-time v8-num">{agoTh(h.ts, now)}</span>
+                </div>
+                <a className="nw-card-title" href={h.url} target="_blank" rel="noreferrer noopener">
+                  {clean(h.title_th)} <ExternalLink size={13} />
+                </a>
+                {showEn && h.title_en && <p className="nw-card-en">{clean(h.title_en)}</p>}
+                {h.summary_th && <p className="nw-card-sum">{clean(h.summary_th)}</p>}
+              </article>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 };

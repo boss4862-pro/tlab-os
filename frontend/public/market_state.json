@@ -4,7 +4,7 @@
   "strategy_version": "TLAB Adaptive v4.0",
   "member_safe": true,
   "date_ict": "2026-12-05",
-  "updated_at_ict": "2026-12-05 13:41 น.",
+  "updated_at_ict": "2026-12-05 15:56 น.",
   "active_plan_chain": {
     "pipeline_version": "v4.9",
     "strategy_version": "TLAB Adaptive v4.2",
@@ -13,128 +13,68 @@
     "sessions": {
       "morning": {
         "session": "morning",
+        "updated_at_ict": "2026-12-05 07:04",
         "spot_ref": 3794.92,
-        "switches": [
-          {
-            "be": 16,
-            "sl": 3774,
-            "tps": [
-              3820,
-              3845
-            ],
-            "newSide": "Buy",
-            "trigger": 3797,
-            "zoneLow": 3792,
-            "zoneHigh": 3798,
-            "condition": "H1_CLOSE_ABOVE"
-          },
-          {
-            "be": 16,
-            "sl": 3728,
-            "tps": [
-              3685,
-              3665
-            ],
-            "newSide": "Sell",
-            "trigger": 3707,
-            "zoneLow": 3705,
-            "zoneHigh": 3712,
-            "condition": "H1_CLOSE_BELOW"
-          }
-        ],
-        "buy_setup": "WATCH_ONLY (วันเสาร์ตลาดปิดทำการ · รอเปิดตลาดวันจันทร์โซนรับ $3,735-$3,745 คุมไม้ 0.75x)",
+        "headline_hook": "นอนฟาร์มติดลบ 6,000 ตำแหน่ง ดันทองโลกปิดพุ่ง $3,790 ทองไทยเช้าวันเสาร์จ่อทะลุ 60,800",
         "daily_bias": "วันเสาร์ตลาดโลกปิด (NO TRADE) · ภาพรวมขาขึ้นหลังนอนฟาร์ม คุมไม้ 0.75x รอเปิดตลาดวันจันทร์",
-        "sell_setup": "WATCH_ONLY (วันเสาร์ตลาดปิดทำการ · รอเงื่อนไขหลุด $3,707 ใน Switch วันจันทร์)",
-        "swing_plan": {
-          "biasUpPct": 55,
-          "timeframe": "H4/D1",
-          "biasDownPct": 45,
-          "summaryThai": "ภาพรวม 2-5 วันโครงสร้าง 4 ชั่วโมงเป็นขาขึ้นชัดเจน ลุ้นทดสอบโซนต้านสถาบัน $3,820-$3,875 ตราบใดที่ไม่หลุด $3,662",
-          "invalidationLevel": 3662
-        },
+        "prior_plan_status": "",
+        "market_regime_v4": "TRENDING",
         "bias_up_pct": 60,
         "bias_down_pct": 40,
-        "headline_hook": "นอนฟาร์มติดลบ 6,000 ตำแหน่ง ดันทองโลกปิดพุ่ง $3,790 ทองไทยเช้าวันเสาร์จ่อทะลุ 60,800",
-        "thai_gold_bar": "ปิดวันศุกร์ 4 ธ.ค. รับซื้อ 58,650 / ขายออก 58,850 บาท (Spot $3,644, บาท 34.08) | เช้าเสาร์ 5 ธ.ค. Spot ปิด $3,790.43 บาท 33.96 คาด 09:00 น. บวก 2,000-2,300 บาท กรอบขายออก 60,850 - 61,150 บาท",
-        "updated_at_ict": "2026-12-05 07:04",
+        "invalidation_level": 3707,
         "short_term_plan": {
+          "timeframe": "H1/M15",
+          "biasUpPct": 60,
+          "biasDownPct": 40,
+          "invalidationLevel": 3707,
+          "summaryThai": "วันเสาร์ตลาดปิดทำการ เฝ้าดูกรอบเปิดตลาดวันจันทร์ โซนรับหลัก $3,735-$3,745 และจุดเปลี่ยนหน้า $3,707",
           "guard": {
             "buyMode": "CONFIRM_ONLY",
             "sellMode": "CONFIRM_ONLY"
-          },
-          "biasUpPct": 60,
-          "timeframe": "H1/M15",
-          "biasDownPct": 40,
-          "summaryThai": "วันเสาร์ตลาดปิดทำการ เฝ้าดูกรอบเปิดตลาดวันจันทร์ โซนรับหลัก $3,735-$3,745 และจุดเปลี่ยนหน้า $3,707",
-          "invalidationLevel": 3707
+          }
         },
-        "market_regime_v4": "TRENDING",
-        "no_trade_windows": [],
-        "prior_plan_status": "",
-        "invalidation_level": 3707
+        "swing_plan": {
+          "timeframe": "H4/D1",
+          "biasUpPct": 55,
+          "biasDownPct": 45,
+          "invalidationLevel": 3662,
+          "summaryThai": "ภาพรวม 2-5 วันโครงสร้าง 4 ชั่วโมงเป็นขาขึ้นชัดเจน ลุ้นทดสอบโซนต้านสถาบัน $3,820-$3,875 ตราบใดที่ไม่หลุด $3,662"
+        },
+        "buy_setup": "WATCH_ONLY (วันเสาร์ตลาดปิดทำการ · รอเปิดตลาดวันจันทร์โซนรับ $3,735-$3,745 คุมไม้ 0.75x)",
+        "sell_setup": "WATCH_ONLY (วันเสาร์ตลาดปิดทำการ · รอเงื่อนไขหลุด $3,707 ใน Switch วันจันทร์)"
       }
     },
     "active_plan": {
       "session": "morning",
+      "updated_at_ict": "2026-12-05 07:04",
       "spot_ref": 3794.92,
-      "switches": [
-        {
-          "be": 16,
-          "sl": 3774,
-          "tps": [
-            3820,
-            3845
-          ],
-          "newSide": "Buy",
-          "trigger": 3797,
-          "zoneLow": 3792,
-          "zoneHigh": 3798,
-          "condition": "H1_CLOSE_ABOVE"
-        },
-        {
-          "be": 16,
-          "sl": 3728,
-          "tps": [
-            3685,
-            3665
-          ],
-          "newSide": "Sell",
-          "trigger": 3707,
-          "zoneLow": 3705,
-          "zoneHigh": 3712,
-          "condition": "H1_CLOSE_BELOW"
-        }
-      ],
-      "buy_setup": "WATCH_ONLY (วันเสาร์ตลาดปิดทำการ · รอเปิดตลาดวันจันทร์โซนรับ $3,735-$3,745 คุมไม้ 0.75x)",
+      "headline_hook": "นอนฟาร์มติดลบ 6,000 ตำแหน่ง ดันทองโลกปิดพุ่ง $3,790 ทองไทยเช้าวันเสาร์จ่อทะลุ 60,800",
       "daily_bias": "วันเสาร์ตลาดโลกปิด (NO TRADE) · ภาพรวมขาขึ้นหลังนอนฟาร์ม คุมไม้ 0.75x รอเปิดตลาดวันจันทร์",
-      "sell_setup": "WATCH_ONLY (วันเสาร์ตลาดปิดทำการ · รอเงื่อนไขหลุด $3,707 ใน Switch วันจันทร์)",
-      "swing_plan": {
-        "biasUpPct": 55,
-        "timeframe": "H4/D1",
-        "biasDownPct": 45,
-        "summaryThai": "ภาพรวม 2-5 วันโครงสร้าง 4 ชั่วโมงเป็นขาขึ้นชัดเจน ลุ้นทดสอบโซนต้านสถาบัน $3,820-$3,875 ตราบใดที่ไม่หลุด $3,662",
-        "invalidationLevel": 3662
-      },
+      "prior_plan_status": "",
+      "market_regime_v4": "TRENDING",
       "bias_up_pct": 60,
       "bias_down_pct": 40,
-      "headline_hook": "นอนฟาร์มติดลบ 6,000 ตำแหน่ง ดันทองโลกปิดพุ่ง $3,790 ทองไทยเช้าวันเสาร์จ่อทะลุ 60,800",
-      "thai_gold_bar": "ปิดวันศุกร์ 4 ธ.ค. รับซื้อ 58,650 / ขายออก 58,850 บาท (Spot $3,644, บาท 34.08) | เช้าเสาร์ 5 ธ.ค. Spot ปิด $3,790.43 บาท 33.96 คาด 09:00 น. บวก 2,000-2,300 บาท กรอบขายออก 60,850 - 61,150 บาท",
-      "updated_at_ict": "2026-12-05 07:04",
+      "invalidation_level": 3707,
       "short_term_plan": {
+        "timeframe": "H1/M15",
+        "biasUpPct": 60,
+        "biasDownPct": 40,
+        "invalidationLevel": 3707,
+        "summaryThai": "วันเสาร์ตลาดปิดทำการ เฝ้าดูกรอบเปิดตลาดวันจันทร์ โซนรับหลัก $3,735-$3,745 และจุดเปลี่ยนหน้า $3,707",
         "guard": {
           "buyMode": "CONFIRM_ONLY",
           "sellMode": "CONFIRM_ONLY"
-        },
-        "biasUpPct": 60,
-        "timeframe": "H1/M15",
-        "biasDownPct": 40,
-        "summaryThai": "วันเสาร์ตลาดปิดทำการ เฝ้าดูกรอบเปิดตลาดวันจันทร์ โซนรับหลัก $3,735-$3,745 และจุดเปลี่ยนหน้า $3,707",
-        "invalidationLevel": 3707
+        }
       },
-      "market_regime_v4": "TRENDING",
-      "no_trade_windows": [],
-      "prior_plan_status": "",
-      "invalidation_level": 3707
+      "swing_plan": {
+        "timeframe": "H4/D1",
+        "biasUpPct": 55,
+        "biasDownPct": 45,
+        "invalidationLevel": 3662,
+        "summaryThai": "ภาพรวม 2-5 วันโครงสร้าง 4 ชั่วโมงเป็นขาขึ้นชัดเจน ลุ้นทดสอบโซนต้านสถาบัน $3,820-$3,875 ตราบใดที่ไม่หลุด $3,662"
+      },
+      "buy_setup": "WATCH_ONLY (วันเสาร์ตลาดปิดทำการ · รอเปิดตลาดวันจันทร์โซนรับ $3,735-$3,745 คุมไม้ 0.75x)",
+      "sell_setup": "WATCH_ONLY (วันเสาร์ตลาดปิดทำการ · รอเงื่อนไขหลุด $3,707 ใน Switch วันจันทร์)"
     }
   },
   "thai_gold_decomposer": {
@@ -220,15 +160,15 @@
   "order_flow_intel": {
     "ok": true,
     "perp_venue": "Hyperliquid",
-    "perp_price": 3786.05,
-    "futures_active_value_usd": 233650666,
+    "perp_price": 3786.75,
+    "futures_active_value_usd": 233861447,
     "funding_rate_8h_pct": 0.005,
-    "bid_ask_wall_ratio": 1.0,
+    "bid_ask_wall_ratio": 1.03,
     "bid_liquidity_walls": [
       {
         "price": 3720.0,
-        "size_oz": 494.71,
-        "notional_usd": 1840305
+        "size_oz": 517.18,
+        "notional_usd": 1923914
       },
       {
         "price": 3630.0,
@@ -237,34 +177,34 @@
       },
       {
         "price": 3700.0,
-        "size_oz": 383.68,
-        "notional_usd": 1419615
+        "size_oz": 363.29,
+        "notional_usd": 1344169
       }
     ],
     "ask_liquidity_walls": [
       {
         "price": 3870.0,
-        "size_oz": 574.04,
-        "notional_usd": 2221517
-      },
-      {
-        "price": 3795,
-        "size_oz": 369.11,
-        "notional_usd": 1400773
+        "size_oz": 602.3,
+        "notional_usd": 2330897
       },
       {
         "price": 3830.0,
-        "size_oz": 340.22,
-        "notional_usd": 1303036
+        "size_oz": 360.96,
+        "notional_usd": 1382460
+      },
+      {
+        "price": 3840.0,
+        "size_oz": 280.18,
+        "notional_usd": 1075895
       }
     ],
     "polymarket_fed": [
       {
         "title": "Fed Decision in December?",
-        "total_volume_usd": 105752279,
+        "total_volume_usd": 106637528,
         "dominant_action": "HIKE",
         "dominant_action_th": "ขึ้นดอกเบี้ย",
-        "dominant_pct": 97.8,
+        "dominant_pct": 98.0,
         "outcomes": [
           {
             "label": "25 bps increase",
@@ -274,18 +214,18 @@
           {
             "label": "No change",
             "action": "HOLD",
-            "last_traded_pct": 1.75
+            "last_traded_pct": 1.85
           },
           {
             "label": "50+ bps increase",
             "action": "HIKE",
-            "last_traded_pct": 1.15
+            "last_traded_pct": 1.35
           }
         ]
       },
       {
         "title": "Fed Decision in January?",
-        "total_volume_usd": 6756891,
+        "total_volume_usd": 6783370,
         "dominant_action": "HIKE",
         "dominant_action_th": "ขึ้นดอกเบี้ย",
         "dominant_pct": 54.85,
@@ -401,7 +341,7 @@
     },
     {
       "date_ict": "2026-12-05",
-      "synced_at_ict": "2026-12-05 13:41 น.",
+      "synced_at_ict": "2026-12-05 15:56 น.",
       "spot_xau": 3794.59,
       "thai_bar_sell": 60950,
       "usdthb": 33.96,
@@ -425,5 +365,135 @@
     "สมาคมค้าทองคำ (ผ่าน api.chnwt.dev)",
     "Gold Data Reading · XAU Daily (https://xaudaily.com/)",
     "TradingView Global Spot Scanner"
-  ]
+  ],
+  "past_macro_analysis": {
+    "updated_at_ict": "2026-12-05T15:59:16+07:00",
+    "released_count": 10,
+    "bullish_count": 3,
+    "bearish_count": 6,
+    "neutral_count": 1,
+    "net_gold_bias": "bearish",
+    "summary_th": "รอบ 7 วันที่ผ่านมา ตัวเลขสหรัฐฯ ระดับสูงออกแล้ว 10 รายการ (หนุนทอง 3 · กดดันทอง 6 · เป็นกลาง 1) ภาพรวมมหภาคเอียงกดดันทองคำ — ไฮไลต์ล่าสุด: Non Farm Payrolls จริง -6K (คาด 90K) · Nonfarm Payrolls Private จริง 6K (คาด 86K) · U6 Unemployment Rate จริง 7.5%",
+    "next_major_event": {
+      "title": "ADP Employment Change Weekly",
+      "date": "2026-12-08T20:15:00+07:00",
+      "thai_date": "08/12",
+      "thai_time": "20:15",
+      "forecast": "",
+      "previous": "21000",
+      "country": "USD"
+    },
+    "items": [
+      {
+        "title": "Non Farm Payrolls",
+        "date": "2026-12-04T20:30:00+07:00",
+        "thai_date": "04/12",
+        "thai_time": "20:30",
+        "actual": "-6K",
+        "forecast": "90K",
+        "previous": "144K",
+        "gold_bias": "bullish",
+        "gold_note_th": "จริง -6K ต่ำกว่าคาด 90K → ดอลลาร์อ่อน หนุนทองคำ"
+      },
+      {
+        "title": "Nonfarm Payrolls Private",
+        "date": "2026-12-04T20:30:00+07:00",
+        "thai_date": "04/12",
+        "thai_time": "20:30",
+        "actual": "6K",
+        "forecast": "86K",
+        "previous": "141K",
+        "gold_bias": "bullish",
+        "gold_note_th": "จริง 6K ต่ำกว่าคาด 86K → ดอลลาร์อ่อน หนุนทองคำ"
+      },
+      {
+        "title": "U6 Unemployment Rate",
+        "date": "2026-12-04T20:30:00+07:00",
+        "thai_date": "04/12",
+        "thai_time": "20:30",
+        "actual": "7.5%",
+        "forecast": "",
+        "previous": "7.9%",
+        "gold_bias": "neutral",
+        "gold_note_th": "จริง 7.5% (คาด —)"
+      },
+      {
+        "title": "Unemployment Rate",
+        "date": "2026-12-04T20:30:00+07:00",
+        "thai_date": "04/12",
+        "thai_time": "20:30",
+        "actual": "4%",
+        "forecast": "4.1%",
+        "previous": "4.1%",
+        "gold_bias": "bearish",
+        "gold_note_th": "จริง 4% ต่ำกว่าคาด 4.1% → ตลาดแรงงานแกร่ง ดอลลาร์แข็ง กดดันทองคำ"
+      },
+      {
+        "title": "ISM Services PMI",
+        "date": "2026-12-03T22:00:00+07:00",
+        "thai_date": "03/12",
+        "thai_time": "22:00",
+        "actual": "55.8",
+        "forecast": "54.5",
+        "previous": "54.5",
+        "gold_bias": "bearish",
+        "gold_note_th": "จริง 55.8 สูงกว่าคาด 54.5 → ดอลลาร์แข็ง กดดันทองคำ"
+      },
+      {
+        "title": "Initial Jobless Claims",
+        "date": "2026-12-03T20:30:00+07:00",
+        "thai_date": "03/12",
+        "thai_time": "20:30",
+        "actual": "181K",
+        "forecast": "195K",
+        "previous": "191K",
+        "gold_bias": "bearish",
+        "gold_note_th": "จริง 181K ต่ำกว่าคาด 195K → ตลาดแรงงานแกร่ง ดอลลาร์แข็ง กดดันทองคำ"
+      },
+      {
+        "title": "ADP Employment Change",
+        "date": "2026-12-02T20:15:00+07:00",
+        "thai_date": "02/12",
+        "thai_time": "20:15",
+        "actual": "76K",
+        "forecast": "80K",
+        "previous": "67K",
+        "gold_bias": "bullish",
+        "gold_note_th": "จริง 76K ต่ำกว่าคาด 80K → ดอลลาร์อ่อน หนุนทองคำ"
+      },
+      {
+        "title": "ISM Manufacturing PMI",
+        "date": "2026-12-01T22:00:00+07:00",
+        "thai_date": "01/12",
+        "thai_time": "22:00",
+        "actual": "55.4",
+        "forecast": "55",
+        "previous": "55.5",
+        "gold_bias": "bearish",
+        "gold_note_th": "จริง 55.4 สูงกว่าคาด 55 → ดอลลาร์แข็ง กดดันทองคำ"
+      },
+      {
+        "title": "JOLTs Job Openings",
+        "date": "2026-12-01T22:00:00+07:00",
+        "thai_date": "01/12",
+        "thai_time": "22:00",
+        "actual": "7.739M",
+        "forecast": "7.45M",
+        "previous": "7.525M",
+        "gold_bias": "bearish",
+        "gold_note_th": "จริง 7.739M สูงกว่าคาด 7.45M → ดอลลาร์แข็ง กดดันทองคำ"
+      },
+      {
+        "title": "Michigan Consumer Sentiment Prel",
+        "date": "2026-12-04T22:00:00+07:00",
+        "thai_date": "04/12",
+        "thai_time": "22:00",
+        "actual": "55.7",
+        "forecast": "53",
+        "previous": "51",
+        "gold_bias": "bearish",
+        "gold_note_th": "จริง 55.7 สูงกว่าคาด 53 → ดอลลาร์แข็ง กดดันทองคำ"
+      }
+    ]
+  }
 }

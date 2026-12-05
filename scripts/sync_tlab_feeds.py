@@ -36,6 +36,8 @@ OUT_MACRO = PUBLIC_DIR / "macro_snapshot.json"
 OUT_MORNING = PUBLIC_DIR / "morning_intel.json"
 OUT_MARKET_STATE = PUBLIC_DIR / "market_state.json"
 OUT_HISTORY = PUBLIC_DIR / "history" / "daily_history.json"
+OUT_CALENDAR = PUBLIC_DIR / "calendar.json"
+OUT_NEWS_WIRE = PUBLIC_DIR / "news_wire.json"
 THAI_TZ = timezone(timedelta(hours=7))
 
 MORNING_ANALYSIS_CANDIDATES = [
@@ -1253,6 +1255,7 @@ SUPABASE_FEEDS = {
     "liquidity_map": PUBLIC_DIR / "liquidity_map.json",
     "smart_money": PUBLIC_DIR / "smart_money.json",
     "daily_history": OUT_HISTORY,
+    "news_wire": OUT_NEWS_WIRE,
 }
 
 
@@ -1394,9 +1397,29 @@ def push_feeds_to_supabase() -> bool:
 
 
 if __name__ == "__main__":
+    from scripts.calendar_news_sync import build_calendar_with_actuals, build_news_wire, build_past_macro_analysis
+
     opt_snap = fetch_real_nasdaq_gld_options()
     morn_snap = build_morning_intel_snapshot()
     mac_snap = fetch_fred_snapshot()
-    build_unified_market_state(mac_snap, morn_snap, opt_snap)
+    cal_events = build_calendar_with_actuals(OUT_CALENDAR, make_member_safe, find_blocked_wording)
+    past_macro = build_past_macro_analysis(cal_events)
+    news_wire = build_news_wire(OUT_NEWS_WIRE, make_member_safe, find_blocked_wording)
+
+    # Embed past_macro_analysis + compact news_wire in macro_snapshot.json and past_macro_analysis in market_state.json
+    if isinstance(mac_snap, dict):
+        mac_snap["past_macro_analysis"] = past_macro
+        mac_snap["news_wire"] = {
+            "updated_at_ict": news_wire.get("updated_at_ict"),
+            "count": news_wire.get("count", 0),
+            "items": (news_wire.get("items") or [])[:24],
+        }
+        OUT_MACRO.write_text(json.dumps(mac_snap, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    state_snap = build_unified_market_state(mac_snap, morn_snap, opt_snap)
+    if isinstance(state_snap, dict):
+        state_snap["past_macro_analysis"] = past_macro
+        OUT_MARKET_STATE.write_text(json.dumps(state_snap, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
     build_liquidity_and_smart_money_feeds()
     push_feeds_to_supabase()

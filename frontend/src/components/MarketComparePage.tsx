@@ -3,7 +3,12 @@ import { Activity } from 'lucide-react';
 import { apiGet } from '../api';
 import { MAJOR_CENTRAL_BANKS, fetchGlobalMarketBoard, type GlobalBoardItem } from '../tlabAnalytics';
 import { TermHint } from './TermHint';
+import { ArrowRight, ExternalLink } from 'lucide-react';
 import { EconomicCalendar } from '../v8/EconomicCalendar';
+import { NewsWire, useNewsWire, agoTh } from '../v8/NewsWire';
+import { PastMacroCard } from '../v8/PastMacroCard';
+import { EditorialTeam } from '../v8/EditorialTeam';
+import { sanitizeForMembers } from '../memberSafe';
 
 function formatCountdownTh(mins?: number | null): string {
   if (mins === undefined || mins === null || !Number.isFinite(mins)) return '—';
@@ -739,26 +744,190 @@ const MarketInsights: React.FC<Props & { view: 'compare' | 'macro' }> = ({ symbo
 };
 
 
-type MarketView = 'calendar' | 'compare' | 'macro';
 
 /** Calendar first (loads at once); the heavier 4-market and central-bank views load only when opened. */
-export const MarketComparePage: React.FC<Props> = (props) => {
-  const [view, setView] = useState<MarketView>('calendar');
+export type MarketTab = 'overview' | 'news' | 'insights' | 'calendar' | 'compare' | 'editorial';
+
+const MarketOverviewTab: React.FC<{
+  termData?: any;
+  isAdmin?: boolean;
+  onSwitch: (t: MarketTab) => void;
+}> = ({ termData, isAdmin = false, onSwitch }) => {
+  const { items, loading } = useNewsWire();
+  const gm = termData?.global_macro;
+  const spot = Number(termData?.market?.price ?? gm?.spot_xau) || null;
+  const usdthb = Number(gm?.usdthb) || null;
+  const thaiSell = Number(gm?.thai_gold?.bar_sell) || null;
+  const dxy = gm?.dxy;
+  const us10y = gm?.us10y;
+  const vix = gm?.vix;
+  const clean = (s: string) => (isAdmin ? s : sanitizeForMembers(s));
+
+  const featured = items.find((x) => x.category === 'ทองคำ') || items[0] || null;
+  const movers = [
+    { label: 'XAU/USD', val: spot ? spot.toFixed(2) : '—', sub: 'Spot Gold' },
+    { label: 'ทองแท่ง 96.5%', val: thaiSell ? thaiSell.toLocaleString('en-US') : '—', sub: 'บาท/บาททอง' },
+    { label: 'USD/THB', val: usdthb ? usdthb.toFixed(2) : '—', sub: 'อัตราแลกเปลี่ยน' },
+    { label: 'DXY', val: dxy?.price != null ? Number(dxy.price).toFixed(2) : '—', sub: dxy?.change_pct != null ? `${dxy.change_pct >= 0 ? '+' : ''}${Number(dxy.change_pct).toFixed(2)}%` : 'Dollar Index' },
+    { label: 'US10Y', val: us10y?.price != null ? `${Number(us10y.price).toFixed(2)}%` : '—', sub: 'บอนด์ 10 ปีสหรัฐฯ' },
+    { label: 'VIX', val: vix?.price != null ? Number(vix.price).toFixed(2) : '—', sub: 'ดัชนีความผันผวน' },
+  ];
+
   return (
     <div className="v8-page">
-      <div className="v8-head">
-        <div>
-          <div className="v8-eyebrow">Economic Calendar</div>
-          <h1>ปฏิทินข่าวเศรษฐกิจ</h1>
-          <p>ข่าวที่ขยับทองคำทั้งสัปดาห์ เวลาไทย นับถอยหลังสด กดที่ข่าวเพื่อดูแผนรับมือ</p>
-        </div>
-        <div className="v8-seg" role="tablist" aria-label="มุมมองตลาด">
-          <button className={view === 'calendar' ? 'on' : ''} onClick={() => setView('calendar')}>ปฏิทินข่าว</button>
-          <button className={view === 'compare' ? 'on' : ''} onClick={() => setView('compare')}>เปรียบเทียบ 4 ตลาด &amp; CFTC COT</button>
-          <button className={view === 'macro' ? 'on' : ''} onClick={() => setView('macro')}>ธนาคารกลาง &amp; อารมณ์ตลาด</button>
-        </div>
+      {featured ? (
+        <section className="v8-card mh-feat">
+          <div className="v8-row">
+            <span className="v8-eyebrow">Featured Gold &amp; Macro Story</span>
+            <span className="v8-badge gold">{featured.category}</span>
+            <span className="v8-muted v8-small">{featured.source} · {agoTh(featured.ts, Date.now())}</span>
+          </div>
+          <h2>{clean(featured.title_th)}</h2>
+          {featured.summary_th && <p>{clean(featured.summary_th)}</p>}
+          <div className="v8-row">
+            <a className="v8-btn sm primary" href={featured.url} target="_blank" rel="noreferrer noopener" style={{ textDecoration: 'none' }}>
+              อ่านข่าวต้นฉบับ <ExternalLink size={13} />
+            </a>
+            <button type="button" className="v8-btn sm" onClick={() => onSwitch('news')}>
+              ดูข่าวตลาดทั้งหมด <ArrowRight size={13} />
+            </button>
+            <button type="button" className="v8-btn sm ghost" onClick={() => onSwitch('calendar')}>
+              เปิดปฏิทินเศรษฐกิจ
+            </button>
+          </div>
+        </section>
+      ) : (
+        loading && <div className="v8-skeleton" style={{ height: 150 }} />
+      )}
+
+      <div className="mh-movers" aria-label="ตัวเลขตลาดหลักประจำวัน">
+        {movers.map((m) => (
+          <div key={m.label} className="mh-mover">
+            <span>{m.label}</span>
+            <b>{m.val}</b>
+            <small className="v8-muted">{m.sub}</small>
+          </div>
+        ))}
       </div>
-      {view === 'calendar' ? <EconomicCalendar isAdmin={props.isAdmin} /> : <MarketInsights {...props} view={view} />}
+
+      <PastMacroCard termData={termData} limit={5} onOpenCalendar={() => onSwitch('calendar')} />
+
+      <NewsWire isAdmin={isAdmin} mode="compact" limit={5} />
+    </div>
+  );
+};
+
+const MarketInsightsTab: React.FC<{ termData?: any; isAdmin?: boolean }> = ({ termData, isAdmin = false }) => {
+  const intel = termData?.morning_intel;
+  const sessions = termData?.active_plan_chain?.sessions || intel?.plan_chain?.sessions || {};
+  const clean = (s: string) => (isAdmin ? s : sanitizeForMembers(s));
+
+  const roundDefs = [
+    { key: 'morning', label: 'รอบเช้า · Asia / Thai Open', fallback: intel?.headline_hook || intel?.summary_th },
+    { key: 'london', label: 'รอบบ่าย · London Session', fallback: null },
+    { key: 'postnews', label: 'รอบค่ำ · NY / หลังข่าวแรง', fallback: null },
+  ];
+
+  return (
+    <div className="v8-page">
+      <section className="v8-card">
+        <div className="v8-card-head">
+          <div>
+            <span className="v8-eyebrow">TLaB 3-Round Daily Gold Briefings</span>
+            <h3>บทวิเคราะห์เจาะลึกทองคำ 3 รอบประจำวัน</h3>
+            <p>สรุปมุมมองโครงสร้างราคา มหภาค และจุดเปลี่ยนหน้าเล่นจากทีม Trade Like a Boss</p>
+          </div>
+          {intel?.date_ict && <span className="v8-badge gold">อัปเดต {intel.date_ict}</span>}
+        </div>
+        <div className="ins-rounds">
+          {roundDefs.map((rd) => {
+            const node = sessions?.[rd.key];
+            const headline = node?.headline_hook || node?.headline || node?.bias_summary || rd.fallback;
+            const bias = node?.bias || (rd.key === 'morning' ? intel?.bias : null);
+            const planNote = node?.summary_th || node?.action_note || (rd.key === 'morning' ? intel?.trader_trap : null);
+            return (
+              <article key={rd.key} className="ins-round">
+                <div className="ins-round-head">
+                  <h4>{rd.label}</h4>
+                  {bias && <span className="v8-badge gold">{String(bias)}</span>}
+                </div>
+                {headline ? (
+                  <>
+                    <p style={{ color: 'var(--fg)', fontWeight: 500 }}>{clean(String(headline))}</p>
+                    {planNote && <p>{clean(String(planNote))}</p>}
+                  </>
+                ) : (
+                  <p className="v8-muted">รอรอบวิเคราะห์อัปเดตเมื่อถึงช่วงเวลานี้ (อัปเดตอัตโนมัติผ่าน Supabase Realtime)</p>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      <PastMacroCard termData={termData} compact />
+      <NewsWire isAdmin={isAdmin} mode="insights" />
+    </div>
+  );
+};
+
+export const MarketComparePage: React.FC<Props & { initialTab?: MarketTab }> = ({
+  symbol,
+  termData,
+  isAdmin = false,
+  initialTab,
+}) => {
+  const [tab, setTab] = useState<MarketTab>(initialTab || 'calendar');
+
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
+
+  const TABS: { id: MarketTab; label: string }[] = [
+    { id: 'overview', label: 'ภาพรวมตลาด' },
+    { id: 'news', label: 'ข่าวตลาด' },
+    { id: 'insights', label: 'เจาะลึกตลาด' },
+    { id: 'calendar', label: 'ปฏิทินเศรษฐกิจ' },
+    { id: 'compare', label: 'เปรียบเทียบ & COT' },
+    { id: 'editorial', label: 'ทีมงาน & บรรณาธิการ' },
+  ];
+
+  return (
+    <div className="v8-page">
+      <header className="v8-head">
+        <div>
+          <span className="v8-eyebrow">News &amp; Analysis Hub</span>
+          <h1>ข่าวสารและบทวิเคราะห์ตลาดทองคำ</h1>
+          <p>ปฏิทินเศรษฐกิจพร้อมตัวเลขจริงย้อนหลัง ข่าวตลาดโลกแปลไทย บทวิเคราะห์ 3 รอบ และรายงาน CFTC COT</p>
+        </div>
+      </header>
+
+      <div className="v8-seg" role="tablist" aria-label="หมวดข่าวและวิเคราะห์">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            className={tab === t.id ? 'on' : ''}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'overview' && <MarketOverviewTab termData={termData} isAdmin={isAdmin} onSwitch={setTab} />}
+      {tab === 'news' && <NewsWire isAdmin={isAdmin} mode="full" />}
+      {tab === 'insights' && <MarketInsightsTab termData={termData} isAdmin={isAdmin} />}
+      {tab === 'calendar' && <EconomicCalendar isAdmin={isAdmin} termData={termData} showNews />}
+      {tab === 'compare' && (
+        <div className="v8-page">
+          <MarketInsights symbol={symbol} termData={termData} isAdmin={isAdmin} view="compare" />
+          <MarketInsights symbol={symbol} termData={termData} isAdmin={isAdmin} view="macro" />
+        </div>
+      )}
+      {tab === 'editorial' && <EditorialTeam />}
     </div>
   );
 };
