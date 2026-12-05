@@ -12,6 +12,7 @@ interface TopBarProps {
   user: { display_name: string } | null;
   onLogin: () => void;
   onLogout: () => void;
+  onAccount: () => void;
   onRefresh: () => void;
   loading: boolean;
   connMode: 'live' | 'edge' | 'connecting';
@@ -51,7 +52,7 @@ const MoreMenu: React.FC<{ items: NavDef[]; page: PageKey; onNavigate: (p: PageK
   </div>
 );
 
-export const TopBar: React.FC<TopBarProps> = ({ page, onNavigate, isAdmin, user, onLogin, onLogout, onRefresh, loading, connMode }) => {
+export const TopBar: React.FC<TopBarProps> = ({ page, onNavigate, isAdmin, user, onLogin, onLogout, onAccount, onRefresh, loading, connMode }) => {
   const { visual, toggleVisual, effectiveTheme, setTheme, persona } = usePrefs();
   const nav = navFor(persona, isAdmin);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -108,12 +109,12 @@ export const TopBar: React.FC<TopBarProps> = ({ page, onNavigate, isAdmin, user,
           <button className="icon-btn" onClick={onRefresh} aria-label="รีเฟรชข้อมูล" title="รีเฟรชข้อมูลตลาด">
             <RefreshCw size={16} className={loading ? 'spin' : ''} />
           </button>
-          <span className={`live-dot ${connMode}`} title={connMode === 'live' ? 'เชื่อมต่อเซิร์ฟเวอร์สด' : 'โหมดข้อมูลสำรองความเร็วสูง'}>
-            <i />{connMode === 'live' ? 'LIVE' : 'EDGE'}
+          <span className={`live-dot ${connMode}`} title={connMode === 'live' ? 'กำลังรับราคาสด' : 'ยังไม่ได้รับราคาสด แสดงข้อมูลล่าสุดที่มีพร้อมเวลา'}>
+            <i />{connMode === 'live' ? 'LIVE' : connMode === 'edge' ? 'ไม่สด' : '…'}
           </span>
           {user ? (
             <>
-              <button className="v7-user" onClick={() => (isAdmin ? onNavigate('admin') : undefined)} title={user.display_name}>
+              <button className="v7-user" onClick={() => (isAdmin ? onNavigate('admin') : onAccount())} title={isAdmin ? user.display_name : `${user.display_name} (เปลี่ยนรหัสผ่าน)`}>
                 {isAdmin ? <ShieldCheck size={15} /> : <User size={15} />}
                 <span>{isAdmin ? 'Admin' : user.display_name}</span>
               </button>
@@ -149,7 +150,10 @@ export const Ticker: React.FC<TickerProps> = ({ quote, termData, showKillzone })
   return (
     <div className="v7-ticker" aria-label="ราคาตลาดสด">
       <div className="v7-ticker-inner mono">
-        <span className={`tk tk-xau ${dir === 'up' ? 'up' : dir === 'down' ? 'down' : ''}`}><em>XAU/USD</em><b>{price ? fmt2(price) : '…'}</b></span>
+        <span className={`tk tk-xau ${dir === 'up' ? 'up' : dir === 'down' ? 'down' : ''}`} title={quote?.source}>
+          <em>XAU/USD</em><b>{price ? fmt2(price) : 'ไม่มีข้อมูลล่าสุด'}</b>
+          {price && quote?.stale ? <em>ณ {quote.as_of}</em> : null}
+        </span>
         {usdthb && <span className="tk"><em>USD/THB</em><b>{fmt2(usdthb)}</b></span>}
         {dxy && <span className="tk"><em>DXY</em><b>{fmt2(dxy.price)}</b></span>}
         {us10y && <span className="tk"><em>US10Y</em><b>{fmt2(us10y.price)}%</b></span>}

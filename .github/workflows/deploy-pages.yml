@@ -62,15 +62,19 @@ jobs:
       - name: Refresh live FRED, Thai Gold, Cross-DB Market State & Daily History
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          TLAB_SYNC_SECRET: ${{ secrets.TLAB_SYNC_SECRET }}
         run: |
           pip install -q httpx
           python scripts/sync_tlab_feeds.py || true
-      - name: Persist daily time-series history & snapshots on scheduled/dispatch runs
-        if: github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || github.event_name == 'workflow_dispatch'
+      # Only the external morning trigger commits here; the 3-hourly commits come from sync-data.yml.
+      # Every commit on main is also a Cloudflare Pages build (free plan has a monthly build limit).
+      - name: Persist daily time-series history & snapshots on dispatch runs
+        if: github.event_name == 'repository_dispatch'
         run: |
           git config user.name "tlab-os-bot"
           git config user.email "tlab-os-bot@users.noreply.github.com"
-          git add frontend/public/history/daily_history.json frontend/public/market_state.json frontend/public/macro_snapshot.json frontend/public/calendar.json frontend/public/morning_intel.json frontend/public/liquidity_map.json frontend/public/smart_money.json backend/data/cme_snapshot.json || true
+          git add frontend/public/history/daily_history.json frontend/public/market_state.json frontend/public/macro_snapshot.json frontend/public/calendar.json frontend/public/morning_intel.json frontend/public/liquidity_map.json frontend/public/smart_money.json || true
           git diff --staged --quiet || (git commit -m "chore(feeds): refresh daily market state & time-series history [skip ci]" && git pull --rebase --autostash origin main && git push) || true
       - uses: actions/setup-node@v4
         with:
@@ -82,7 +86,9 @@ jobs:
       - working-directory: frontend
         env:
           VITE_BASE_PATH: /tlab-os/
-          VITE_API_BASE: https://tlab-os.onrender.com
+          # Repository variables (public values). Without them the site builds and shows login as not configured.
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
@@ -100,20 +106,3 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
-
-  deploy-render:
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
-    needs: test-and-compliance
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Trigger Render Auto-Deploy via Deploy Hook
-        env:
-          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
-        run: |
-          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
-            echo "RENDER_DEPLOY_HOOK secret not set; skipping Render deploy."
-            exit 0
-          fi
-          curl -fsS --max-time 20 -X POST "$RENDER_DEPLOY_HOOK"
-          echo "Render Auto-Deploy triggered successfully!"

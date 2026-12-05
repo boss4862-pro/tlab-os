@@ -52,9 +52,12 @@ function parseSetup(text: string | undefined | null) {
 export function buildPlans(intel: any, livePrice?: number): { short: TradePlan; swing: TradePlan; stale: boolean; dateLabel: string } {
   const switches: any[] = Array.isArray(intel?.switches) ? intel.switches : [];
   const key = intel?.key_levels || {};
-  const res: number[] = (key.resistance || []).map(num).filter(Number.isFinite).sort((a: number, b: number) => a - b);
-  const sup: number[] = (key.support || []).map(num).filter(Number.isFinite).sort((a: number, b: number) => b - a);
-  const atr = num(intel?.h1_atr14, 18) || 18;
+  // Feeds carry either one level or a list of levels.
+  const levels = (v: unknown): unknown[] => (Array.isArray(v) ? v : v == null ? [] : [v]);
+  const res: number[] = levels(key.resistance).map((v) => num(v)).filter(Number.isFinite).sort((a: number, b: number) => a - b);
+  const sup: number[] = levels(key.support).map((v) => num(v)).filter(Number.isFinite).sort((a: number, b: number) => b - a);
+  // Without a measured ATR there is no swing plan; a typical value is never assumed.
+  const atr = num(intel?.h1_atr14, 0);
   const atrD = atr * 4.5;
   const bias = resolveBias(intel);
 
@@ -93,7 +96,7 @@ export function buildPlans(intel: any, livePrice?: number): { short: TradePlan; 
   // SWING (H4/D1): derived mechanically from daily levels + ATR scaled to the day
   let swing: TradePlan;
   const swingBasis = 'คำนวณจากแนวรับ-แนวต้านรายวันและช่วงแกว่งรายวัน (ประมาณจาก ATR)';
-  if (bias.down >= 58 && res.length) {
+  if (atr > 0 && bias.down >= 58 && res.length) {
     const lo0 = res[0];
     const hi0 = Math.max(res[res.length - 1], lo0 + atr * 0.6);
     const sl = hi0 + atrD * 0.5;
@@ -106,7 +109,7 @@ export function buildPlans(intel: any, livePrice?: number): { short: TradePlan; 
       invalidationNote: `ถ้าราคาปิดรายวันเหนือ ${sl.toFixed(0)} แผนถือรอบขายถูกยกเลิก`,
       basis: swingBasis,
     };
-  } else if (bias.up >= 58 && sup.length) {
+  } else if (atr > 0 && bias.up >= 58 && sup.length) {
     const hi0 = sup[0];
     const lo0 = Math.min(sup[sup.length - 1], hi0 - atr * 0.6);
     const sl = lo0 - atrD * 0.5;
@@ -122,7 +125,7 @@ export function buildPlans(intel: any, livePrice?: number): { short: TradePlan; 
     swing = {
       id: 'swing', title: 'แผนถือรอบ', frame: 'Swing H4/D1', side: 'WAIT',
       entryLow: null, entryHigh: null, sl: null, tps: [], invalidation: null,
-      invalidationNote: 'น้ำหนักขึ้น-ลงยังสูสี — ไม่ถือรอบ รอทิศทางชัดก่อน', basis: swingBasis,
+      invalidationNote: atr > 0 ? 'น้ำหนักขึ้น-ลงยังสูสี — ไม่ถือรอบ รอทิศทางชัดก่อน' : 'ยังไม่มีข้อมูลช่วงแกว่งล่าสุด จึงยังไม่คำนวณแผนถือรอบ', basis: swingBasis,
     };
   }
 

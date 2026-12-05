@@ -1,9 +1,10 @@
 name: Sync Market Data Feeds
 
-# Refreshes the static JSON feeds that the GitHub Pages / Netlify edge build serves when the
-# Render backend is asleep: market_state, calendar, macro_snapshot, morning_intel, plus the
-# member-safe liquidity_map and smart_money feeds. Safe by design: an upstream outage never
-# overwrites a good calendar.json with [] (the file is only replaced after validation).
+# Refreshes the static JSON feeds that ship with the site (Cloudflare Pages rebuilds on the commit):
+# market_state, calendar, macro_snapshot, morning_intel, daily_history, plus the member-safe
+# liquidity_map and smart_money feeds. Safe by design: an upstream outage never overwrites a good
+# calendar.json with [] (the file is only replaced after validation). When the repository secret
+# TLAB_SYNC_SECRET and variable VITE_SUPABASE_URL exist, the same feeds are copied to Supabase.
 
 on:
   schedule:
@@ -57,6 +58,8 @@ jobs:
       - name: Rebuild market_state, macro_snapshot, morning_intel, liquidity_map, smart_money
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          TLAB_SYNC_SECRET: ${{ secrets.TLAB_SYNC_SECRET }}
           PYTHONPATH: .
         run: python scripts/sync_tlab_feeds.py
 
@@ -77,7 +80,8 @@ jobs:
           git config user.email "tlab-os-bot@users.noreply.github.com"
           git add frontend/public/market_state.json frontend/public/calendar.json \
                   frontend/public/macro_snapshot.json frontend/public/morning_intel.json \
-                  frontend/public/liquidity_map.json frontend/public/smart_money.json
+                  frontend/public/liquidity_map.json frontend/public/smart_money.json \
+                  frontend/public/history/daily_history.json
           if git diff --staged --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "No feed changes."

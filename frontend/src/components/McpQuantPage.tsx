@@ -13,7 +13,7 @@ interface Props {
 
 export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe, termData, livePrice }) => {
   const [toggles, setToggles] = useState([
-    { id: 'tlab-intel', name: 'tlab-intel (Live XAU + CME OI/GEX + COT)', desc: 'กราฟสด, SMC, CME OI/GEX, CFTC COT, ปฏิทินข่าว', on: true },
+    { id: 'tlab-intel', name: 'tlab-intel (Live XAU + SMC + COT)', desc: 'กราฟสด, SMC, สถานะรายใหญ่ CFTC COT, ปฏิทินข่าว', on: true },
     { id: 'tlab-calc', name: 'tlab-calc (Deterministic Math)', desc: 'คำนวณ Lot Size, Kelly, Monte Carlo พร้อม HMAC Signature', on: true },
     { id: 'tlab-backtest', name: 'tlab-backtest (Strategy Circuit)', desc: 'แปลงกฎเป็น Circuit แล้วรัน Backtest บนแท่งเทียนจริง', on: true },
     { id: 'tlab-mt5-guard', name: 'tlab-mt5-guard (MT5 Risk Firewall)', desc: 'คุม Daily DD, Anti-Tilt, Prop-Firm และส่งคำสั่งเข้า MT5', on: true },
@@ -23,9 +23,6 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe, termData, liv
   const [agents, setAgents] = useState<any[]>([]);
   const [tgToken, setTgToken] = useState('');
   const [tgChat, setTgChat] = useState('');
-  const [backendUrl, setBackendUrl] = useState(() => {
-    try { return localStorage.getItem('tlab_backend_url') || ''; } catch { return ''; }
-  });
   const [msg, setMsg] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -46,21 +43,26 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe, termData, liv
   const [btLoading, setBtLoading] = useState(false);
 
   // Live 5 Hedge-Fund Quantitative Models on Real Candles
-  const spotNow = Number(livePrice || termData?.market?.price || 3640);
+  const spotNow = Number(livePrice || termData?.market?.price) || 0;
   const quantModels = useMemo(
-    () => computeInstitutionalQuant(termData?.market?.candles || [], spotNow, balance, riskPct, winRate, rr),
+    () => (spotNow > 0 ? computeInstitutionalQuant(termData?.market?.candles || [], spotNow, balance, riskPct, winRate, rr) : null),
     [termData?.market?.candles, spotNow, balance, riskPct, winRate, rr]
   );
 
   const runCalc = async (bal = balance, rP = riskPct, sl = slPips, wr = winRate, rRatio = rr) => {
-    const [p, k, m] = await Promise.all([
-      apiPost('/api/calc/position', { account_balance: bal, risk_pct: rP, sl_pips: sl, symbol }),
-      apiPost('/api/calc/kelly', { win_rate_pct: wr, reward_risk: rRatio, risk_pct: rP }),
-      apiPost('/api/calc/montecarlo', { account_balance: bal, risk_pct: rP, win_rate_pct: wr, reward_risk: rRatio }),
-    ]);
-    setPosRes(p);
-    setKellyRes(k);
-    setMcRes(m);
+    try {
+      const [p, k, m] = await Promise.all([
+        apiPost('/api/calc/position', { account_balance: bal, risk_pct: rP, sl_pips: sl, symbol }),
+        apiPost('/api/calc/kelly', { win_rate_pct: wr, reward_risk: rRatio, risk_pct: rP }),
+        apiPost('/api/calc/montecarlo', { account_balance: bal, risk_pct: rP, win_rate_pct: wr, reward_risk: rRatio }),
+      ]);
+      setPosRes(p);
+      setKellyRes(k);
+      setMcRes(m);
+    } catch (e: any) {
+      setPosRes(null);
+      setMsg(e.message || 'คำนวณไม่สำเร็จ');
+    }
   };
 
   const runBacktest = async (pid = presetId, promptStr = customPrompt) => {
@@ -75,6 +77,9 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe, termData, liv
         risk_pct: riskPct,
       });
       setBtRes(res);
+    } catch (e: any) {
+      setBtRes(null);
+      setMsg(e.message || 'ยังรัน Backtest ไม่ได้');
     } finally {
       setBtLoading(false);
     }
@@ -135,7 +140,7 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe, termData, liv
             {
               command: 'python3',
               args: ['mcp_server/tlab_mcp_server.py'],
-              env: { TLAB_API_BASE: backendUrl || 'http://127.0.0.1:8000', TLAB_DOMAIN: t.id },
+              env: { TLAB_API_BASE: 'http://127.0.0.1:8000', TLAB_DOMAIN: t.id },
             },
           ])
       ),
@@ -143,16 +148,6 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe, termData, liv
     null,
     2
   );
-
-  const saveBackendUrl = () => {
-    try {
-      if (backendUrl.trim()) localStorage.setItem('tlab_backend_url', backendUrl.trim());
-      else localStorage.removeItem('tlab_backend_url');
-      setMsg('บันทึก Backend URL เรียบร้อย — รีเฟรชหน้าเพื่อเชื่อมต่อ');
-    } catch {
-      // ignore
-    }
-  };
 
   const saveTelegram = async () => {
     const res = await apiPost('/api/integrations/save', { telegram_bot_token: tgToken || undefined, telegram_chat_id: tgChat });
@@ -328,8 +323,8 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe, termData, liv
           <div className="wrap">
             {[
               { id: 'london_sweep_fvg', l: 'PB_M15: Asia Sweep + FVG' },
-              { id: 'gex_breakout', l: 'PB_SWITCH: Breakout Phase 2' },
-              { id: 'oi_wall_fade', l: 'PB_RANGE: OI Wall Pinbar Fade' },
+              { id: 'range_breakout', l: 'PB_SWITCH: Breakout Phase 2' },
+              { id: 'rsi_fade', l: 'PB_RANGE: Edge Pinbar Fade' },
             ].map((p) => (
               <button
                 key={p.id}
@@ -347,7 +342,7 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe, termData, liv
             </button>
             <button
               className="pill"
-              onClick={() => { setCustomPrompt('PB_RECLAIM fade RSI 30/70 2.5R'); runBacktest('oi_wall_fade', 'PB_RECLAIM fade RSI 30/70 2.5R'); }}
+              onClick={() => { setCustomPrompt('PB_RECLAIM fade RSI 30/70 2.5R'); runBacktest('rsi_fade', 'PB_RECLAIM fade RSI 30/70 2.5R'); }}
             >
               PB_RECLAIM: RSI 30/70 (2.5R)
             </button>
@@ -509,9 +504,9 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe, termData, liv
             </div>
           </div>
 
-          {/* MT5 EA Download + Cloud Backend URL */}
+          {/* MT5 EA and MCP downloads */}
           <div className="card stack-sm">
-            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>ตัวเชื่อม MetaTrader 5 EA &amp; Backend Server</h2>
+            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>ตัวเชื่อม MetaTrader 5 EA &amp; MCP</h2>
             <div className="wrap">
               <a
                 className="btn btn-gold btn-sm"
@@ -533,11 +528,7 @@ export const McpQuantPage: React.FC<Props> = ({ symbol, timeframe, termData, liv
               </a>
             </div>
             <div className="text-muted" style={{ fontSize: 12 }}>
-              (ตัวเลือกเสริม) เชื่อม Full-Stack Backend URL จาก Render/Railway เพื่อซิงก์ MT5 EA &amp; SQLite 24/7:
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input className="input mono" placeholder="https://tlab-os.onrender.com" value={backendUrl} onChange={(e) => setBackendUrl(e.target.value)} />
-              <button className="btn btn-sm" onClick={saveBackendUrl}>เชื่อม URL</button>
+              ท่อส่งแผนจริงยังเป็น Trading Bridge v3.08 ส่วน Heartbeat บนคลาวด์: <code>{integ?.mt5_bridge?.endpoint_heartbeat || '—'}</code>
             </div>
           </div>
         </div>

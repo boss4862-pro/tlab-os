@@ -111,8 +111,7 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
   const winMin = winFlat.length ? Math.min(-0.2, ...winFlat) - 0.15 : -2;
   const winMax = winFlat.length ? Math.max(0.2, ...winFlat) + 0.15 : 2;
 
-  const corrs = cross.correlations_vs_gold || { EURUSD: 0, USDJPY: 0, BTCUSD: 0 };
-  const topCorr = Object.entries(corrs).sort((a, b) => Math.abs(Number(b[1])) - Math.abs(Number(a[1])))[0] || ['BTCUSD', 0];
+  const topCorr = Object.entries(cross.correlations_vs_gold || {}).sort((a, b) => Math.abs(Number(b[1])) - Math.abs(Number(a[1])))[0];
 
   const hourlyByAsset: Record<string, number[]> = clock.hourly_by_asset || {
     XAUUSD: (clock.hourly_profile || []).map((h: any) => h.pct_of_day),
@@ -124,30 +123,38 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
     clock.current_hour_vs_avg || [];
   const filteredBoard = globalBoard.filter((b) => boardCat === 'all' || b.category === boardCat);
 
-  // Real Macro Sentiment Composite (100% Public Macro Feeds: VIX + CFTC COT + DXY + US10Y — ZERO Options PCR!)
-  const vixVal = Number(gm?.vix?.price || 18);
-  const us10yVal = Number(gm?.us10y?.price || 4.5);
-  const cotGoldIdx = Number(cot?.items?.[0]?.cot_index_52w ?? 50);
-  const dxyChg = Number(gm?.dxy?.change_pct ?? cross.dxy_proxy_change_24h_pct ?? 0);
-  const goldSentimentScore = Math.round(
-    Math.max(
-      5,
-      Math.min(
-        95,
-        50 +
-          (vixVal >= 21 ? 14 : vixVal <= 14 ? -10 : 0) +
-          (us10yVal >= 4.7 ? -10 : us10yVal <= 4.0 ? 10 : 0) +
-          (cotGoldIdx - 50) * 0.35 +
-          (dxyChg < -0.1 ? 10 : dxyChg > 0.15 ? -10 : 0)
-      )
-    )
-  );
+  // Macro composite from public feeds only. A missing factor stays missing and is not scored.
+  const num = (v: unknown): number | null => (v === undefined || v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+  const goldCot = cot?.items?.find((x: any) => x.symbol === 'XAUUSD');
+  const vixVal = num(gm?.vix?.price);
+  const us10yVal = num(gm?.us10y?.price);
+  const cotGoldIdx = num(goldCot?.cot_index_52w);
+  const dxyChg = num(gm?.dxy?.change_pct ?? cross.dxy_proxy_change_24h_pct);
+  const factorCount = [vixVal, us10yVal, cotGoldIdx, dxyChg].filter((v) => v !== null).length;
+  const goldSentimentScore =
+    factorCount < 2
+      ? null
+      : Math.round(
+          Math.max(
+            5,
+            Math.min(
+              95,
+              50 +
+                (vixVal === null ? 0 : vixVal >= 21 ? 14 : vixVal <= 14 ? -10 : 0) +
+                (us10yVal === null ? 0 : us10yVal >= 4.7 ? -10 : us10yVal <= 4.0 ? 10 : 0) +
+                (cotGoldIdx === null ? 0 : (cotGoldIdx - 50) * 0.35) +
+                (dxyChg === null ? 0 : dxyChg < -0.1 ? 10 : dxyChg > 0.15 ? -10 : 0)
+            )
+          )
+        );
   const sentimentLabel =
-    goldSentimentScore >= 64
-      ? 'เอียงหนุนทองคำ (ตลาดถือสินทรัพย์ปลอดภัย)'
-      : goldSentimentScore <= 38
-        ? 'กดดันทองคำ (ดอลลาร์/ยีลด์แข็ง)'
-        : 'เป็นกลาง / รอตัวเลขเศรษฐกิจใหม่';
+    goldSentimentScore === null
+      ? 'ข้อมูลล่าสุดไม่พอสำหรับให้คะแนน'
+      : goldSentimentScore >= 64
+        ? 'เอียงหนุนทองคำ (ตลาดถือสินทรัพย์ปลอดภัย)'
+        : goldSentimentScore <= 38
+          ? 'กดดันทองคำ (ดอลลาร์/ยีลด์แข็ง)'
+          : 'เป็นกลาง / รอตัวเลขเศรษฐกิจใหม่';
 
   return (
     <div className="stack-md">
@@ -206,7 +213,7 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
               <div>
                 <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>ตลาดทั้งสัปดาห์ กับเวลาข่าวแรง</h2>
                 <div className="text-muted" style={{ fontSize: 11.5 }}>
-                  ราคาเทียบฐาน 100 · หมุดแดง = ข่าวแรงออกแล้ว · หมุดเหลือง = ข่าวแรงกำลังมา
+                  ราคาเทียบฐาน 100 · หมุดแดง = ข่าวแรงที่ออกแล้ว ตามเวลาจริงบนกราฟ
                 </div>
               </div>
               <div className="wrap mono" style={{ fontSize: 11.5 }}>
@@ -221,7 +228,18 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
               {(() => {
                 const W = 920, H = 180, plotW = W - 110, nowX = plotW - 4;
                 const y100 = H - 22 - ((100 - minB) / Math.max(0.1, maxB - minB)) * (H - 44);
-                const highEvents = (calendar.events || []).filter((e: any) => e.impact === 'High').slice(0, 8);
+                // Pins sit at the real release time; releases outside the chart window are not drawn.
+                const times: number[] = cross.base100_times || [];
+                const nowSec = Date.now() / 1000;
+                const pins: number[] = (calendar.events || [])
+                  .filter((e: any) => e.impact === 'High' && e.minutes_until < 0)
+                  .map((e: any) => {
+                    const at = nowSec + e.minutes_until * 60;
+                    const i = times.findIndex((t) => t >= at);
+                    if (times.length < 2 || at < times[0]) return null;
+                    return 14 + ((i < 0 ? times.length - 1 : i) / (times.length - 1)) * (W - 14 - 112);
+                  })
+                  .filter((x: number | null) => x !== null);
                 const seriesDefs = [
                   { k: 'XAUUSD', label: 'ทอง', col: '#d99b00', w: 2.5 },
                   { k: 'USDJPY', label: 'USDJPY', col: '#e11d48', w: 1.6 },
@@ -233,16 +251,12 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
                     <line x1={14} y1={y100} x2={plotW} y2={y100} stroke="rgba(100,116,139,0.28)" strokeDasharray="3 3" strokeWidth="1" />
                     <line x1={nowX} y1={18} x2={nowX} y2={H - 18} stroke="var(--fg)" strokeDasharray="3 3" strokeWidth="1.2" opacity="0.5" />
                     <text x={nowX} y={13} textAnchor="middle" fill="var(--fg)" fontSize="10" fontWeight="700">ตอนนี้</text>
-                    {highEvents.map((ev: any, idx: number) => {
-                      const released = ev.minutes_until < 0;
-                      const px = released ? 80 + (idx / Math.max(1, highEvents.length)) * (plotW - 140) : Math.min(plotW - 12, nowX - 18 - idx * 14);
-                      return (
-                        <g key={idx}>
-                          <line x1={px} y1={24} x2={px} y2={H - 22} stroke={released ? 'rgba(225,29,72,0.25)' : 'rgba(229,164,0,0.35)'} strokeDasharray="2 3" />
-                          <circle cx={px} cy={24} r={4.5} fill={released ? '#e11d48' : '#e5a400'} />
-                        </g>
-                      );
-                    })}
+                    {pins.map((px, idx) => (
+                      <g key={idx}>
+                        <line x1={px} y1={24} x2={px} y2={H - 22} stroke="rgba(225,29,72,0.25)" strokeDasharray="2 3" />
+                        <circle cx={px} cy={24} r={4.5} fill="#e11d48" />
+                      </g>
+                    ))}
                     {seriesDefs.map((s) => {
                       const arr = b100[s.k] || [];
                       if (arr.length < 2) return null;
@@ -292,13 +306,7 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
             <div className="grid-3">
               {(calendar.playbooks || []).map((pb: any) => (
                 <div key={pb.keyword} className="card-soft stack-sm" style={{ gap: 6 }}>
-                  <div className="row-between">
-                    <strong>ทองหลังข่าว · {pb.keyword}</strong>
-                    <span className="tag tag-red mono">Whipsaw {pb.whipsaw_prob_pct}%</span>
-                  </div>
-                  <div className="mono text-gold" style={{ fontSize: 12, fontWeight: 700 }}>
-                    วิ่งเฉลี่ย 15น.: ±{pb.avg_spike_15m_pips}p · 60น.: ±{pb.avg_spike_60m_pips}p
-                  </div>
+                  <strong>ทองหลังข่าว · {pb.keyword}</strong>
                   <div className="text-muted" style={{ fontSize: 12 }}>{clean(pb.playbook)}</div>
                 </div>
               ))}
@@ -419,7 +427,7 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
                       </span>
                     </div>
                     <div className="text-muted" style={{ fontSize: 11.5 }}>
-                      คัดกรองพาดหัวข่าวจริง (FXStreet · Google Finance · Investing) พร้อมแท็กแรงกระทบต่อทองคำอัตโนมัติ
+                      หัวข้อและตัวเลขมหภาคจากแหล่งที่ระบุในแต่ละการ์ด พร้อมวันที่ของข้อมูล
                     </div>
                   </div>
                   <div className="wrap" style={{ gap: 5 }}>
@@ -452,7 +460,7 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
                 {filteredNews.length === 0 ? (
                   <div className="card-soft text-muted" style={{ fontSize: 12, padding: 14 }}>
                     {rawItems.length === 0
-                      ? 'กำลังเชื่อมต่อฟีดข่าวสดจากต่างประเทศ (กดปุ่ม "รีเฟรชข่าว" เพื่อดึงพาดหัวล่าสุด)'
+                      ? 'ยังไม่มีรายการ กดปุ่ม "รีเฟรชข่าว" เพื่อดึงข้อมูลล่าสุด'
                       : 'ไม่มีพาดหัวข่าวในตัวกรองที่เลือก — กด "ทั้งหมด" เพื่อดูทุกข่าว'}
                   </div>
                 ) : (
@@ -518,10 +526,14 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
             <div className="card" style={{ padding: 14 }}>
               <div className="text-muted" style={{ fontSize: 11.5 }}>แข็งสุด / อ่อนสุด (24 ชม.)</div>
               <div style={{ fontWeight: 800, fontSize: 16, marginTop: 4 }}>
-                <span className="text-gold">{cross.strongest.symbol}</span> vs <span className="text-red">{cross.weakest.symbol}</span>
+                {cross.strongest ? (
+                  <>
+                    <span className="text-gold">{cross.strongest.symbol}</span> vs <span className="text-red">{cross.weakest.symbol}</span>
+                  </>
+                ) : 'ไม่มีข้อมูล'}
               </div>
               <div className="mono text-muted" style={{ fontSize: 11, marginTop: 2 }}>
-                {cross.strongest.r_24h >= 0 ? '+' : ''}{cross.strongest.r_24h}% / {cross.weakest.r_24h}%
+                {cross.strongest ? `${cross.strongest.r_24h >= 0 ? '+' : ''}${cross.strongest.r_24h}% / ${cross.weakest.r_24h}%` : '—'}
               </div>
             </div>
 
@@ -529,32 +541,34 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
               <div className="text-muted" style={{ fontSize: 11.5 }}><TermHint label="ดอลลาร์ & บอนด์สหรัฐ" term="DXY" /></div>
               <div className="mono" style={{ fontWeight: 800, fontSize: 15, marginTop: 4 }}>
                 DXY {gm?.dxy?.price ? Number(gm.dxy.price).toFixed(2) : '—'}{' '}
-                <span className={(gm?.dxy?.change_pct ?? 0) >= 0 ? 'text-red' : 'text-green'}>
-                  {(gm?.dxy?.change_pct ?? 0) >= 0 ? '▲' : '▼'} {gm?.dxy?.change_pct ?? 0}%
-                </span>
+                {num(gm?.dxy?.change_pct) !== null && (
+                  <span className={gm.dxy.change_pct >= 0 ? 'text-red' : 'text-green'}>
+                    {gm.dxy.change_pct >= 0 ? '▲' : '▼'} {gm.dxy.change_pct}%
+                  </span>
+                )}
               </div>
               <div className="mono text-muted" style={{ fontSize: 11, marginTop: 2 }}>
-                US10Y {gm?.us10y?.price ? `${Number(gm.us10y.price).toFixed(2)}%` : '—'} · VIX {vixVal.toFixed(1)}
+                US10Y {us10yVal === null ? '—' : `${us10yVal.toFixed(2)}%`} · VIX {vixVal === null ? '—' : vixVal.toFixed(1)}
               </div>
             </div>
 
             <div className="card" style={{ padding: 14 }}>
               <div className="text-muted" style={{ fontSize: 11.5 }}><TermHint label="ทอง: กองทุนใหญ่ (COT)" term="COT" /></div>
               <div style={{ fontWeight: 800, fontSize: 16, marginTop: 4, color: 'var(--green)' }}>
-                {cot.items[0]?.smart_money_bias || '—'}
+                {goldCot?.smart_money_bias || 'ไม่มีข้อมูล'}
               </div>
               <div className="text-muted mono" style={{ fontSize: 11, marginTop: 2 }}>
-                Net {cot.items[0]?.net_contracts?.toLocaleString()} ({cot.items[0]?.report_date})
+                {goldCot ? `Net ${goldCot.net_contracts.toLocaleString()} (${goldCot.report_date})` : '—'}
               </div>
             </div>
 
             <div className="card" style={{ padding: 14 }}>
               <div className="text-muted" style={{ fontSize: 11.5 }}>คู่ที่วิ่งสัมพันธ์กับทองมากสุด</div>
               <div style={{ fontWeight: 800, fontSize: 16, marginTop: 4 }}>
-                ทอง · {topCorr[0] === 'BTCUSD' ? 'BTC' : topCorr[0]}
+                {topCorr ? `ทอง · ${topCorr[0] === 'BTCUSD' ? 'BTC' : topCorr[0]}` : 'ไม่มีข้อมูล'}
               </div>
               <div className="mono text-muted" style={{ fontSize: 11, marginTop: 2 }}>
-                ค่า {Number(topCorr[1]) >= 0 ? '+' : ''}{Number(topCorr[1]).toFixed(2)}
+                {topCorr ? `ค่า ${Number(topCorr[1]) >= 0 ? '+' : ''}${Number(topCorr[1]).toFixed(2)}` : '—'}
               </div>
             </div>
 
@@ -744,6 +758,7 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
               </div>
 
               <div className="stack-sm">
+                {cot.items.length === 0 && <div className="card-soft text-muted" style={{ fontSize: 12 }}>ไม่มีข้อมูล CFTC COT ล่าสุด</div>}
                 {cot.items.map((item: any) => {
                   const isPos = item.net_contracts >= 0;
                   const idxPct = Math.max(0, Math.min(100, Number(item.cot_index_52w || 0)));
@@ -866,20 +881,22 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
               <div>
                 <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>อารมณ์ตลาดทองคำ (Real Macro Sentiment)</h2>
                 <div className="text-muted" style={{ fontSize: 12 }}>
-                  คำนวณจาก 4 ตัวชี้วัดจริง: CBOE VIX · US10Y Yield · Official CFTC COT · Live DXY
+                  CBOE VIX · US10Y Yield · CFTC COT · DXY · มีข้อมูล {factorCount}/4 ตัวชี้วัด
                 </div>
               </div>
               <div className="card mono" style={{ padding: '10px 18px', textAlign: 'center', borderColor: 'var(--gold)' }}>
                 <div className="text-muted" style={{ fontSize: 10.5 }}>Gold Macro Score</div>
-                <div style={{ fontSize: 26, fontWeight: 900, color: goldSentimentScore >= 60 ? 'var(--green)' : goldSentimentScore <= 40 ? 'var(--red)' : 'var(--gold)' }}>
-                  {goldSentimentScore}/100
+                <div style={{ fontSize: 26, fontWeight: 900, color: goldSentimentScore === null ? 'var(--muted)' : goldSentimentScore >= 60 ? 'var(--green)' : goldSentimentScore <= 40 ? 'var(--red)' : 'var(--gold)' }}>
+                  {goldSentimentScore === null ? '—' : `${goldSentimentScore}/100`}
                 </div>
               </div>
             </div>
 
             <div>
               <div style={{ position: 'relative', height: 11, borderRadius: 999, background: 'linear-gradient(90deg, #e11d48, #e5a400, #059669)' }}>
-                <div style={{ position: 'absolute', left: `calc(${goldSentimentScore}% - 8px)`, top: -3, width: 17, height: 17, borderRadius: 999, background: '#ffffff', border: '3px solid #0f172a', boxShadow: '0 2px 6px rgba(0,0,0,0.25)' }} />
+                {goldSentimentScore !== null && (
+                  <div style={{ position: 'absolute', left: `calc(${goldSentimentScore}% - 8px)`, top: -3, width: 17, height: 17, borderRadius: 999, background: '#ffffff', border: '3px solid #0f172a', boxShadow: '0 2px 6px rgba(0,0,0,0.25)' }} />
+                )}
               </div>
               <div className="row-between text-muted mono" style={{ fontSize: 11, marginTop: 6 }}>
                 <span>0 · กดดันทอง</span>
@@ -891,25 +908,29 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
             <div className="grid-4 mono">
               <div className="card-soft">
                 <div className="text-muted" style={{ fontSize: 11 }}><TermHint label="CBOE VIX" term="VIX" /></div>
-                <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>{vixVal.toFixed(2)}</div>
-                <div className="text-muted" style={{ fontSize: 10.5 }}>{vixVal >= 21 ? 'ตลาดกังวล → บวกทอง' : 'ระดับปกติ'}</div>
+                <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>{vixVal === null ? '—' : vixVal.toFixed(2)}</div>
+                <div className="text-muted" style={{ fontSize: 10.5 }}>{vixVal === null ? 'ไม่มีข้อมูลล่าสุด' : vixVal >= 21 ? 'ตลาดกังวล → บวกทอง' : 'ระดับปกติ'}</div>
               </div>
               <div className="card-soft">
                 <div className="text-muted" style={{ fontSize: 11 }}><TermHint label="US 10Y Yield" term="US10Y" /></div>
-                <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>{us10yVal.toFixed(2)}%</div>
-                <div className="text-muted" style={{ fontSize: 10.5 }}>{us10yVal >= 4.7 ? 'ยีลด์สูง → กดทอง' : 'ยีลด์ทรงตัว'}</div>
+                <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>{us10yVal === null ? '—' : `${us10yVal.toFixed(2)}%`}</div>
+                <div className="text-muted" style={{ fontSize: 10.5 }}>{us10yVal === null ? 'ไม่มีข้อมูลล่าสุด' : us10yVal >= 4.7 ? 'ยีลด์สูง → กดทอง' : us10yVal <= 4.0 ? 'ยีลด์ต่ำ → หนุนทอง' : 'ระดับกลาง'}</div>
               </div>
               <div className="card-soft">
                 <div className="text-muted" style={{ fontSize: 11 }}><TermHint label="CFTC COT 52W" term="COT" /></div>
-                <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>{cotGoldIdx.toFixed(0)}%</div>
-                <div className="text-muted" style={{ fontSize: 10.5 }}>Net {cot?.items?.[0]?.net_contracts?.toLocaleString() || '—'}</div>
+                <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>{cotGoldIdx === null ? '—' : `${cotGoldIdx.toFixed(0)}%`}</div>
+                <div className="text-muted" style={{ fontSize: 10.5 }}>{goldCot ? `Net ${goldCot.net_contracts.toLocaleString()} · ${goldCot.report_date}` : 'ไม่มีข้อมูลล่าสุด'}</div>
               </div>
               <div className="card-soft">
                 <div className="text-muted" style={{ fontSize: 11 }}><TermHint label="US Dollar (DXY)" term="DXY" /></div>
                 <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>{gm?.dxy?.price ? Number(gm.dxy.price).toFixed(2) : '—'}</div>
-                <div className={dxyChg <= 0 ? 'text-green' : 'text-red'} style={{ fontSize: 10.5 }}>
-                  {dxyChg >= 0 ? '+' : ''}{dxyChg}% ({dxyChg <= 0 ? 'อ่อนค่า หนุนทอง' : 'แข็งค่า กดทอง'})
-                </div>
+                {dxyChg === null ? (
+                  <div className="text-muted" style={{ fontSize: 10.5 }}>ไม่มีข้อมูลล่าสุด</div>
+                ) : (
+                  <div className={dxyChg <= 0 ? 'text-green' : 'text-red'} style={{ fontSize: 10.5 }}>
+                    {dxyChg >= 0 ? '+' : ''}{dxyChg}% ({dxyChg <= 0 ? 'อ่อนค่า หนุนทอง' : 'แข็งค่า กดทอง'}){num(gm?.dxy?.change_pct) === null && ' · ประมาณจาก EUR/JPY'}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -984,13 +1005,13 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
           <div className="card stack-md">
             <div>
               <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>ดอกเบี้ยธนาคารกลางหลัก 8 แห่ง &amp; ผลต่อทองคำ</h2>
-              <div className="text-muted" style={{ fontSize: 12 }}>Fed และ ECB เชื่อมตรงข้อมูล FRED Official API · อื่นๆ เป็นค่าอ้างอิง</div>
+              <div className="text-muted" style={{ fontSize: 12 }}>แสดงอัตราดอกเบี้ยเฉพาะแห่งที่มีข้อมูล FRED พร้อมวันที่ · แห่งอื่นยังไม่มีฟีด</div>
             </div>
             <div className="grid-4">
               {MAJOR_CENTRAL_BANKS.map((cb) => {
                 const fredSeries = data?.fred_macro?.series || termData?.fred_macro?.series;
                 const liveFed = cb.ccy === 'USD' ? fredSeries?.fed_rate : cb.ccy === 'EUR' ? fredSeries?.ecb_rate : null;
-                const rateDisplay = liveFed?.value !== undefined ? `${Number(liveFed.value).toFixed(2)}%` : cb.rate;
+                const rateDisplay = liveFed?.value !== undefined && liveFed?.date ? `${Number(liveFed.value).toFixed(2)}%` : '—';
                 return (
                   <div key={cb.ccy} className="card-soft stack-sm" style={{ gap: 5 }}>
                     <div className="row-between">
@@ -999,9 +1020,8 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
                     </div>
                     <div style={{ fontWeight: 700, fontSize: 12.5 }}>{cb.bank}</div>
                     <div className="wrap" style={{ gap: 4 }}>
-                      <span className="tag tag-muted" style={{ fontSize: 10 }}>{cb.bias}</span>
                       <span className={`tag ${liveFed?.date ? 'tag-green' : 'tag-muted'} mono`} style={{ fontSize: 9.5 }}>
-                        {liveFed?.date ? `FRED ${liveFed.date}` : 'REF'}
+                        {liveFed?.date ? `FRED ${liveFed.date}` : 'ไม่มีข้อมูลล่าสุด'}
                       </span>
                     </div>
                     <div className="text-muted" style={{ fontSize: 11.5 }}>{cb.goldImpact}</div>
@@ -1014,7 +1034,7 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
           {/* 14-Asset Global Market Board */}
           <div className="card stack-md">
             <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
-              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>ราคาตลาดโลกสด (14 สินทรัพย์หลัก)</h2>
+              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>ราคาตลาดโลก (สินทรัพย์หลัก)</h2>
               <div className="wrap" style={{ gap: 5 }}>
                 {[
                   { id: 'all', l: 'ทั้งหมด' },
@@ -1030,6 +1050,7 @@ export const MarketComparePage: React.FC<Props> = ({ symbol, termData, isAdmin =
               </div>
             </div>
             <div className="grid-4 mono">
+              {filteredBoard.length === 0 && <div className="card-soft text-muted" style={{ fontSize: 12 }}>ไม่มีข้อมูลราคาล่าสุด</div>}
               {filteredBoard.map((item) => (
                 <div key={item.ticker} className="card-soft stack-sm" style={{ gap: 4 }}>
                   <div className="row-between">

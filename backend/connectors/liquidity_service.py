@@ -25,8 +25,10 @@ async def compute_liquidity_payload(expiry_mode: str = "all") -> dict[str, Any]:
     spot = float((quotes.get("XAUUSD") or {}).get("price") or market.get("price") or 0.0)
     if spot <= 0 and candles:
         spot = float(candles[-1]["close"])
+    if spot <= 0 or not candles:
+        return {"zones": [], "spot": spot or None, "as_of": None, "badge": "ไม่มีข้อมูลล่าสุด"}
     ranges = [c["high"] - c["low"] for c in candles[-14:]]
-    atr = sum(ranges) / max(1, len(ranges)) if ranges else 18.0
+    atr = sum(ranges) / len(ranges)
 
     try:
         model = build_cme_oi_gex(spot, atr, expiry_mode=expiry_mode)

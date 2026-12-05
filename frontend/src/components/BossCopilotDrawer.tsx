@@ -131,13 +131,14 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice
 
   const analyzeImage = async (prompt: string, img: { dataUrl: string; name: string }) => {
     const eco = getEcosystemConfig();
-    const spot = livePrice || termData?.market?.price || 0;
+    const spot = Number(livePrice || termData?.market?.price) || 0;
+    const spotText = !spot ? 'ไม่มีข้อมูลราคาล่าสุด' : termData?.market?.stale && !livePrice ? `${spot.toFixed(2)} (ข้อมูล ณ ${termData.market.as_of || 'รอบก่อน'})` : spot.toFixed(2);
     const smc = termData?.smc;
     if (eco.gemini_api_key) {
       try {
         const [meta, base64Data] = img.dataUrl.split(',');
         const mimeType = meta.match(/data:([^;]+);/)?.[1] || 'image/png';
-        const contextStr = `Live TLaB OS Telemetry: ${symbol} Spot=${spot}, Trend=${smc?.trend}, Channel=${smc?.channel?.position_pct}%.`;
+        const contextStr = `TLaB OS data: ${symbol} Spot=${spotText}, Trend=${smc?.trend ?? 'ไม่มีข้อมูล'}, Channel=${smc?.channel?.position_pct ?? '—'}%. Never invent a price that is not given here.`;
         const resp = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(eco.gemini_api_key)}`,
           {
@@ -164,7 +165,7 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice
         // fall through
       }
     }
-    return `รับภาพกราฟ ${img.name} แล้วครับ เทียบกับข้อมูลสด ${symbol} ที่ ${Number(spot).toFixed(2)}:\n• โครงสร้างหลัก: ${smc?.trend || 'NEUTRAL'} · ตำแหน่งในกรอบ ${smc?.channel?.position_pct ?? '—'}%\n• เช็กว่าจุดเข้าบนภาพไม่ไล่ราคาในโซนปลายกรอบ และมีจุดยอมถอยชัดเจน`;
+    return `รับภาพกราฟ ${img.name} แล้วครับ ยังไม่ได้อ่านเนื้อหาในภาพ (ต้องตั้ง Gemini API Key ก่อน) ข้อมูลอ้างอิงของ ${symbol}: ${spotText}\n• โครงสร้างหลัก: ${smc?.trend || 'ไม่มีข้อมูล'} · ตำแหน่งในกรอบ ${smc?.channel?.position_pct ?? '—'}%\n• เช็กว่าจุดเข้าบนภาพไม่ไล่ราคาในโซนปลายกรอบ และมีจุดยอมถอยชัดเจน`;
   };
 
   const ask = async (prompt: string) => {
@@ -177,7 +178,7 @@ export const BossCopilotDrawer: React.FC<Props> = ({ termData, symbol, livePrice
     setBusy(true);
     try {
       let reply = '';
-      let badge = 'ข้อมูลสด TLAB';
+      let badge = 'ข้อมูล TLAB';
       const lower = q.toLowerCase();
       if (imgNow) {
         reply = await analyzeImage(q, imgNow);

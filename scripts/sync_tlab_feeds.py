@@ -106,8 +106,8 @@ def _upcoming_monthly_expiry(today: date) -> date:
     return tf
 
 
-def _fetch_live_spot_and_gc() -> tuple[float, float | None]:
-    spot = 3625.0
+def _fetch_live_spot_and_gc() -> tuple[float | None, float | None]:
+    spot = None
     gc = None
     try:
         r = httpx.post(
@@ -132,7 +132,9 @@ def _fetch_live_spot_and_gc() -> tuple[float, float | None]:
 def fetch_real_nasdaq_gld_options() -> dict[str, Any]:
     """Fetch REAL Nasdaq GLD Options Chain for 0DTE, Weekly (Friday), and Monthly (3rd Friday)."""
     spot_live, gc_live = _fetch_live_spot_and_gc()
-    basis_live = round(gc_live - spot_live, 2) if gc_live else 25.0
+    if not spot_live or not gc_live:
+        return {}
+    basis_live = round(gc_live - spot_live, 2)
 
     today = datetime.now(timezone.utc).date()
     exp_0dte = today.isoformat()
@@ -768,15 +770,15 @@ def build_unified_market_state(
     thai_gold = _fetch_thai_gold_live()
 
     xau = assets.get("OANDA:XAUUSD") or {}
-    spot = float(xau.get("price") or morning_snap.get("spot_ref") or options_snap.get("spot_ref") or 0.0)
+    spot = float(xau.get("price") or 0.0)
     spot_chg_usd = float(xau.get("change_abs") or 0.0)
     spot_chg_pct = float(xau.get("change_pct") or 0.0)
 
     usdthb_node = assets.get("FX_IDC:USDTHB") or {}
-    usdthb = float(usdthb_node.get("price") or 33.85)
+    usdthb = float(usdthb_node.get("price") or 0.0)
     usdthb_chg = float(usdthb_node.get("change_abs") or 0.0)
 
-    usdcny = float((assets.get("FX_IDC:USDCNY") or {}).get("price") or 7.25)
+    usdcny = float((assets.get("FX_IDC:USDCNY") or {}).get("price") or 0.0)
     silver = float((assets.get("TVC:SILVER") or {}).get("price") or 0.0)
     gsr = round(spot / silver, 2) if (spot > 0 and silver > 0) else None
     dxy_node = assets.get("TVC:DXY") or {}
@@ -791,8 +793,11 @@ def build_unified_market_state(
     curve_10y2y = (fred_s.get("yield_curve_10y2y") or {}).get("value")
     walcl_m = (fred_s.get("fed_balance_sheet") or {}).get("value")
     walcl_t = round(float(walcl_m) / 1_000_000.0, 2) if walcl_m else None
-    vix_val = vix_live or float((fred_s.get("vix_close") or {}).get("value") or 18.0)
-    us10y_val = us10y_live or float(us10y_fred or 4.5)
+    vix_val = vix_live or float((fred_s.get("vix_close") or {}).get("value") or 0)
+    us10y_val = us10y_live or float(us10y_fred or 0)
+    if not (spot > 0 and usdthb > 0 and vix_val > 0 and us10y_val and real_yield is not None):
+        print("Skip market_state: required observations unavailable; keeping last dated files")
+        return {}
 
     # 1) Thai Gold Driver Decomposer (World Spot vs USD/THB vs Local Premium + Shanghai SGE Premium)
     factor = 0.47295  # 15.244g / 31.1035g * 0.965
@@ -859,7 +864,7 @@ def build_unified_market_state(
     }
 
     # 2) Macro Fair-Value Divergence (Real Yield vs Spot Gold)
-    ry_val = float(real_yield) if real_yield is not None else 2.2
+    ry_val = float(real_yield)
     if ry_val >= 2.2 and spot >= 3000:
         div_status = "STRUCTURAL_DIVERGENCE"
         div_title = "ทองคำยืนสูงสวนทางดอกเบี้ยแท้จริง (Structural Bid)"
@@ -1038,7 +1043,7 @@ def build_unified_market_state(
         f"ทองโลก Spot: ${spot:,.2f} ({spot_chg_usd:+.1f}$) | ทองแท่งไทย 96.5%: {bar_sell:,} บาท\n"
         f"ตัวแยกแรงขับวันนี้: ทองโลก {spot_driver_baht:+,} บ. | เงินบาท {fx_driver_baht:+,} บ. ({primary_thai_driver})\n"
         f"คะแนนสอดคล้อง 4 ฐานข้อมูล: {total_score}/100 ({regime_th})\n"
-        f"เช็กแผนและคำนวณ Lot ฟรี: https://boss4862-pro.github.io/tlab-os/?utm_source=share_card\n"
+        f"เช็กแผนและคำนวณ Lot ฟรี: https://tradelikeaboss.pages.dev/?utm_source=share_card\n"
         f"ข้อมูลเพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำการลงทุน"
     )
 
@@ -1183,9 +1188,84 @@ def build_liquidity_and_smart_money_feeds() -> None:
         print(f"Warning: liquidity/smart-money feeds skipped ({type(exc).__name__}: {exc})")
 
 
+SUPABASE_FEEDS = {
+    "market_state": OUT_MARKET_STATE,
+    "morning_intel": OUT_MORNING,
+    "macro_snapshot": OUT_MACRO,
+    "calendar": PUBLIC_DIR / "calendar.json",
+    "liquidity_map": PUBLIC_DIR / "liquidity_map.json",
+    "smart_money": PUBLIC_DIR / "smart_money.json",
+    "daily_history": OUT_HISTORY,
+}
+
+
+def _env_value(name: str) -> str:
+    """Environment first, then the git-ignored .env file in the repository root."""
+    value = os.environ.get(name, "").strip()
+    env_file = ROOT / ".env"
+    if value or not env_file.exists():
+        return value
+    for line in env_file.read_text(encoding="utf-8-sig").splitlines():
+        key, sep, raw = line.partition("=")
+        if sep and key.strip() == name:
+            return raw.strip().strip("\"'")
+    return ""
+
+
+def push_feeds_to_supabase() -> bool:
+    """Optional: copy the member-safe feeds and today's plan rounds into Supabase.
+
+    Runs only when SUPABASE_URL and TLAB_SYNC_SECRET are set. The committed JSON files stay the
+    primary copy, so a failure here is reported and never stops the sync. The secret is never printed.
+    """
+    base = _env_value("SUPABASE_URL").rstrip("/")
+    secret = _env_value("TLAB_SYNC_SECRET")
+    if not base or not secret:
+        print("Supabase push skipped (SUPABASE_URL / TLAB_SYNC_SECRET not set).")
+        return False
+
+    def load(path: Path) -> Any:
+        try:
+            return json.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            return None
+
+    # One request per item: a rejected feed must not block the others.
+    batches: list[tuple[str, dict[str, Any]]] = []
+    for key, path in SUPABASE_FEEDS.items():
+        payload = load(path)
+        if payload:
+            batches.append((key, {"feeds": {key: payload}}))
+    state = load(OUT_MARKET_STATE) or {}
+    sessions = (state.get("active_plan_chain") or {}).get("sessions") or {}
+    for round_name, node in sessions.items():
+        if round_name in ("morning", "london", "postnews") and state.get("date_ict") and node:
+            plan = {"plan_date": state["date_ict"], "round": round_name, "payload": node}
+            batches.append((f"plan:{round_name}", {"plans": [plan]}))
+
+    ok = True
+    for label, body in batches:
+        try:
+            res = httpx.post(
+                f"{base}/functions/v1/sync-feeds",
+                json=body,
+                headers={"x-tlab-sync-secret": secret},
+                timeout=30,
+            )
+            if res.status_code != 200:
+                ok = False
+                print(f"Warning: Supabase push {label} failed: HTTP {res.status_code}")
+        except httpx.HTTPError as exc:
+            ok = False
+            print(f"Warning: Supabase push {label} failed: {type(exc).__name__}")
+    print(f"Supabase push finished: {len(batches)} requests, {'all accepted' if ok else 'with warnings'}.")
+    return ok
+
+
 if __name__ == "__main__":
     opt_snap = fetch_real_nasdaq_gld_options()
     morn_snap = build_morning_intel_snapshot()
     mac_snap = fetch_fred_snapshot()
     build_unified_market_state(mac_snap, morn_snap, opt_snap)
     build_liquidity_and_smart_money_feeds()
+    push_feeds_to_supabase()

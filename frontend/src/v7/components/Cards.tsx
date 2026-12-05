@@ -68,10 +68,12 @@ export const LineCta: React.FC<{ onTrack?: () => void }> = ({ onTrack }) => (
   </section>
 );
 
-export const PriceHeadline: React.FC<{ price?: number; change?: number; label?: string }> = ({ price, change, label = 'ทองโลก XAU/USD' }) => (
+export const PriceHeadline: React.FC<{ price?: number; change?: number; label?: string; staleAsOf?: string }> = ({ price, change, label = 'ทองโลก XAU/USD', staleAsOf }) => (
   <div className="price-head">
     <span className="eyebrow">{label}</span>
-    <b className="mono">{price ? `$${fmt2(price)}` : '…'}</b>
-    {typeof change === 'number' && <small className={change >= 0 ? 'pos' : 'neg'}>{change >= 0 ? '+' : ''}{change.toFixed(2)}% วันนี้</small>}
+    <b className="mono">{price ? `$${fmt2(price)}` : '—'}</b>
+    {!price && <small>ไม่มีข้อมูลราคาล่าสุด ระบบจะลองใหม่อัตโนมัติ</small>}
+    {price && staleAsOf ? <small className="warn-line">ข้อมูล ณ {staleAsOf} ไม่ใช่ราคาสด</small> : null}
+    {typeof change === 'number' && <small className={change >= 0 ? 'pos' : 'neg'}>{change >= 0 ? '+' : ''}{change.toFixed(2)}% {staleAsOf ? 'ในรอบนั้น' : 'วันนี้'}</small>}
   </div>
 );

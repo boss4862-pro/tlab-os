@@ -21,7 +21,7 @@ function zoneFor(price: number, zones: LiquidityZone[], step: number): Liquidity
 }
 
 export const LiquidityMap: React.FC<Props> = ({ livePrice, mini }) => {
-  const { data, source, loading } = useFeed<LiquidityPayload>('/api/liquidity-map', 'liquidity_map.json', 45_000);
+  const { data, loading } = useFeed<LiquidityPayload>('liquidity_map.json', 60_000);
   const spot = Number(livePrice) > 0 ? Number(livePrice) : data?.spot ?? 0;
 
   const rows = useMemo(() => {
@@ -76,7 +76,7 @@ export const LiquidityMap: React.FC<Props> = ({ livePrice, mini }) => {
               <div key={`live-${i}`} className="hbar-live">
                 <span className="mono">{fmt2(r.price)}</span>
                 <i />
-                <em>ราคาสด</em>
+                <em>{Number(livePrice) > 0 ? 'ราคาล่าสุด' : 'ราคารอบวิเคราะห์'}</em>
               </div>
             ) : (
               <div key={r.price} className={`hbar ${r.zone ? `z-${r.zone.kind}` : ''}`}>
@@ -105,7 +105,7 @@ export const LiquidityMap: React.FC<Props> = ({ livePrice, mini }) => {
       </div>
       {data.pivot_note_th && !mini && <p className="callout">{data.pivot_note_th}</p>}
       <div className="basis">
-        {data.badge_note_th} · อัปเดต {data.as_of} · {source === 'live' ? 'คำนวณสดจากเซิร์ฟเวอร์' : 'ข้อมูลที่ซิงก์ล่าสุด'}
+        {data.badge_note_th} · อัปเดต {data.as_of} · ข้อมูลที่ซิงก์ล่าสุด
       </div>
     </section>
   );

@@ -24,6 +24,8 @@ interface Ground {
   usdthb?: number;
   thaiGold: any;
   nextNews: any;
+  /** Set when the price shown is the last synced value, not a live tick. */
+  staleNote: string;
   macro: ReturnType<typeof computeMacroBias> | null;
 }
 
@@ -38,6 +40,7 @@ function ground(ctx: AskContext): Ground {
     usdthb: round(q?.usdthb ?? gm?.usdthb, 2),
     thaiGold: q?.thai_gold ?? gm?.thai_gold,
     nextNews: ctx.termData?.next_high_impact,
+    staleNote: q?.stale ? `หมายเหตุ: ${q.source}` : '',
     macro: dxy || us10y ? computeMacroBias(dxy, us10y, q?.vix ?? gm?.vix, q?.silver ?? gm?.silver) : null,
   };
 }
@@ -61,7 +64,8 @@ function planLine(p: TradePlan, price?: number): string {
 export function planAnswer(g: Ground, which: 'both' | 'short' | 'swing' = 'both'): string {
   const plans = buildPlans(g.intel, g.price);
   const parts: string[] = [];
-  if (g.price) parts.push(`ทองโลกตอนนี้ $${fmt2(g.price)}`);
+  if (g.price) parts.push(`ทองโลกล่าสุด $${fmt2(g.price)}`);
+  if (g.staleNote) parts.push(g.staleNote);
   if (which !== 'swing') parts.push(planLine(plans.short, g.price));
   if (which !== 'short') parts.push(planLine(plans.swing, g.price));
   if (plans.stale) parts.push('หมายเหตุ: แผนเช้าเป็นของรอบวันก่อน กำลังรออัปเดตรอบล่าสุด');
@@ -74,11 +78,12 @@ export function thaiAnswer(g: Ground): string {
   const fv = computeFairValue(g.price, g.usdthb, q);
   return [
     `ทองแท่ง 96.5% สมาคมฯ ล่าสุด รับซื้อ ${fmtInt(q.buy)} / ขายออก ${fmtInt(q.sell)} บาท ${q.updateText ? `(${q.updateText})` : ''}`,
-    `ราคาแฟร์ตอนนี้ประมาณ ${fmtInt(fv.fairSell)} บาท (คำนวณจากทองโลก $${fmt2(g.price)} และค่าเงิน ${fmt2(g.usdthb)} บาท/ดอลลาร์)`,
+    g.staleNote,
+    `ราคาแฟร์ล่าสุดประมาณ ${fmtInt(fv.fairSell)} บาท (คำนวณจากทองโลก $${fmt2(g.price)} และค่าเงิน ${fmt2(g.usdthb)} บาท/ดอลลาร์)`,
     fv.verdictPlain,
     fv.predictionPlain,
     'ราคาแฟร์เป็นการประมาณ ไม่ใช่ราคาทางการของสมาคมฯ',
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 }
 
 export function stuckAnswer(g: Ground, q: string): string {
@@ -87,19 +92,19 @@ export function stuckAnswer(g: Ground, q: string): string {
   const baht = nums.find((n) => n > 0 && n < 1000 && n !== cost);
   const tq = readThaiQuote(g.thaiGold);
   if (!tq || !cost) {
-    return 'บอกต้นทุนต่อบาททองและจำนวนที่ถือหน่อยครับ เช่น "ติดดอยทองแท่ง 60,000 อยู่ 10 บาท" แล้วผมจะคำนวณจุดคืนทุนและทางเลือกให้จากราคาสดครับ';
+    return 'บอกต้นทุนต่อบาททองและจำนวนที่ถือหน่อยครับ เช่น "ติดดอยทองแท่ง 60,000 อยู่ 10 บาท" แล้วผมจะคำนวณจุดคืนทุนและทางเลือกให้จากราคาล่าสุดครับ';
   }
   const w = baht ?? 1;
   const gap = cost - tq.buy; // per baht-weight, vs the price the shop buys back at
   const pnl = (tq.buy - cost) * w;
-  const thb = g.usdthb && g.usdthb > 20 ? g.usdthb : 34;
-  const usdMove = gap > 0 ? gap / (thb * BAHT_FACTOR) : 0;
+  const thb = g.usdthb && g.usdthb > 20 ? g.usdthb : 0;
+  const usdMove = gap > 0 && thb ? gap / (thb * BAHT_FACTOR) : 0;
   const lines = [
     `ถือ ${fmt2(w)} บาททอง ต้นทุน ${fmtInt(cost)} บาท/บาททอง · ราคารับซื้อตอนนี้ ${fmtInt(tq.buy)}`,
     `กำไร/ขาดทุนตอนนี้ ${fmtSigned(pnl)} บาท (${fmtSigned((tq.buy - cost) / cost * 100, 1)}%)`,
   ];
   if (gap > 0) {
-    lines.push(`จุดคืนทุน: ราคารับซื้อต้องขึ้นอีก ${fmtInt(gap)} บาท ซึ่งเทียบเท่าทองโลกต้องขึ้นประมาณ $${fmt2(usdMove)} (ถ้าค่าเงินคงที่)`);
+    lines.push(`จุดคืนทุน: ราคารับซื้อต้องขึ้นอีก ${fmtInt(gap)} บาท${usdMove ? ` ซึ่งเทียบเท่าทองโลกต้องขึ้นประมาณ $${fmt2(usdMove)} (ถ้าค่าเงินคงที่)` : ''}`);
     const n = Math.max(1, Math.round(w));
     const avg = (cost * w + tq.sell * n) / (w + n);
     lines.push(`ทางเลือกที่ 1 ถือต่อ: ไม่ต้องทำอะไร แต่ต้องรับความเสี่ยงราคาลงต่อ`);
@@ -113,14 +118,14 @@ export function stuckAnswer(g: Ground, q: string): string {
 }
 
 export async function zonesAnswer(g: Ground): Promise<string> {
-  const r = await loadFeed<LiquidityPayload>('/api/liquidity-map', 'liquidity_map.json');
+  const r = await loadFeed<LiquidityPayload>('liquidity_map.json');
   if (!r) return 'ยังโหลดแผนที่สภาพคล่องไม่ได้ในตอนนี้ ลองใหม่อีกครั้งครับ';
   const d = r.data;
   const spot = g.price ?? d.spot;
   const zones = [...d.zones].sort((a, b) => Math.abs(a.mid - spot) - Math.abs(b.mid - spot)).slice(0, 4);
   return [
-    `ราคาสด ${fmt2(spot)} · ${d.reading_th}`,
-    ...zones.map((z) => `• ${z.kind_th} ${fmt0(z.low)}–${fmt0(z.high)} (${fmtSigned(z.mid - spot, 1)} จากราคาสด): ${z.explain_th}`),
+    `ราคาอ้างอิง ${fmt2(spot)} · ${d.reading_th}`,
+    ...zones.map((z) => `• ${z.kind_th} ${fmt0(z.low)}–${fmt0(z.high)} (${fmtSigned(z.mid - spot, 1)} จากราคาอ้างอิง): ${z.explain_th}`),
     `แหล่งข้อมูล: ${d.badge} · ${d.badge_note_th}`,
   ].join('\n');
 }
@@ -178,6 +183,7 @@ export function buildShareCard(ctx: AskContext): string {
   const swing = evaluatePlan(plans.swing, g.price);
   const lines = [
     `Trade Like a Boss · สรุปทองวันนี้ (${dateTh})`,
+    ...(g.staleNote ? [g.staleNote] : []),
     `ทองโลก ${g.price ? `$${fmt2(g.price)}` : '—'}${tq ? ` | ทองแท่งไทยสมาคมฯ ขายออก ${fmtInt(tq.sell)} บาท` : ''}${fv ? ` (ราคาแฟร์ประมาณ ${fmtInt(fv.fairSell)})` : ''}`,
     `น้ำหนักทิศทาง: ฝั่งขึ้น ${b.up}% / ฝั่งลง ${b.down}%`,
     `แผนสั้น: ${SIDE_TH[plans.short.side]} · ${short.label}`,

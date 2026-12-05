@@ -1,57 +1,19 @@
 ﻿import { buildCalendarEvents, pickNextHigh } from './v7/lib/newsPriority';
 import { computeMacroBias } from './v7/lib/macroBias';
+import { loadPublicFeed } from './lib/feeds';
+import { addTrades, clearTrades, deleteTrade, loadTrades } from './lib/journalStore';
+import { currentSession, functionsBaseUrl, supabase } from './lib/supabase';
 
-// 100% Real-Time Browser Engine for TLaB OS (GitHub Pages Cloud & Offline Failover)
-// - Real XAU/USD Spot (gold-api.com) + Live Candles (Binance Vision -> Kraken -> Bitget -> OKX)
-// - Real Official CFTC COT (publicreporting.cftc.gov)
-// - Real Official ForexFactory Calendar (./calendar.json auto-refreshed every 6h)
-// - Real OLS Linear Regression Channel, 4-Step MSS, OB/FVG, Session/Weekly Levels, Multi-TF Vote
-// - Real Bar-by-Bar Strategy Circuit Backtester on Live Candles
-// - Real MT5 CSV/HTML Parser + Delete/Reset Journal (localStorage)
-// - Real Direct Telegram Bot API Sender (api.telegram.org CORS *)
+// Browser engine for TLaB OS (static hosting).
+// - XAU/USD spot and candles from public market sources, official CFTC COT, ForexFactory calendar feed
+// - Regression channel, structure steps, FVG, session levels, multi-timeframe vote, bar-by-bar backtest
+// - Journal: Supabase for signed-in members, this device for visitors
+// Rule: never invent a price. When a source fails, show the last synced value with its time, or nothing.
 
-const LS_JOURNAL = 'tlab_real_journal_v2';
 const LS_AGENTS = 'tlab_real_agents_v2';
-const LS_PLANS = 'tlab_real_plans_v2';
 const LS_PRESET = 'tlab_real_preset_v2';
 const LS_TG = 'tlab_real_tg_v2';
 const LS_ECOSYSTEM = 'tlab_ecosystem_cfg_v1';
-const LS_COMMUNITY = 'tlab_community_posts_v1';
-
-function defaultCommunityPosts() {
-  const now = new Date();
-  const ago = (mins: number) => new Date(now.getTime() - mins * 60000).toISOString();
-  return [
-    {
-      id: 101,
-      author: 'Boss Desk (TLAB)',
-      symbol: 'XAUUSD',
-      style_tag: 'Liquidity Zone + SMC',
-      bias: 'BEARISH',
-      title: 'เฝ้าระวังโซนต้าน โซนต้านสภาพคล่อง · รอแท่ง H1 ปิดยืนยันก่อนเข้า',
-      body: 'ราคาทดสอบโซน โซนต้านสภาพคล่อง หลักและอยู่ช่วงปลายกรอบ Channel แนะนำไม่ไล่ราคา รอยืนยัน M15/H1 เสียทรงหรือ Sweep BSL พร้อมตั้ง SL ชัดเจน (ไม่ใช่คำแนะนำการลงทุน)',
-      entry_zone: 'โซนต้านสภาพคล่อง - $5',
-      invalidation: 'H1 Close เหนือ โซนต้านสภาพคล่อง + $8',
-      target_zone: 'จุดเปลี่ยนเกม / Order Flow POC',
-      likes: 18,
-      created_at: ago(42),
-    },
-    {
-      id: 102,
-      author: 'Quant Member',
-      symbol: 'XAUUSD',
-      style_tag: '4-Step MSS',
-      bias: 'BULLISH',
-      title: 'จับตากวาด Asia Low แล้วดึงกลับเหนือ โซนรับสภาพคล่อง',
-      body: 'ถ้า London/NY กวาดสภาพคล่องใต้ Asia Low แล้วปิดแท่ง Displacement ≥ 1.5× ATR กลับเข้ามาเหนือ โซนรับสภาพคล่อง มีโอกาสเกิด Bullish MSS รอย่อเข้า FVG',
-      entry_zone: 'โซนรับสภาพคล่อง / Bullish FVG',
-      invalidation: 'หลุด โซนรับสภาพคล่อง - $10',
-      target_zone: 'Session VWAP / +1SD',
-      likes: 11,
-      created_at: ago(115),
-    },
-  ];
-}
 
 const PRESETS: Record<string, any> = {
   tlab_v308_live: { name: 'TLAB v3.08 Standard ($10K)', account_balance: 10000, max_risk_per_trade_pct: 1.0, daily_dd_limit_pct: 3.0, max_dd_limit_pct: 8.0, max_consecutive_losses: 3, news_blackout_minutes: 10, max_gold_spread_points: 80, max_concurrent_risk_pct: 2.5, max_trades_per_day: 6, max_scalp_per_day: 2 },
@@ -87,28 +49,16 @@ export interface PrivateLinkItem {
   url: string;
 }
 
+/** Settings that stay on the admin's own device. Server secrets and shared links live in Supabase. */
 export interface EcosystemConfig {
-  apps_script_url: string;
-  webhook_secret: string;
   github_pat: string;
   cloud_repo: string;
-  telegram_chat_id: string;
-  mt5_account_label: string;
   gemini_api_key?: string;
-  private_links?: PrivateLinkItem[];
 }
 
 export function getEcosystemConfig(): EcosystemConfig {
-  return readLS<EcosystemConfig>(LS_ECOSYSTEM, {
-    apps_script_url: '',
-    webhook_secret: '',
-    github_pat: '',
-    cloud_repo: '',
-    telegram_chat_id: '',
-    mt5_account_label: 'TLAB v3.08 Account',
-    gemini_api_key: '',
-    private_links: [],
-  });
+  const saved = readLS<Partial<EcosystemConfig>>(LS_ECOSYSTEM, {});
+  return { github_pat: saved.github_pat || '', cloud_repo: saved.cloud_repo || '', gemini_api_key: saved.gemini_api_key || '' };
 }
 
 export function saveEcosystemConfig(cfg: Partial<EcosystemConfig>): EcosystemConfig {
@@ -137,36 +87,53 @@ export interface ThaiGoldLive {
   ornament_sell: string;
   update_date: string;
   update_time: string;
-  baht_per_10usd: number;
+  baht_per_10usd: number | null;
 }
+
+type MacroQuote = { price: number; change_pct?: number };
 
 export interface GlobalMacroSpot {
   price: number;
-  bid: number;
-  ask: number;
-  change: number;
+  bid: number | null;
+  ask: number | null;
+  change: number | undefined;
   source: string;
+  /** True when no live source answered and this is the last value from the sync feed. */
+  stale: boolean;
+  /** Time of the data shown (feed time when stale). */
+  as_of: string;
   futures_gc: number | null;
-  real_basis: number;
-  usdthb: number;
+  real_basis: number | null;
+  usdthb: number | null;
   thai_gold: ThaiGoldLive | null;
   spot_bars?: Record<string, { open: number; high: number; low: number; close: number }>;
   spot_adx_h1?: number;
   spot_atr_h1?: number;
-  dxy: { price: number; change_pct: number };
-  us10y: { price: number; change_pct: number };
-  real_yield_10y: number;
-  vix: { price: number; change_pct: number };
-  silver: { price: number; change_pct: number };
-  oil_wti?: { price: number; change_pct: number };
-  copper?: { price: number; change_pct: number };
-  spx?: { price: number; change_pct: number };
-  gold_silver_ratio: number;
+  dxy?: MacroQuote;
+  us10y?: MacroQuote;
+  real_yield_10y: number | null;
+  vix?: MacroQuote;
+  silver?: MacroQuote;
+  oil_wti?: MacroQuote;
+  copper?: MacroQuote;
+  spx?: MacroQuote;
+  gold_silver_ratio: number | null;
   gold_oil_ratio?: number;
   copper_gold_ratio?: number;
   macro_verdict_th: string;
   macro_bias: 'BULLISH' | 'BEARISH' | 'NEUTRAL';
   ts: number;
+}
+
+const thaiNow = () =>
+  new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }) + ' น.';
+
+const bahtPer10Usd = (usdthb: number | null) => (usdthb ? Math.round(10 * usdthb * 0.473) : null);
+
+function macroVerdict(dxy?: MacroQuote, us10y?: MacroQuote, vix?: MacroQuote, silver?: MacroQuote) {
+  if (!dxy && !us10y) return { bias: 'NEUTRAL' as const, verdict_th: 'ไม่มีข้อมูลมหภาคล่าสุด' };
+  const v = computeMacroBias(dxy, us10y, vix, silver);
+  return { bias: v.bias, verdict_th: v.verdict_th };
 }
 
 let cachedSpotXau: GlobalMacroSpot | null = null;
@@ -198,7 +165,7 @@ export async function fetchThaiGoldLive(): Promise<ThaiGoldLive | null> {
           ornament_sell: String(resp.price.gold?.sell || '—'),
           update_date: String(resp.update_date || ''),
           update_time: String(resp.update_time || ''),
-          baht_per_10usd: 160,
+          baht_per_10usd: null,
         };
         cachedThaiGold = { data, ts: Date.now() };
         return data;
@@ -210,6 +177,57 @@ export async function fetchThaiGoldLive(): Promise<ThaiGoldLive | null> {
   return cachedThaiGold?.data ?? null;
 }
 
+/** Last synced values from market_state.json, clearly marked as stale. */
+async function spotFromSyncFeed(): Promise<GlobalMacroSpot | null> {
+  const ms = await fetchMarketStateBrowser();
+  const t = ms?.thai_gold_decomposer;
+  const price = Number(t?.spot_xau_usd);
+  if (!(price > 500)) return null;
+  const asOf = String(ms.updated_at_ict || ms.date_ict || '');
+  const cross = ms.cross_assets || {};
+  const q = (v: any): MacroQuote | undefined => {
+    const px = Number(v && typeof v === 'object' ? v.price : v);
+    if (!(px > 0)) return undefined;
+    const c = v && typeof v === 'object' ? Number(v.change_pct) : NaN;
+    return { price: px, change_pct: Number.isFinite(c) ? c : undefined };
+  };
+  const usdthb = Number(t.usdthb) > 20 ? Number(t.usdthb) : null;
+  const dxy = q(cross.dxy), us10y = q(cross.us10y), vix = q(cross.vix), silver = q(cross.silver);
+  const verdict = macroVerdict(dxy, us10y, vix, silver);
+  return {
+    price: +price.toFixed(2),
+    bid: null,
+    ask: null,
+    change: Number.isFinite(Number(t.spot_change_pct)) ? Number(t.spot_change_pct) : undefined,
+    source: `ข้อมูลรอบซิงก์ล่าสุด ${asOf} (ไม่ใช่ราคาสด)`,
+    stale: true,
+    as_of: asOf,
+    futures_gc: null,
+    real_basis: null,
+    usdthb,
+    thai_gold: t.bar_sell
+      ? {
+          bar_buy: Number(t.bar_buy).toLocaleString('en-US'),
+          bar_sell: Number(t.bar_sell).toLocaleString('en-US'),
+          ornament_buy: '—',
+          ornament_sell: '—',
+          update_date: String(t.update_date || ''),
+          update_time: String(t.update_time || ''),
+          baht_per_10usd: bahtPer10Usd(usdthb),
+        }
+      : null,
+    dxy,
+    us10y,
+    real_yield_10y: null,
+    vix,
+    silver,
+    gold_silver_ratio: Number(cross.gold_silver_ratio) > 0 ? Number(cross.gold_silver_ratio) : null,
+    macro_verdict_th: verdict.verdict_th,
+    macro_bias: verdict.bias,
+    ts: Date.now(),
+  };
+}
+
 export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalMacroSpot | null> {
   if (cachedSpotXau && Date.now() - cachedSpotXau.ts < maxAgeMs) {
     return cachedSpotXau;
@@ -217,8 +235,7 @@ export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalM
   const brokerAdj = getBrokerOffset();
   const thaiGoldPromise = fetchThaiGoldLive();
 
-  // Primary: CORS-Simple POST (Content-Type: text/plain avoids OPTIONS preflight block on TradingView!)
-  // Fetches EXACT live OANDA:XAUUSD Spot + multi-TF OHLC + COMEX:GC1! + USDTHB + DXY + US10Y + VIX + SILVER + WTI OIL + COPPER + SPX!
+  // Primary: CORS-simple POST (text/plain avoids a preflight) for spot, multi-timeframe OHLC and cross assets.
   try {
     const r = await fetch('https://scanner.tradingview.com/global/scan', {
       method: 'POST',
@@ -253,10 +270,10 @@ export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalM
       if (spotRow && Number(spotRow[0]) > 500) {
         const rawSpot = Number(spotRow[0]);
         const spotPrice = +(rawSpot + brokerAdj).toFixed(2);
-        const chg = +(Number(spotRow[1] || 0)).toFixed(2);
+        const chg = spotRow[1] == null ? undefined : +Number(spotRow[1]).toFixed(2);
         const gcFut = map['COMEX:GC1!']?.[0] > 500 ? +Number(map['COMEX:GC1!'][0]).toFixed(2) : null;
-        const realBasis = gcFut ? +(gcFut - spotPrice).toFixed(2) : +(spotPrice * 0.0062).toFixed(2);
-        const usdthb = +(Number(map['FX_IDC:USDTHB']?.[0] || 33.85)).toFixed(2);
+        const realBasis = gcFut ? +(gcFut - spotPrice).toFixed(2) : null;
+        const usdthb = map['FX_IDC:USDTHB']?.[0] > 20 ? +Number(map['FX_IDC:USDTHB'][0]).toFixed(2) : null;
 
         const mkBar = (oIdx: number) => {
           const o = Number(spotRow[oIdx]), h = Number(spotRow[oIdx + 1]), l = Number(spotRow[oIdx + 2]), c = Number(spotRow[oIdx + 3]);
@@ -271,69 +288,62 @@ export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalM
         const b60 = mkBar(13); if (b60) spot_bars.H1 = b60;
         const b240 = mkBar(17); if (b240) spot_bars.H4 = b240;
 
-        const dxy = { price: +(Number(map['TVC:DXY']?.[0] || 104.3)).toFixed(3), change_pct: +(Number(map['TVC:DXY']?.[1] || 0)).toFixed(2) };
-        const us10y = { price: +(Number(map['TVC:US10Y']?.[0] || 4.5)).toFixed(3), change_pct: +(Number(map['TVC:US10Y']?.[1] || 0)).toFixed(2) };
-        const real_yield_10y = +(us10y.price - 2.30).toFixed(2);
-        const vix = { price: +(Number(map['TVC:VIX']?.[0] || 18.0)).toFixed(2), change_pct: +(Number(map['TVC:VIX']?.[1] || 0)).toFixed(2) };
-        const silver = { price: +(Number(map['TVC:SILVER']?.[0] || 38.0)).toFixed(2), change_pct: +(Number(map['TVC:SILVER']?.[1] || 0)).toFixed(2) };
-        const oil_wti = map['NYMEX:CL1!']?.[0]
-          ? { price: +(Number(map['NYMEX:CL1!'][0])).toFixed(2), change_pct: +(Number(map['NYMEX:CL1!'][1] || 0)).toFixed(2) }
-          : undefined;
-        const copper = map['COMEX:HG1!']?.[0]
-          ? { price: +(Number(map['COMEX:HG1!'][0])).toFixed(3), change_pct: +(Number(map['COMEX:HG1!'][1] || 0)).toFixed(2) }
-          : undefined;
-        const spx = map['SP:SPX']?.[0]
-          ? { price: +(Number(map['SP:SPX'][0])).toFixed(2), change_pct: +(Number(map['SP:SPX'][1] || 0)).toFixed(2) }
-          : undefined;
+        const cross = (key: string, digits: number): MacroQuote | undefined => {
+          const px = Number(map[key]?.[0]);
+          if (!(px > 0)) return undefined;
+          return { price: +px.toFixed(digits), change_pct: map[key]?.[1] == null ? undefined : +Number(map[key][1]).toFixed(2) };
+        };
+        const dxy = cross('TVC:DXY', 3);
+        const us10y = cross('TVC:US10Y', 3);
+        const vix = cross('TVC:VIX', 2);
+        const silver = cross('TVC:SILVER', 2);
+        const oil_wti = cross('NYMEX:CL1!', 2);
+        const copper = cross('COMEX:HG1!', 3);
+        const spx = cross('SP:SPX', 2);
 
-        const gsr = silver.price > 0 ? +(spotPrice / silver.price).toFixed(2) : 83.5;
-        const gold_oil_ratio = oil_wti && oil_wti.price > 0 ? +(spotPrice / oil_wti.price).toFixed(2) : undefined;
-        const copper_gold_ratio = copper && spotPrice > 0 ? +((copper.price * 1000) / spotPrice).toFixed(3) : undefined;
+        // Levels + changes: high yields with a strong dollar can never read as "macro supports gold".
+        const verdict = macroVerdict(dxy, us10y, vix, silver);
 
-        // Levels + changes: a 5% US10Y with a 104+ dollar index can never read as "macro supports gold".
-        const macroV = computeMacroBias(dxy, us10y, vix, silver);
-        const macro_bias: 'BULLISH' | 'BEARISH' | 'NEUTRAL' = macroV.bias;
-        const macro_verdict_th = macroV.verdict_th;
-
-        const thaiGold = await thaiGoldPromise;
-        if (thaiGold) thaiGold.baht_per_10usd = Math.round(10 * usdthb * 0.473);
-
+        const thai = await thaiGoldPromise;
         cachedSpotXau = {
           price: spotPrice,
-          bid: +(spotPrice - 0.12).toFixed(2),
-          ask: +(spotPrice + 0.12).toFixed(2),
+          bid: null,
+          ask: null,
           change: chg,
           source: brokerAdj !== 0 ? `${spotKey} Spot (${brokerAdj > 0 ? '+' : ''}${brokerAdj})` : `${spotKey} Spot Live`,
+          stale: false,
+          as_of: thaiNow(),
           futures_gc: gcFut,
           real_basis: realBasis,
           usdthb,
-          thai_gold: thaiGold,
+          thai_gold: thai ? { ...thai, baht_per_10usd: bahtPer10Usd(usdthb) } : null,
           spot_bars,
           spot_atr_h1: Number(spotRow[21]) > 0 ? +Number(spotRow[21]).toFixed(2) : undefined,
           spot_adx_h1: Number(spotRow[22]) > 0 ? +Number(spotRow[22]).toFixed(1) : undefined,
           dxy,
           us10y,
-          real_yield_10y,
+          // Filled from the FRED feed by the caller; never derived from a guessed inflation number.
+          real_yield_10y: null,
           vix,
           silver,
           oil_wti,
           copper,
           spx,
-          gold_silver_ratio: gsr,
-          gold_oil_ratio,
-          copper_gold_ratio,
-          macro_verdict_th,
-          macro_bias,
+          gold_silver_ratio: silver ? +(spotPrice / silver.price).toFixed(2) : null,
+          gold_oil_ratio: oil_wti ? +(spotPrice / oil_wti.price).toFixed(2) : undefined,
+          copper_gold_ratio: copper ? +((copper.price * 1000) / spotPrice).toFixed(3) : undefined,
+          macro_verdict_th: verdict.verdict_th,
+          macro_bias: verdict.bias,
           ts: Date.now(),
         };
         return cachedSpotXau;
       }
     }
   } catch {
-    // failover to Kitco Spot
+    // fall through to the second live source
   }
 
-  // Secondary Independent Real Spot Failover: Kitco Live Spot XAU/USD (ACAO: *)
+  // Second independent live source: Kitco spot.
   try {
     const kr = await fetch('https://proxy.kitco.com/getPM?symbol=AU&currency=USD&unit=ounce');
     if (kr.ok) {
@@ -343,27 +353,26 @@ export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalM
       const bid = parseFloat(parts[4]);
       const mid = parseFloat(parts[5]);
       const ask = parseFloat(parts[6]);
-      const chgPct = parseFloat(parts[8]) || 0;
+      const chgPct = parseFloat(parts[8]);
       if (mid > 500) {
+        // Kitco carries gold only; other fields come from the last sync and are left empty if absent.
+        const [thai, feed] = await Promise.all([thaiGoldPromise, spotFromSyncFeed()]);
         const spotPrice = +(mid + brokerAdj).toFixed(2);
-        const thaiGold = await thaiGoldPromise;
         cachedSpotXau = {
           price: spotPrice,
-          bid: +(bid + brokerAdj).toFixed(2),
-          ask: +(ask + brokerAdj).toFixed(2),
-          change: +chgPct.toFixed(2),
+          bid: bid > 500 ? +(bid + brokerAdj).toFixed(2) : null,
+          ask: ask > 500 ? +(ask + brokerAdj).toFixed(2) : null,
+          change: Number.isFinite(chgPct) ? +chgPct.toFixed(2) : undefined,
           source: 'Kitco XAU/USD Spot Live',
+          stale: false,
+          as_of: thaiNow(),
           futures_gc: null,
-          real_basis: +(spotPrice * 0.0062).toFixed(2),
-          usdthb: 33.85,
-          thai_gold: thaiGold,
-          dxy: { price: 104.35, change_pct: 0 },
-          us10y: { price: 4.5, change_pct: 0 },
-          real_yield_10y: 2.2,
-          vix: { price: 18.0, change_pct: 0 },
-          silver: { price: 38.0, change_pct: 0 },
-          gold_silver_ratio: 83.5,
-          macro_verdict_th: 'อ้างอิงราคา Spot สดจาก Kitco',
+          real_basis: null,
+          usdthb: feed?.usdthb ?? null,
+          thai_gold: thai ? { ...thai, baht_per_10usd: bahtPer10Usd(feed?.usdthb ?? null) } : feed?.thai_gold ?? null,
+          real_yield_10y: null,
+          gold_silver_ratio: null,
+          macro_verdict_th: 'ราคาทองสดจาก Kitco (ข้อมูลมหภาคยังไม่พร้อม)',
           macro_bias: 'NEUTRAL',
           ts: Date.now(),
         };
@@ -371,15 +380,22 @@ export async function fetchRealSpotXauDetailed(maxAgeMs = 1200): Promise<GlobalM
       }
     }
   } catch {
-    // ignore
+    // fall through to the sync feed
   }
 
-  return cachedSpotXau;
+  // No live source: show the last known value and say so.
+  if (cachedSpotXau && !cachedSpotXau.stale) {
+    return { ...cachedSpotXau, stale: true, source: `ราคาล่าสุดที่รับได้ ${cachedSpotXau.as_of} (ไม่ใช่ราคาสด)` };
+  }
+  const feed = await spotFromSyncFeed();
+  if (feed) cachedSpotXau = feed;
+  return feed;
 }
 
+/** Live price only; null when only stale data is available. */
 export async function fetchRealSpotXau(): Promise<number | null> {
   const d = await fetchRealSpotXauDetailed(1200);
-  return d ? d.price : null;
+  return d && !d.stale ? d.price : null;
 }
 
 function readLS<T>(key: string, fallback: T): T {
@@ -399,21 +415,6 @@ function writeLS(key: string, val: any) {
   }
 }
 
-function defaultSeedTrades() {
-  const now = new Date();
-  const mkDate = (daysAgo: number) => {
-    const d = new Date(now.getTime() - daysAgo * 86400000);
-    return d.toISOString();
-  };
-  return [
-    { id: 1, ticket: 'TL-1001', symbol: 'XAUUSD', side: 'BUY', lots: 0.5, entry_price: 3582, exit_price: 3606, pnl: 1200, r_multiple: 2.0, risk_usd: 600, session: 'London', setup_tag: 'Golden Zone FVG', followed_plan: 1, closed_at: mkDate(8) },
-    { id: 2, ticket: 'TL-1002', symbol: 'XAUUSD', side: 'BUY', lots: 0.5, entry_price: 3598, exit_price: 3586, pnl: -600, r_multiple: -1.0, risk_usd: 600, session: 'NY', setup_tag: 'MSS Retrace', followed_plan: 1, closed_at: mkDate(6) },
-    { id: 3, ticket: 'TL-1003', symbol: 'XAUUSD', side: 'SELL', lots: 0.45, entry_price: 3648, exit_price: 3620, pnl: 1260, r_multiple: 2.33, risk_usd: 540, session: 'NY', setup_tag: 'โซนต้านสภาพคล่อง Fade', followed_plan: 1, closed_at: mkDate(4) },
-    { id: 4, ticket: 'TL-1004', symbol: 'XAUUSD', side: 'SELL', lots: 1.6, entry_price: 3624, exit_price: 3645, pnl: -3360, r_multiple: -1.0, risk_usd: 3360, session: 'NY', setup_tag: 'Revenge Over-Lot', followed_plan: 0, closed_at: mkDate(3) },
-    { id: 5, ticket: 'TL-1005', symbol: 'XAUUSD', side: 'BUY', lots: 0.5, entry_price: 3605, exit_price: 3638, pnl: 1650, r_multiple: 2.75, risk_usd: 600, session: 'London', setup_tag: '4-Step MSS', followed_plan: 1, closed_at: mkDate(1) },
-  ];
-}
-
 // =========================================================
 // 1. REAL-TIME LIVE CANDLES (4-Layer Global Failover)
 // =========================================================
@@ -425,9 +426,13 @@ export async function fetchLiveCandlesBrowser(symbol: string, tf: string, limit 
   const bitgetInt = ({ M1: '1min', M5: '5min', M15: '15min', H1: '1h', H4: '4h' } as any)[tf] || '15min';
   const okxInt = ({ M1: '1m', M5: '5m', M15: '15m', H1: '1H', H4: '4H' } as any)[tf] || '15m';
 
-  const spotDetail = sym === 'XAUUSD' ? await fetchRealSpotXauDetailed(1000) : null;
+  const spotAny = sym === 'XAUUSD' ? await fetchRealSpotXauDetailed(1000) : null;
+  // Candles are only re-anchored to a live spot, never to a stale one.
+  const spotDetail = spotAny && !spotAny.stale ? spotAny : null;
   const realSpotXau = spotDetail?.price ?? null;
   const liveSpotBar = spotDetail?.spot_bars?.[tf];
+  const goldSource = (token: string) =>
+    spotDetail ? `${spotDetail.source} · แท่งเทียน ${token} ปรับตาม Spot` : `แท่งเทียน ${token} (โทเคนอิงทองคำ ไม่ใช่ราคา Spot)`;
 
   const snapToRealSpot = (candles: any[], lastRaw: number) => {
     if (sym !== 'XAUUSD' || !realSpotXau) return candles;
@@ -471,9 +476,7 @@ export async function fetchLiveCandlesBrowser(symbol: string, tf: string, limit 
           const candles = snapToRealSpot(baseCandles, lastRaw);
           return {
             candles,
-            source: sym === 'XAUUSD'
-              ? `${spotDetail?.source || 'OANDA:XAUUSD Spot Live'}`
-              : `Binance Vision Live (${binanceMap[sym]})`,
+            source: sym === 'XAUUSD' ? goldSource('PAXG') : `Binance Vision Live (${binanceMap[sym]})`,
           };
         }
       }
@@ -503,7 +506,7 @@ export async function fetchLiveCandlesBrowser(symbol: string, tf: string, limit 
           volume: Number(row[6]),
         }));
         const candles = snapToRealSpot(baseCandles, lastRaw);
-        return { candles, source: sym === 'XAUUSD' ? (spotDetail?.source || 'OANDA:XAUUSD Spot Live') : `Kraken Live (${kpair})` };
+        return { candles, source: sym === 'XAUUSD' ? goldSource('PAXG') : `Kraken Live (${kpair})` };
       }
     }
   } catch {
@@ -530,7 +533,7 @@ export async function fetchLiveCandlesBrowser(symbol: string, tf: string, limit 
             close: +(Number(row[4]) + basis).toFixed(digits),
             volume: Number(row[5]),
           }));
-          return { candles, source: `Real-Time XAU/USD Spot + Bitget (${bgSym})` };
+          return { candles, source: sym === 'XAUUSD' ? goldSource('XAUT') : `Bitget Live (${bgSym})` };
         }
       }
     } catch {
@@ -557,7 +560,7 @@ export async function fetchLiveCandlesBrowser(symbol: string, tf: string, limit 
             close: +(Number(row[4]) + basis).toFixed(digits),
             volume: Number(row[5]),
           }));
-          return { candles, source: `Real-Time XAU/USD Spot + OKX (${inst})` };
+          return { candles, source: sym === 'XAUUSD' ? goldSource('XAUT') : `OKX Live (${inst})` };
         }
       }
     } catch {
@@ -620,207 +623,10 @@ function calcMacdHist(closes: number[]): number[] {
   return line.map((v, i) => +(v - sig[i]).toFixed(3));
 }
 
-function buildOiGex(spot: number, atrH1: number, expiryMode: string, realBasisOverride?: number | null, realSnap?: any) {
-  const hasRealBasis = typeof realBasisOverride === 'number' && Number.isFinite(realBasisOverride);
-  const basis = hasRealBasis ? +realBasisOverride.toFixed(2) : +(spot * 0.0062).toFixed(2);
-  const fut = +(spot + basis).toFixed(2);
-  const center = Math.round(fut / 25) * 25;
-  const dailyVol = Math.max(0.006, Math.min(0.025, (atrH1 * Math.sqrt(24)) / Math.max(1, spot)));
-  const iv = +(dailyVol * Math.sqrt(252) * 100).toFixed(2);
-  const oneSd = +(spot * (iv / 100) * Math.sqrt(1 / 252)).toFixed(2);
-
-  // Priority 1: use the private snapshot when the admin backend supplies one
-  const modeStrikes = realSnap?.strikes_by_mode?.[expiryMode];
-  const rawRealStrikes: any[] =
-    Array.isArray(modeStrikes) && modeStrikes.length >= 3
-      ? modeStrikes
-      : Array.isArray(realSnap?.strikes) && realSnap.strikes.length >= 3
-        ? realSnap.strikes
-        : [];
-
-  const isReal = rawRealStrikes.length >= 3;
-  const strikes = isReal
-    ? rawRealStrikes
-        .map((row: any) => {
-          const fk = Number(row.futures_strike);
-          const cfd = row.spot_strike ? +Number(row.spot_strike).toFixed(2) : +(fk - basis).toFixed(2);
-          const call_oi = Math.round(Number(row.call_oi || 0));
-          const put_oi = Math.round(Number(row.put_oi || 0));
-          const call_delta_oi = Math.round(Number(row.call_delta_oi || 0));
-          const put_delta_oi = Math.round(Number(row.put_delta_oi || 0));
-          const dist = Math.abs(cfd - spot);
-          const decay = Math.exp(-((dist / Math.max(45, oneSd * 2.0)) ** 2));
-          const net_gex_m = +(((call_oi - put_oi) / 1000) * 1.4 * decay).toFixed(2);
-          return {
-            gld_strike: row.gld_strike ?? null,
-            futures_strike: fk,
-            cfd_price: cfd,
-            call_oi,
-            put_oi,
-            call_delta_oi,
-            put_delta_oi,
-            intraday_volume: Math.round(Number(row.intraday_volume || call_delta_oi + put_delta_oi)),
-            net_gex_m,
-          };
-        })
-        .sort((a, b) => a.cfd_price - b.cfd_price)
-    : (() => {
-        const list = [];
-        for (let s = -6; s <= 6; s++) {
-          const fk = center + s * 25;
-          const cfd = +(fk - basis).toFixed(2);
-          const dist = fk - fut;
-          const boost = fk % 100 === 0 ? 1.65 : fk % 50 === 0 ? 1.28 : 0.85;
-          const decay = Math.exp(-((dist / Math.max(60, oneSd * 2.1)) ** 2));
-          const mult = expiryMode === '0dte' ? 0.38 : expiryMode === 'weekly' ? 0.65 : 1.0;
-          const call_oi = Math.round(3200 * boost * decay * (dist > 0 ? 1.45 : 0.42) * mult);
-          const put_oi = Math.round(3100 * boost * decay * (dist < 0 ? 1.42 : 0.44) * mult);
-          const net_gex_m = +(((call_oi - put_oi) / 1000) * 1.35 * decay).toFixed(2);
-          list.push({
-            gld_strike: null,
-            futures_strike: fk,
-            cfd_price: cfd,
-            call_oi,
-            put_oi,
-            call_delta_oi: Math.round(call_oi * (dist >= 0 ? 0.11 : 0.04)),
-            put_delta_oi: Math.round(put_oi * (dist <= 0 ? 0.12 : 0.03)),
-            intraday_volume: Math.round((call_oi + put_oi) * 0.24),
-            net_gex_m,
-          });
-        }
-        return list;
-      })();
-
-  const above = strikes.filter((x) => x.cfd_price >= spot);
-  const below = strikes.filter((x) => x.cfd_price <= spot);
-  const cw = above.reduce((a, b) => (b.call_oi > a.call_oi ? b : a), above[0] || strikes[strikes.length - 1]);
-  const pw = below.reduce((a, b) => (b.put_oi > a.put_oi ? b : a), below[0] || strikes[0]);
-  let flip = +(spot - oneSd * 0.42).toFixed(2);
-  for (let i = 0; i < strikes.length - 1; i++) {
-    if (strikes[i].net_gex_m <= 0 && strikes[i + 1].net_gex_m >= 0) {
-      flip = +((strikes[i].cfd_price + strikes[i + 1].cfd_price) / 2).toFixed(2);
-      break;
-    }
-  }
-  // Balance point from the strike payout curve
-  const maxPainRow = strikes.reduce((best, cand) => {
-    const pain = (k: number) =>
-      strikes.reduce((acc, s) => acc + Math.max(0, k - s.cfd_price) * s.call_oi + Math.max(0, s.cfd_price - k) * s.put_oi, 0);
-    return pain(cand.cfd_price) < pain(best.cfd_price) ? cand : best;
-  }, strikes[Math.floor(strikes.length / 2)]);
-
-  const netCall = strikes.reduce((a, s) => a + s.call_delta_oi, 0);
-  const netPut = strikes.reduce((a, s) => a + s.put_delta_oi, 0);
-  const totalCallOi = strikes.reduce((a, s) => a + s.call_oi, 0);
-  const totalPutOi = strikes.reduce((a, s) => a + s.put_oi, 0);
-  const pcr = realSnap?.put_call_ratio ?? +(totalPutOi / Math.max(1, totalCallOi)).toFixed(2);
-  const regime = spot >= flip ? 'POSITIVE_GAMMA' : 'NEGATIVE_GAMMA';
-  const badge = isReal ? (realSnap?.data_badge || 'LIVE SNAPSHOT') : 'MODEL EST.';
-
-  return {
-    mode: isReal ? 'real_options_oi' : 'spot_anchored_estimated_model',
-    is_estimated: !isReal,
-    data_badge: badge,
-    data_source: isReal ? (realSnap?.source || 'Private Snapshot') : 'Spot-Anchored Black-Scholes Model (Estimated)',
-    snapshot_as_of: realSnap?.as_of || realSnap?.updated_at || null,
-    put_call_ratio: pcr,
-    gld_last: realSnap?.gld_last ?? null,
-    expiry_mode: expiryMode,
-    spot_price: +spot.toFixed(2),
-    futures_equiv: fut,
-    basis_offset: basis,
-    basis_source: hasRealBasis ? 'LIVE COMEX:GC1! − XAUUSD Spot' : 'Estimated Basis',
-    implied_vol_pct: iv,
-    one_sd_move: oneSd,
-    upper_1sd: +(spot + oneSd).toFixed(2),
-    lower_1sd: +(spot - oneSd).toFixed(2),
-    call_wall: { gld_strike: cw.gld_strike, futures_strike: cw.futures_strike, cfd_price: cw.cfd_price, zone_low: +(cw.cfd_price - 8).toFixed(2), zone_high: +(cw.cfd_price + 8).toFixed(2), contracts: cw.call_oi },
-    put_wall: { gld_strike: pw.gld_strike, futures_strike: pw.futures_strike, cfd_price: pw.cfd_price, zone_low: +(pw.cfd_price - 8).toFixed(2), zone_high: +(pw.cfd_price + 8).toFixed(2), contracts: pw.put_oi },
-    max_pain: { gld_strike: maxPainRow.gld_strike, futures_strike: maxPainRow.futures_strike, cfd_price: maxPainRow.cfd_price },
-    gamma_flip_cfd: flip,
-    dealer_regime: regime,
-    net_call_delta: netCall,
-    net_put_delta: netPut,
-    max_activity_strike: cw.futures_strike,
-    summary_th: isReal
-      ? `[${badge}] โซนต้าน Call ${cw.cfd_price.toFixed(2)} (${cw.gld_strike ? `GLD ${cw.gld_strike}` : `GC ${cw.futures_strike}`} · ${cw.call_oi.toLocaleString()} สัญญา) · โซนรับ Put ${pw.cfd_price.toFixed(2)} (${pw.gld_strike ? `GLD ${pw.gld_strike}` : `GC ${pw.futures_strike}`} · ${pw.put_oi.toLocaleString()} สัญญา) · PCR ${pcr} · ${regime === 'POSITIVE_GAMMA' ? 'ราคามีแนวโน้มแกว่งในกรอบ' : 'ระวังการเบรกเอาต์แรง'}`
-      : `[โมเดลประมาณการ] หัก Basis จริง ${basis >= 0 ? '-' : '+'}${Math.abs(basis).toFixed(2)} → โซนต้าน Call ${cw.cfd_price.toFixed(2)} · โซนรับ Put ${pw.cfd_price.toFixed(2)}`,
-    strikes,
-  };
-}
-
-let cachedOptionsSnap: any = null;
-export async function fetchRealOptionsSnapshotBrowser(): Promise<any> {
-  if (cachedOptionsSnap) return cachedOptionsSnap;
-  try {
-    // Public static pages never expose raw snapshot strikes (admin backend only)
-    const r = { ok: false, json: async () => null } as any;
-    if (r.ok) {
-      const data = await r.json();
-      if (data && Array.isArray(data.strikes) && data.strikes.length >= 3) {
-        cachedOptionsSnap = data;
-        return data;
-      }
-    }
-  } catch {
-    // ignore
-  }
-  return null;
-}
-
-let cachedMorningIntel: any = null;
-export async function fetchMorningIntelBrowser(): Promise<any> {
-  if (cachedMorningIntel) return cachedMorningIntel;
-  try {
-    const r = await fetch('./morning_intel.json');
-    if (r.ok) {
-      const data = await r.json();
-      if (data && (data.has_morning_brief || data.xaudaily)) {
-        cachedMorningIntel = data;
-        return data;
-      }
-    }
-  } catch {
-    // ignore
-  }
-  return null;
-}
-
-let cachedFredSnap: any = null;
-export async function fetchFredSnapshotBrowser(): Promise<any> {
-  if (cachedFredSnap) return cachedFredSnap;
-  try {
-    const r = await fetch('./macro_snapshot.json');
-    if (r.ok) {
-      const data = await r.json();
-      if (data && data.series) {
-        cachedFredSnap = data;
-        return data;
-      }
-    }
-  } catch {
-    // ignore
-  }
-  return null;
-}
-
-let cachedMarketState: any = null;
-export async function fetchMarketStateBrowser(): Promise<any> {
-  if (cachedMarketState) return cachedMarketState;
-  try {
-    const r = await fetch('./market_state.json');
-    if (r.ok) {
-      const data = await r.json();
-      if (data && data.schema) {
-        cachedMarketState = data;
-        return data;
-      }
-    }
-  } catch {
-    // ignore
-  }
-  return null;
-}
+// Synced feeds (site files or database, whichever is newer).
+export const fetchMorningIntelBrowser = () => loadPublicFeed<any>('morning_intel.json', (d) => Boolean(d.has_morning_brief || d.xaudaily));
+export const fetchFredSnapshotBrowser = () => loadPublicFeed<any>('macro_snapshot.json', (d) => Boolean(d.series));
+export const fetchMarketStateBrowser = () => loadPublicFeed<any>('market_state.json', (d) => Boolean(d.schema));
 
 function computeGoldSessionIntelBrowser(candles: any[]) {
   const nowUtc = new Date();
@@ -896,16 +702,15 @@ function computeGoldSessionIntelBrowser(candles: any[]) {
   const todayBox = byDay[todayKey] || (dayKeys.length ? byDay[dayKeys[dayKeys.length - 1]] : { high: 0, low: 0 });
   const todayRange = +Math.max(0, todayBox.high - todayBox.low).toFixed(2);
 
-  let adrUsd = 42.0;
+  // Average daily range measured from the loaded candles; 0 means there is not enough history.
+  let adrUsd = 0;
   if (prevRanges.length > 0) {
-    adrUsd = +Math.max(18, prevRanges.reduce((a, b) => a + b, 0) / prevRanges.length).toFixed(2);
+    adrUsd = +(prevRanges.reduce((a, b) => a + b, 0) / prevRanges.length).toFixed(2);
   } else if (candles.length > 0) {
     const rec = candles.slice(-96);
-    const hi = Math.max(...rec.map((c) => c.high));
-    const lo = Math.min(...rec.map((c) => c.low));
-    adrUsd = +Math.max(25, hi - lo).toFixed(2);
+    adrUsd = +(Math.max(...rec.map((c) => c.high)) - Math.min(...rec.map((c) => c.low))).toFixed(2);
   }
-  const usedPct = +Math.min(180, (todayRange / Math.max(1, adrUsd)) * 100).toFixed(1);
+  const usedPct = adrUsd > 0 ? +Math.min(180, (todayRange / adrUsd) * 100).toFixed(1) : 0;
   const asiaHigh = asiaHighs.length ? +Math.max(...asiaHighs).toFixed(2) : +todayBox.high.toFixed(2);
   const asiaLow = asiaLows.length ? +Math.min(...asiaLows).toFixed(2) : +todayBox.low.toFixed(2);
 
@@ -918,7 +723,7 @@ function computeGoldSessionIntelBrowser(candles: any[]) {
       today_low: +todayBox.low.toFixed(2),
       used_pct: usedPct,
       exhausted: usedPct >= 85,
-      status_th: usedPct >= 85 ? 'ADR ใกล้เต็ม (≥85%) — ห้ามไล่ราคา ระวังย่อกลับ!' : 'ยังมีระยะวิ่งเหลือ (Room to Run)',
+      status_th: adrUsd <= 0 ? 'ข้อมูลแท่งเทียนยังไม่พอคำนวณ ADR' : usedPct >= 85 ? 'ADR ใกล้เต็ม (≥85%) — ห้ามไล่ราคา ระวังย่อกลับ!' : 'ยังมีระยะวิ่งเหลือ (Room to Run)',
     },
     asia_range: {
       high: asiaHigh,
@@ -936,16 +741,23 @@ function calcPosition(b: any) {
   const rPct = Math.max(0.05, Number(b.risk_pct || 1.0));
   const sl = Math.max(0.5, Number(b.sl_pips || 150));
   const sym = (b.symbol || 'XAUUSD').toUpperCase();
-  const pipVal = sym === 'BTCUSD' ? 1 : sym === 'USDJPY' ? 6.56 : 10;
+  // A USDJPY pip is worth 1000 JPY per lot, so its dollar value needs a current quote.
+  const pipVal = sym === 'BTCUSD' ? 1 : sym === 'USDJPY' ? +(1000 / Number(b.usdjpy)).toFixed(2) : 10;
+  if (!Number.isFinite(pipVal) || pipVal <= 0) throw new Error('ไม่มีราคา USDJPY ล่าสุด จึงยังคำนวณ Lot ไม่ได้');
   const riskUsd = +(bal * (rPct / 100)).toFixed(2);
   const lots = Math.max(0.01, +(riskUsd / (sl * pipVal)).toFixed(2));
   const actual = +(lots * sl * pipVal).toFixed(2);
+  const price = Number(b.entry_price) || 0;
+  const leverage = Number(b.leverage) || 0;
+  const contract = sym === 'XAUUSD' ? 100 : sym === 'BTCUSD' ? 1 : 100000;
+  const notional = lots * contract * (sym === 'USDJPY' ? 1 : price);
   return {
     symbol: sym,
     recommended_lots: lots,
     actual_risk_usd: actual,
     target_risk_usd: riskUsd,
     pip_value_per_lot: pipVal,
+    estimated_margin_usd: leverage > 0 && notional > 0 ? +(notional / leverage).toFixed(2) : null,
     signature: `v1${Math.abs(Math.round(bal * 11 + sl * 17 + lots * 1000)).toString(16).slice(0, 12)}`,
     engine: 'tlab-calc-deterministic',
   };
@@ -953,8 +765,8 @@ function calcPosition(b: any) {
 
 function runRealBarByBarBacktest(candles: any[], presetId: string, customPrompt: string, initialCap: number, riskPct: number) {
   let cid = presetId;
-  let tpRr = presetId === 'oi_wall_fade' ? 1.8 : presetId === 'gex_breakout' ? 2.0 : 2.2;
-  let slMult = presetId === 'oi_wall_fade' ? 1.2 : presetId === 'gex_breakout' ? 1.4 : 1.5;
+  let tpRr = presetId === 'rsi_fade' ? 1.8 : presetId === 'range_breakout' ? 2.0 : 2.2;
+  let slMult = presetId === 'rsi_fade' ? 1.2 : presetId === 'range_breakout' ? 1.4 : 1.5;
   let fastEmaP = 20;
   let slowEmaP = 50;
   let rsiLow = 35;
@@ -963,8 +775,8 @@ function runRealBarByBarBacktest(candles: any[], presetId: string, customPrompt:
 
   if (customPrompt.trim()) {
     const p = customPrompt.toLowerCase();
-    if (p.includes('break') || p.includes('ทะลุ') || p.includes('switch')) cid = 'gex_breakout';
-    else if (p.includes('fade') || p.includes('กลับตัว') || p.includes('rsi') || p.includes('wall') || p.includes('reclaim')) cid = 'oi_wall_fade';
+    if (p.includes('break') || p.includes('ทะลุ') || p.includes('switch')) cid = 'range_breakout';
+    else if (p.includes('fade') || p.includes('กลับตัว') || p.includes('rsi') || p.includes('reclaim')) cid = 'rsi_fade';
     else cid = 'london_sweep_fvg';
 
     const mRr = p.match(/(\d+(?:\.\d+)?)\s*r\b/);
@@ -1049,7 +861,7 @@ function runRealBarByBarBacktest(candles: any[], presetId: string, customPrompt:
         const recHigh = Math.max(...highs.slice(i - 8, i));
         if (e20[i] >= e50[i] && bar.low <= recLow * 1.0008 && bar.close > bar.open && rsi14[i] < rsiHigh) sig = 'BUY';
         else if (e20[i] < e50[i] && bar.high >= recHigh * 0.9992 && bar.close < bar.open && rsi14[i] > rsiLow) sig = 'SELL';
-      } else if (cid === 'gex_breakout') {
+      } else if (cid === 'range_breakout') {
         const hi12 = Math.max(...highs.slice(i - 12, i));
         const lo12 = Math.min(...lows.slice(i - 12, i));
         const body = Math.abs(bar.close - bar.open);
@@ -1086,8 +898,8 @@ function runRealBarByBarBacktest(candles: any[], presetId: string, customPrompt:
 
   const nodesMap: Record<string, string[]> = {
     london_sweep_fvg: [`EMA${fastEmaP}/${slowEmaP} Trend`, '8-Bar Liquidity Sweep', `RSI ${rsiLow}/${rsiHigh} Filter`, `SL ${slMult}×ATR · TP ${tpRr}R${sideFilter !== 'BOTH' ? ` (${sideFilter})` : ''}`],
-    gex_breakout: ['12-Bar Range Breakout', 'Body ≥ 0.75×ATR Momentum', 'RSI Exhaustion Filter', `SL ${slMult}×ATR · TP ${tpRr}R${sideFilter !== 'BOTH' ? ` (${sideFilter})` : ''}`],
-    oi_wall_fade: [`RSI Extreme (≤${rsiLow} / ≥${rsiHigh})`, 'Reversal Close Confirm', 'Mean-Reversion Target', `SL ${slMult}×ATR · TP ${tpRr}R${sideFilter !== 'BOTH' ? ` (${sideFilter})` : ''}`],
+    range_breakout: ['12-Bar Range Breakout', 'Body ≥ 0.75×ATR Momentum', 'RSI Exhaustion Filter', `SL ${slMult}×ATR · TP ${tpRr}R${sideFilter !== 'BOTH' ? ` (${sideFilter})` : ''}`],
+    rsi_fade: [`RSI Extreme (≤${rsiLow} / ≥${rsiHigh})`, 'Reversal Close Confirm', 'Mean-Reversion Target', `SL ${slMult}×ATR · TP ${tpRr}R${sideFilter !== 'BOTH' ? ` (${sideFilter})` : ''}`],
   };
 
   return {
@@ -1120,23 +932,23 @@ function runRealBarByBarBacktest(candles: any[], presetId: string, customPrompt:
 // 4. REAL LIVE CFTC COT + REAL FOREXFACTORY CALENDAR.JSON
 // =========================================================
 const PLAYBOOKS = [
-  { keyword: 'CPI', avg_spike_15m_pips: 245, avg_spike_60m_pips: 380, whipsaw_prob_pct: 67, playbook: 'เปิด MT5 News Blackout ±5 นาที · 67% กวาด SL สองฝั่งใน 15 นาทีแรก รอ M15 ปิดยืนยันแล้วค่อยเข้า FVG' },
-  { keyword: 'NFP', avg_spike_15m_pips: 290, avg_spike_60m_pips: 440, whipsaw_prob_pct: 75, playbook: 'ห้ามตั้ง Pending ก่อนข่าว · รอ 15 นาทีหลังตัวเลขออกแล้วตาม Displacement สู่โซนสภาพคล่อง' },
-  { keyword: 'FOMC', avg_spike_15m_pips: 195, avg_spike_60m_pips: 520, whipsaw_prob_pct: 71, playbook: 'ลด Risk เหลือ 0.5% · ระวังการกลับทิศรอบสองช่วงแถลงข่าว 30 นาทีหลังประกาศดอกเบี้ย' },
-  { keyword: 'PCE', avg_spike_15m_pips: 175, avg_spike_60m_pips: 290, whipsaw_prob_pct: 54, playbook: 'เงินเฟ้อตัวโปรด Fed · หากต่ำกว่าคาดมักดันทองคำทะลุ โซนต้านสภาพคล่อง ภายใน 60 นาที' },
-  { keyword: 'PMI', avg_spike_15m_pips: 135, avg_spike_60m_pips: 230, whipsaw_prob_pct: 51, playbook: 'PMI ต่ำกว่า 50 มักหนุนทองคำเป็นบวก · ดู DXY ยืนยันทิศทาง' },
-  { keyword: 'BOJ', avg_spike_15m_pips: 115, avg_spike_60m_pips: 210, whipsaw_prob_pct: 42, playbook: 'จับตา USDJPY ช่วงเช้าเวลาไทย · เยนแข็งฉับพลันมักหนุนทองคำทะลุกรอบ Asia' },
+  { keyword: 'CPI', playbook: 'เปิด MT5 News Blackout ก่อนข่าว · ระวังกวาด SL สองฝั่งช่วงแรก รอ M15 ปิดยืนยันแล้วค่อยเข้า FVG' },
+  { keyword: 'NFP', playbook: 'ห้ามตั้ง Pending ก่อนข่าว · รอ 15 นาทีหลังตัวเลขออกแล้วตาม Displacement สู่โซนสภาพคล่อง' },
+  { keyword: 'FOMC', playbook: 'ลด Risk เหลือ 0.5% · ระวังการกลับทิศรอบสองช่วงแถลงข่าว 30 นาทีหลังประกาศดอกเบี้ย' },
+  { keyword: 'PCE', playbook: 'เงินเฟ้อตัวโปรด Fed · ตัวเลขต่ำกว่าคาดมักเป็นบวกต่อทองคำ รอแท่งยืนยันก่อน' },
+  { keyword: 'PMI', playbook: 'PMI ต่ำกว่า 50 มักหนุนทองคำเป็นบวก · ดู DXY ยืนยันทิศทาง' },
+  { keyword: 'BOJ', playbook: 'จับตา USDJPY ช่วงเช้าเวลาไทย · เยนแข็งฉับพลันมักหนุนทองคำ' },
 ];
 
 function matchPlaybook(title: string) {
   const up = title.toUpperCase();
   const found = PLAYBOOKS.find((p) => up.includes(p.keyword) || (up.includes('PAYROLL') && p.keyword === 'NFP') || (up.includes('UEDA') && p.keyword === 'BOJ'));
-  return found || { keyword: 'MACRO', avg_spike_15m_pips: 110, avg_spike_60m_pips: 185, whipsaw_prob_pct: 45, playbook: 'รอตัวเลขออกจริงเทียบคาดการณ์ · ตัวเลขสหรัฐฯ แย่กว่าคาด = บวกต่อทองคำ' };
+  return found || { keyword: 'MACRO', playbook: 'รอตัวเลขออกจริงเทียบคาดการณ์ · ตัวเลขสหรัฐฯ แย่กว่าคาด = บวกต่อทองคำ' };
 }
 
 async function fetchRealCalendarBrowser() {
   try {
-    const r = await fetch('./calendar.json');
+    const r = await fetch('./calendar.json', { cache: 'no-cache' });
     if (r.ok) {
       const raw = await r.json();
       if (Array.isArray(raw) && raw.length > 0) {
@@ -1157,19 +969,19 @@ async function fetchRealCalendarBrowser() {
   } catch {
     // ignore
   }
-  return { source: 'ForexFactory Playbook', total_events: 0, high_impact_count: 0, next_high_impact: null, in_news_blackout: false, events: [], playbooks: PLAYBOOKS };
+  return { source: 'ไม่มีข้อมูลปฏิทินข่าวล่าสุด', total_events: 0, high_impact_count: 0, next_high_impact: null, in_news_blackout: false, events: [], playbooks: PLAYBOOKS };
 }
 
 async function fetchLiveCftcCotBrowser() {
   const assets = [
-    ['XAUUSD', 'ทองคำ (Gold COMEX)', '088', 38],
-    ['EURUSD', 'ยูโร (Euro FX)', '099', 68],
-    ['USDJPY', 'เยนญี่ปุ่น (JPY)', '097', 62],
-    ['BTCUSD', 'บิตคอยน์ (Bitcoin)', '133', 74],
+    ['XAUUSD', 'ทองคำ (Gold COMEX)', '088'],
+    ['EURUSD', 'ยูโร (Euro FX)', '099'],
+    ['USDJPY', 'เยนญี่ปุ่น (JPY)', '097'],
+    ['BTCUSD', 'บิตคอยน์ (Bitcoin)', '133'],
   ] as const;
 
   const items = await Promise.all(
-    assets.map(async ([sym, label, code, retail]) => {
+    assets.map(async ([sym, label, code]) => {
       try {
         const r = await fetch(
           `https://publicreporting.cftc.gov/resource/6dca-aqww.json?$where=cftc_commodity_code='${code}'&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=52`
@@ -1191,35 +1003,47 @@ async function fetchLiveCftcCotBrowser() {
               symbol: sym, label, report_date: String(rows[0].report_date_as_yyyy_mm_dd || '').slice(0, 10),
               net_contracts: Math.round(curr), delta_1w: d1w, delta_4w: d4w,
               summary_4w_th: `เจ้า (COT) ${dir4w} ${sym} ในรอบ 4 สัปดาห์ (${d4w >= 0 ? '+' : ''}${d4w.toLocaleString()} สัญญา)`,
-              cot_index_52w: idx, retail_buy_pct: retail, retail_sell_pct: 100 - retail,
-              retail_is_live: false,
+              cot_index_52w: idx,
               smart_money_bias: curr >= 0 ? 'เจ้า ถือซื้อ' : 'เจ้า ถือขาย',
               divergence_signal: curr > 0 && idx < 35 ? 'เจ้าเริ่มสะสมใกล้โซนต่ำ (52W)' : curr > 0 ? 'เจ้าถือซื้อสุทธิ' : 'เจ้าถือขายสุทธิ',
             };
           }
         }
       } catch {
-        // ignore
+        // asset left out of the report
       }
-      return {
-        symbol: sym, label, report_date: '—', net_contracts: 0, delta_1w: 0, delta_4w: 0,
-        summary_4w_th: 'กำลังรอซิงก์รายงาน CFTC COT ล่าสุด',
-        cot_index_52w: 50, retail_buy_pct: retail, retail_sell_pct: 100 - retail,
-        retail_is_live: false,
-        smart_money_bias: 'กำลังโหลด', divergence_signal: '—',
-      };
+      return null;
     })
   );
-  return { source: 'CFTC Official Socrata API (Live)', items };
+  const ok = items.filter((x) => x !== null);
+  return { source: ok.length ? 'CFTC Official Socrata API (Live)' : 'ไม่มีข้อมูล CFTC COT ล่าสุด', items: ok };
 }
 
 // =========================================================
 // 5. REAL BROWSER MT5 CSV/HTML PARSER + DIRECT TELEGRAM API
 // =========================================================
-export function parseMt5FileBrowser(content: string) {
-  const trades = readLS<any[]>(LS_JOURNAL, defaultSeedTrades());
-  let imported = 0;
+export async function parseMt5FileBrowser(content: string) {
+  const found: any[] = [];
   const nowIso = new Date().toISOString();
+  const push = (idx: number, t: { ticket?: string; symbol: string; side: string; lots: number; entry: number; exit: number; pnl: number; risk: number; session?: string; setup: string; closedAt?: string }) => {
+    found.push({
+      id: Date.now() + idx,
+      ticket: t.ticket || `MT5-${idx}`,
+      symbol: t.symbol,
+      side: t.side,
+      lots: t.lots,
+      entry_price: t.entry,
+      exit_price: t.exit,
+      pnl: t.pnl,
+      // R is only known when the file states the risk.
+      risk_usd: t.risk,
+      r_multiple: t.risk > 0 ? +(t.pnl / t.risk).toFixed(2) : 0,
+      session: t.session || 'NY',
+      setup_tag: t.setup,
+      followed_plan: 1,
+      closed_at: t.closedAt || nowIso,
+    });
+  };
 
   if (content.includes(',') && !content.toLowerCase().includes('<table')) {
     const lines = content.trim().split(/\r?\n/);
@@ -1229,62 +1053,39 @@ export function parseMt5FileBrowser(content: string) {
       const row: Record<string, string> = {};
       headers.forEach((h, idx) => { row[h] = cols[idx] || ''; });
       const side = (row.type || row.side || '').toUpperCase();
-      if (side !== 'BUY' && side !== 'SELL') continue;
-      const lots = parseFloat(row.volume || row.lots || '0.1') || 0.1;
-      const entry = parseFloat(row.entry || row.price || row['open price'] || '0') || 0;
-      const exitP = parseFloat(row.exit || row['close price'] || String(entry)) || entry;
-      const pnl = parseFloat(row.profit || row.pnl || '0') || 0;
-      const riskEst = Math.max(50, pnl < 0 ? Math.abs(pnl) : lots * 500);
-      trades.push({
-        id: Date.now() + i,
-        ticket: row.ticket || `MT5-${trades.length + 1}`,
+      const lots = parseFloat(row.volume || row.lots || '');
+      if ((side !== 'BUY' && side !== 'SELL') || !(lots > 0)) continue;
+      const entry = parseFloat(row.entry || row.price || row['open price'] || '') || 0;
+      const closed = new Date(row.closed_at || row['close time'] || '');
+      push(i, {
+        ticket: row.ticket,
         symbol: (row.symbol || row.pair || 'XAUUSD').toUpperCase(),
         side,
         lots,
-        entry_price: entry,
-        exit_price: exitP,
-        pnl,
-        r_multiple: +(pnl / Math.max(1, riskEst)).toFixed(2),
-        risk_usd: riskEst,
-        session: row.session || 'NY',
-        setup_tag: row.setup || 'MT5 CSV',
-        followed_plan: pnl < -2000 ? 0 : 1,
-        closed_at: row.closed_at || nowIso,
+        entry,
+        exit: parseFloat(row.exit || row['close price'] || '') || entry,
+        pnl: parseFloat(row.profit || row.pnl || '0') || 0,
+        risk: parseFloat(row.risk || row.risk_usd || '') || 0,
+        session: row.session,
+        setup: row.setup || 'MT5 CSV',
+        closedAt: Number.isNaN(closed.getTime()) ? undefined : closed.toISOString(),
       });
-      imported++;
     }
   } else {
     const trMatches = content.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) || [];
     trMatches.forEach((tr, idx) => {
       const tds = (tr.match(/<td[^>]*>[\s\S]*?<\/td>/gi) || []).map((c) => c.replace(/<[^>]+>/g, '').trim());
       if (tds.length >= 10 && (tds[2].toLowerCase() === 'buy' || tds[2].toLowerCase() === 'sell')) {
-        const lots = parseFloat(tds[3].split('/')[0]) || 0.1;
+        const lots = parseFloat(tds[3].split('/')[0]);
+        if (!(lots > 0)) return;
         const entry = parseFloat(tds[5]) || 0;
-        const pnl = parseFloat(tds[tds.length - 1].replace(/\s+/g, '')) || 0;
-        const riskEst = Math.max(50, pnl < 0 ? Math.abs(pnl) : lots * 500);
-        trades.push({
-          id: Date.now() + idx,
-          ticket: tds[0] || `MT5-${idx}`,
-          symbol: tds[4].toUpperCase(),
-          side: tds[2].toUpperCase(),
-          lots,
-          entry_price: entry,
-          exit_price: entry,
-          pnl,
-          r_multiple: +(pnl / Math.max(1, riskEst)).toFixed(2),
-          risk_usd: riskEst,
-          session: 'NY',
-          setup_tag: 'MT5 HTML',
-          followed_plan: pnl < -2000 ? 0 : 1,
-          closed_at: nowIso,
-        });
-        imported++;
+        push(idx, { ticket: tds[0], symbol: tds[4].toUpperCase(), side: tds[2].toUpperCase(), lots, entry, exit: entry, pnl: parseFloat(tds[tds.length - 1].replace(/\s+/g, '')) || 0, risk: 0, setup: 'MT5 HTML' });
       }
     });
   }
 
-  writeLS(LS_JOURNAL, trades);
-  return { imported, message: imported > 0 ? `นำเข้าประวัติเทรดจากไฟล์ MT5 สำเร็จ ${imported} รายการ` : 'ไม่พบแถวออเดอร์ BUY/SELL ในไฟล์นี้ (รองรับ MT5 CSV / HTML Statement)' };
+  await addTrades(found);
+  return { imported: found.length, message: found.length > 0 ? `นำเข้าประวัติเทรดจากไฟล์ MT5 สำเร็จ ${found.length} รายการ` : 'ไม่พบแถวออเดอร์ BUY/SELL ในไฟล์นี้ (รองรับ MT5 CSV / HTML Statement)' };
 }
 
 async function sendTelegramDirectBrowser(text: string) {
@@ -1309,6 +1110,43 @@ async function sendTelegramDirectBrowser(text: string) {
 }
 
 // =========================================================
+// RISK FIREWALL (computed from the journal; nothing is assumed to pass)
+// =========================================================
+function journalRisk(trades: any[], balance: number) {
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayPnl = trades.filter((t) => String(t.closed_at).startsWith(todayIso)).reduce((a, b) => a + Number(b.pnl || 0), 0);
+  const totalPnl = trades.reduce((a, b) => a + Number(b.pnl || 0), 0);
+  let lossStreak = 0;
+  for (let i = trades.length - 1; i >= 0; i--) {
+    if (Number(trades[i].pnl) < 0) lossStreak++;
+    else break;
+  }
+  return {
+    totalPnl,
+    lossStreak,
+    dailyDdPct: todayPnl < 0 ? +((Math.abs(todayPnl) / balance) * 100).toFixed(2) : 0,
+  };
+}
+
+/** Keeps a signed-in member's risk profile in sync across devices. */
+async function pullFirewallProfile() {
+  if (!(await currentSession())) return;
+  const { data } = await supabase!.from('firewall_configs').select('preset, overrides').maybeSingle();
+  if (!data) return;
+  writeLS(LS_PRESET, data.preset);
+  writeLS(LS_FW_CUSTOM, data.overrides || {});
+}
+
+async function pushFirewallProfile() {
+  if (!(await currentSession())) return;
+  await supabase!.from('firewall_configs').upsert({
+    preset: readLS<string>(LS_PRESET, 'tlab_v308_live'),
+    overrides: readLS(LS_FW_CUSTOM, {}),
+    updated_at: new Date().toISOString(),
+  });
+}
+
+// =========================================================
 // MAIN FALLBACK ROUTER
 // =========================================================
 export async function handleCloudFallback(method: string, path: string, body?: any): Promise<any> {
@@ -1317,50 +1155,51 @@ export async function handleCloudFallback(method: string, path: string, body?: a
   const q = url.searchParams;
 
   if (p === '/api/quotes') {
-    const [spotDetail, btcTick, eurTick, jpyK] = await Promise.all([
+    const [spot, btcTick, eurTick, jpyK] = await Promise.all([
       fetchRealSpotXauDetailed(1000),
       fetch('https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT').then((r) => r.json()).catch(() => null),
       fetch('https://data-api.binance.vision/api/v3/ticker/price?symbol=EURUSDT').then((r) => r.json()).catch(() => null),
       fetch('https://api.kraken.com/0/public/Ticker?pair=USDJPY').then((r) => r.json()).catch(() => null),
     ]);
-    let xauPx = spotDetail?.price ?? null;
-    if (!xauPx) {
-      const paxg = await fetch('https://data-api.binance.vision/api/v3/ticker/price?symbol=PAXGUSDT').then((r) => r.json()).catch(() => null);
-      xauPx = paxg?.price ? Number(paxg.price) : 3636.0;
-    }
-    const jpyKey = jpyK?.result ? Object.keys(jpyK.result)[0] : null;
-    const jpyPx = jpyKey ? Number(jpyK.result[jpyKey].c[0]) : 152.4;
-    return {
-      XAUUSD: {
-        price: +xauPx.toFixed(2),
-        bid: spotDetail?.bid ?? +(xauPx - 0.12).toFixed(2),
-        ask: spotDetail?.ask ?? +(xauPx + 0.12).toFixed(2),
-        spread_points: 18,
-        source: spotDetail?.source || 'Real-Time XAU/USD Spot',
-        futures_gc: spotDetail?.futures_gc ?? null,
-        real_basis: spotDetail?.real_basis ?? null,
-        dxy: spotDetail?.dxy,
-        us10y: spotDetail?.us10y,
-        vix: spotDetail?.vix,
-        silver: spotDetail?.silver,
-        gold_silver_ratio: spotDetail?.gold_silver_ratio,
-        macro_bias: spotDetail?.macro_bias,
-        macro_verdict_th: spotDetail?.macro_verdict_th,
+    // A market with no answer is left out; the UI shows that there is no current data.
+    const out: Record<string, any> = {};
+    if (spot) {
+      out.XAUUSD = {
+        price: spot.price,
+        bid: spot.bid,
+        ask: spot.ask,
+        change_24h_pct: spot.change,
+        source: spot.source,
+        stale: spot.stale,
+        as_of: spot.as_of,
+        futures_gc: spot.futures_gc,
+        real_basis: spot.real_basis,
+        usdthb: spot.usdthb,
+        thai_gold: spot.thai_gold,
+        dxy: spot.dxy,
+        us10y: spot.us10y,
+        vix: spot.vix,
+        silver: spot.silver,
+        gold_silver_ratio: spot.gold_silver_ratio,
+        macro_bias: spot.macro_bias,
+        macro_verdict_th: spot.macro_verdict_th,
         ts: Date.now(),
-      },
-      EURUSD: { price: eurTick?.price ? +Number(eurTick.price).toFixed(5) : 1.0915, spread_points: 10 },
-      USDJPY: { price: +jpyPx.toFixed(3), spread_points: 16 },
-      BTCUSD: { price: btcTick?.price ? +Number(btcTick.price).toFixed(2) : 60250, spread_points: 10 },
-    };
+      };
+    }
+    if (Number(eurTick?.price) > 0) out.EURUSD = { price: +Number(eurTick.price).toFixed(5) };
+    const jpyKey = jpyK?.result ? Object.keys(jpyK.result)[0] : null;
+    const jpyPx = jpyKey ? Number(jpyK.result[jpyKey]?.c?.[0]) : 0;
+    if (jpyPx > 0) out.USDJPY = { price: +jpyPx.toFixed(3) };
+    if (Number(btcTick?.price) > 0) out.BTCUSD = { price: +Number(btcTick.price).toFixed(2) };
+    return out;
   }
 
   if (p === '/api/terminal') {
     const sym = (q.get('symbol') || 'XAUUSD').toUpperCase();
     const tf = (q.get('timeframe') || 'M15').toUpperCase();
-    const exp = q.get('expiry_mode') || 'all';
-    const [spotDetail, { candles, source }, cal, mtfVotes, fredSnap, optionsSnap, morningIntel, marketState] = await Promise.all([
+    const [spotRaw, candleRes, cal, mtfRaw, fredSnap, morningIntel, marketState] = await Promise.all([
       fetchRealSpotXauDetailed(1000),
-      fetchLiveCandlesBrowser(sym, tf, 180),
+      fetchLiveCandlesBrowser(sym, tf, 180).catch(() => null),
       fetchRealCalendarBrowser(),
       Promise.all(
         ['M5', 'M15', 'H1', 'H4'].map(async (t) => {
@@ -1371,21 +1210,72 @@ export async function handleCloudFallback(method: string, path: string, body?: a
             const bull = e20v[e20v.length - 1] >= e50v[e50v.length - 1];
             return { tf: t, bias: bull ? 'BULLISH' : 'BEARISH', rsi: rsiv[rsiv.length - 1] };
           } catch {
-            return { tf: t, bias: 'NEUTRAL', rsi: 50 };
+            return null;
           }
         })
       ),
       fetchFredSnapshotBrowser(),
-      fetchRealOptionsSnapshotBrowser(),
       fetchMorningIntelBrowser(),
       fetchMarketStateBrowser(),
     ]);
-    if (spotDetail && fredSnap?.series?.real_yield_10y?.value !== undefined) {
-      (spotDetail as any).real_yield_10y = fredSnap.series.real_yield_10y.value;
-      (spotDetail as any).real_yield_source = `FRED DFII10 (${fredSnap.series.real_yield_10y.date})`;
-      (spotDetail as any).real_yield_is_live = true;
+    const mtfVotes = mtfRaw.filter((v) => v !== null);
+    const spotDetail = spotRaw ? { ...spotRaw } : null;
+    const realYield = fredSnap?.series?.real_yield_10y;
+    if (spotDetail && realYield?.value !== undefined) {
+      Object.assign(spotDetail, { real_yield_10y: realYield.value, real_yield_source: `FRED DFII10 (${realYield.date})`, real_yield_is_live: true });
+    }
+    const liveSpot = spotDetail && !spotDetail.stale ? spotDetail : null;
+    const globalMacro = spotDetail
+      ? {
+          spot_xau: spotDetail.price,
+          stale: spotDetail.stale,
+          as_of: spotDetail.as_of,
+          futures_gc: spotDetail.futures_gc,
+          real_basis: spotDetail.real_basis,
+          usdthb: spotDetail.usdthb,
+          thai_gold: spotDetail.thai_gold,
+          spot_atr_h1: spotDetail.spot_atr_h1,
+          spot_adx_h1: spotDetail.spot_adx_h1,
+          dxy: spotDetail.dxy,
+          us10y: spotDetail.us10y,
+          real_yield_10y: spotDetail.real_yield_10y,
+          vix: spotDetail.vix,
+          silver: spotDetail.silver,
+          oil_wti: spotDetail.oil_wti,
+          copper: spotDetail.copper,
+          spx: spotDetail.spx,
+          gold_silver_ratio: spotDetail.gold_silver_ratio,
+          gold_oil_ratio: spotDetail.gold_oil_ratio,
+          copper_gold_ratio: spotDetail.copper_gold_ratio,
+          macro_bias: spotDetail.macro_bias,
+          macro_verdict_th: spotDetail.macro_verdict_th,
+        }
+      : null;
+    const shared = {
+      global_macro: globalMacro,
+      morning_intel: morningIntel,
+      fred_macro: fredSnap,
+      market_state: marketState,
+      next_high_impact: cal.next_high_impact,
+      in_news_blackout: cal.in_news_blackout,
+      mtf_votes: mtfVotes,
+    };
+
+    // Without candles there is nothing to analyse: return the synced feeds and say that the chart is unavailable.
+    if (!candleRes || candleRes.candles.length < 40) {
+      const x = sym === 'XAUUSD' ? spotDetail : null;
+      return {
+        ...shared,
+        degraded: true,
+        market: { symbol: sym, timeframe: tf, price: x?.price ?? null, change_24h_pct: x?.change, source: x?.source || 'ไม่มีข้อมูลแท่งเทียนล่าสุด', stale: true, as_of: x?.as_of || '', candles: [], updated_at: thaiNow() },
+        killzone: computeGoldSessionIntelBrowser([]).killzone,
+        adr: null,
+        asia_range: null,
+        smc: null,
+      };
     }
 
+    const { candles, source } = candleRes;
     const n = candles.length;
     const closes = candles.map((c) => c.close);
     const highs = candles.map((c) => c.high);
@@ -1398,16 +1288,10 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const macd = calcMacdHist(closes);
     const atrArr = calcAtr(candles, 14);
     const atr = Math.max(1e-5, atrArr[n - 1]);
-    // Exact Futures - Spot Basis (COMEX:GC1! - live Spot) so private zones always plot accurately on the Spot chart
-    const liveRealBasis =
-      sym === 'XAUUSD' && spotDetail?.futures_gc
-        ? +(spotDetail.futures_gc - last).toFixed(2)
-        : (spotDetail?.real_basis ?? null);
-    const oiGex = sym === 'XAUUSD' ? buildOiGex(last, atr, exp, liveRealBasis, optionsSnap) : null;
     const sessionIntel = computeGoldSessionIntelBrowser(candles);
     const trend = e20[n - 1] >= e50[n - 1] ? 'BULLISH' : 'BEARISH';
 
-    // Real OLS Linear Regression Channel (last 48 bars)
+    // OLS linear regression channel (last 48 bars)
     const chN = Math.min(48, n);
     const chCl = closes.slice(-chN);
     const xm = (chN - 1) / 2;
@@ -1426,7 +1310,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const posPct = Math.max(0, Math.min(100, +(((last - lowerNow) / Math.max(1e-6, upperNow - lowerNow)) * 100).toFixed(1)));
     const pipMult = sym === 'XAUUSD' ? 10 : sym === 'EURUSD' ? 10000 : sym === 'USDJPY' ? 100 : 1;
 
-    // Real BSL/SSL, Session H/L, Prev Day H/L, VWAP
+    // Liquidity highs/lows, session and previous range, VWAP
     const bsl = Math.max(...highs.slice(-36));
     const ssl = Math.min(...lows.slice(-36));
     const sessionHigh = Math.max(...highs.slice(-24));
@@ -1443,7 +1327,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     });
     const vwap = +(pvSum / Math.max(1, vSum)).toFixed(2);
 
-    // Real FVG & Momentum Candles & 4-Step MSS
+    // Fair value gaps, momentum candles and the four structure steps
     const fvgs: any[] = [];
     for (let i = 2; i < n; i++) {
       if (lows[i] > highs[i - 2] && lows[i] - highs[i - 2] >= atr * 0.25) {
@@ -1470,90 +1354,42 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const slDist = Math.max(sym === 'XAUUSD' ? 10 : atr * 1.5, +(atr * 1.8).toFixed(2));
     const slPrice = +(trend === 'BULLISH' ? entry - slDist : entry + slDist).toFixed(2);
     const tp1 = +(trend === 'BULLISH' ? entry + slDist * 2.2 : entry - slDist * 2.2).toFixed(2);
-    const tp2 = oiGex ? (trend === 'BULLISH' ? oiGex.call_wall.cfd_price : oiGex.put_wall.cfd_price) : +(trend === 'BULLISH' ? entry + slDist * 3.2 : entry - slDist * 3.2).toFixed(2);
+    const tp2 = +(trend === 'BULLISH' ? entry + slDist * 3.2 : entry - slDist * 3.2).toFixed(2);
     const slPips = +(Math.abs(entry - slPrice) * pipMult).toFixed(1);
+    await pullFirewallProfile().catch(() => {});
     const activeFw = getActiveFirewallConfig();
     const portBal = Number(q.get('balance') || activeFw.account_balance || 10000);
     const portRisk = Number(q.get('risk_pct') || activeFw.max_risk_per_trade_pct || 1.0);
-    const sizing = calcPosition({ account_balance: portBal, risk_pct: portRisk, sl_pips: slPips, symbol: sym });
+    const sizing = calcPosition({ account_balance: portBal, risk_pct: portRisk, sl_pips: slPips, symbol: sym, usdjpy: sym === 'USDJPY' ? last : undefined });
 
-    const macroPts = 17;
-    const oiPts = oiGex ? (oiGex.dealer_regime === 'POSITIVE_GAMMA' ? 26 : 23) : 20;
-    const smcPts = Math.min(30, 14 + mssCount * 4);
-    const sessPts = 16;
-    const score = Math.min(100, macroPts + oiPts + smcPts + sessPts);
-    const gate = cal.in_news_blackout ? 'NO-TRADE' : (posPct >= 82 && trend === 'BULLISH') || (posPct <= 18 && trend === 'BEARISH') ? 'WAIT' : score >= 75 ? 'GO' : 'WAIT';
-
-    const pats = [
-      ['หัวและไหล่', 'Head and Shoulders', 'reversal', 51, 66, 0.58, 'ชนโซนต้านสภาพคล่อง + Bearish CHoCH', false],
-      ['หัวและไหล่กลับหัว', 'Inverse Head and Shoulders', 'reversal', 56, 72, 0.81, 'เหนือ โซนรับสภาพคล่อง + COT เจ้าซื้อ', trend === 'BULLISH' && posPct < 60],
-      ['สองยอด (ตัว M)', 'Double Top', 'reversal', 44, 61, 0.39, 'BSL Sweep + Overextended Channel', posPct >= 82],
-      ['สองก้น (ตัว W)', 'Double Bottom', 'reversal', 49, 66, 0.56, 'SSL Sweep + Bullish FVG', posPct <= 25],
-      ['สามยอด', 'Triple Top', 'reversal', 57, 69, 0.65, 'ราคาถูกตรึงที่โซนต้านสภาพคล่อง', false],
-      ['สามก้น', 'Triple Bottom', 'reversal', 54, 68, 0.62, 'โซนรับสภาพคล่อง หนา + Retail ขายเกิน 60%', false],
-      ['สามเหลี่ยมขาขึ้น', 'Ascending Triangle', 'continuation', 55, 70, 0.74, 'เบรกเอาต์แรงช่วงเปิดนิวยอร์ก', false],
-      ['สามเหลี่ยมขาลง', 'Descending Triangle', 'continuation', 53, 67, 0.61, 'หลุด จุดเปลี่ยนเกม + DXY แข็ง', false],
-      ['สามเหลี่ยมสมมาตร', 'Symmetrical Triangle', 'bilateral', 48, 63, 0.45, 'กรองทิศทางตาม HTF H4 EMA50', false],
-      ['ลิ่มขาขึ้น', 'Rising Wedge', 'reversal', 51, 68, 0.64, 'Channel ≥ 80% + โซนต้านสภาพคล่อง กด', slope > 0 && posPct >= 75],
-      ['ลิ่มขาลง', 'Falling Wedge', 'reversal', 55, 71, 0.76, 'Pullback ในเทรนด์หลัก H4', slope < 0 && posPct <= 35],
-      ['ธงขาขึ้น', 'Bull Flag', 'continuation', 57, 74, 0.85, 'หลัง Displacement ≥ 1.4×ATR', trend === 'BULLISH' && step2Disp],
-      ['ธงขาลง', 'Bear Flag', 'continuation', 54, 69, 0.68, 'ใต้ EMA50 + โมเมนตัมขาย', trend === 'BEARISH' && step2Disp],
-      ['ชายธงขาขึ้น', 'Bullish Pennant', 'continuation', 52, 66, 0.57, 'หลังข่าวแรง 15–30 นาที', false],
-      ['ชายธงขาลง', 'Bearish Pennant', 'continuation', 50, 64, 0.51, 'แรงเทลงใต้จุดเปลี่ยนเกม', false],
-      ['ถ้วยและหูจับ', 'Cup and Handle', 'continuation', 58, 73, 0.82, 'H1/H4 Accumulation + COT ซื้อ', false],
-      ['กรอบสี่เหลี่ยมขาขึ้น', 'Bullish Rectangle', 'continuation', 53, 67, 0.6, 'Asia Range Breakout ช่วง London', false],
-      ['กรอบสี่เหลี่ยมขาลง', 'Bearish Rectangle', 'continuation', 51, 65, 0.53, 'หลุด Asia Low พร้อม Volume', false],
-      ['ก้นกลม', 'Rounding Bottom', 'reversal', 56, 68, 0.64, 'สะสมฐานเหนือ Weekly Open', false],
-      ['ยอดกลม', 'Rounding Top', 'reversal', 50, 62, 0.44, 'แรงซื้อหมดที่ โซนต้านสภาพคล่อง', false],
-      ['เพชรกลับตัวลง', 'Diamond Top', 'reversal', 47, 60, 0.36, 'Volatility ขยายก่อนกลับตัว', false],
-      ['เพชรกลับตัวขึ้น', 'Diamond Bottom', 'reversal', 49, 63, 0.47, 'SSL Sweep ซ้ำ 2 รอบ', false],
-      ['ช่องราคาขาขึ้น', 'Ascending Channel', 'continuation', 54, 69, 0.66, 'Buy ขอบล่าง ≤ 25% ของกรอบ', slope > 0],
-      ['ช่องราคาขาลง', 'Descending Channel', 'continuation', 52, 66, 0.55, 'Sell ขอบบน ≥ 75% ของกรอบ', slope < 0],
-      ['ปากแตรขยาย', 'Broadening Wedge', 'bilateral', 46, 59, 0.31, 'ใช้ร่วมกับ BSL/SSL Sweep เท่านั้น', false],
-    ].map((x: any, idx) => ({
-      id: idx + 1, name_th: x[0], name_en: x[1], category: x[2], raw_1r_winrate: x[3],
-      tlab_filtered_winrate: x[4], expected_value_r: x[5], filter_rule: x[6], detected_now: x[7], detected_tf: x[7] ? tf : null,
-    }));
+    // Rule-based confluence score; a factor with no data scores zero.
+    const macroKnown = Boolean(spotDetail && (spotDetail.dxy || spotDetail.us10y));
+    const macroPts = !macroKnown ? 0 : spotDetail!.macro_bias === trend ? 20 : spotDetail!.macro_bias === 'NEUTRAL' ? 10 : 4;
+    const roomInChannel = trend === 'BULLISH' ? 100 - posPct : posPct;
+    const liqPts = Math.min(30, (roomInChannel >= 50 ? 20 : roomInChannel > 18 ? 12 : 6) + (step1Sweep ? 10 : 0));
+    const smcPts = Math.round(mssCount * 7.5);
+    const sessPts = ({ PRIME: 20, REVERSAL: 12, ACCUMULATION: 10 } as Record<string, number>)[sessionIntel.killzone.grade] ?? 5;
+    const score = Math.min(100, macroPts + liqPts + smcPts + sessPts);
+    const atEdge = (posPct >= 82 && trend === 'BULLISH') || (posPct <= 18 && trend === 'BEARISH');
+    const noLive = sym === 'XAUUSD' && !liveSpot;
+    const gate = cal.in_news_blackout ? 'NO-TRADE' : noLive || atEdge ? 'WAIT' : score >= 75 ? 'GO' : 'WAIT';
+    const gateReason =
+      gate === 'NO-TRADE' ? 'อยู่ในช่วง News Blackout ข่าวแรง — หยุดเทรดชั่วคราว'
+      : noLive ? 'ยังไม่ได้รับราคา Spot สด — รอข้อมูลล่าสุดก่อนใช้แผน'
+      : atEdge ? `ราคาชิดขอบกรอบ (${posPct}%) — รอย่อเข้า ${entry}`
+      : gate === 'WAIT' ? `Confluence ${score}/100 ยังไม่ถึงเกณฑ์ 75`
+      : `Confluence ${score}/100 ผ่านเกณฑ์ — วางแผนพร้อมคุมความเสี่ยงผ่าน Firewall`;
 
     const refIdx = Math.max(0, n - (tf === 'M15' ? 96 : 24));
     const chg24 = +(((last - closes[refIdx]) / Math.max(1e-6, closes[refIdx])) * 100).toFixed(2);
+    const marketPrice = noLive ? spotDetail?.price ?? null : last;
 
     return {
-      market: { symbol: sym, timeframe: tf, price: last, spread_points: 18, change_24h_pct: chg24, source, candles, updated_at: new Date().toLocaleTimeString('th-TH') },
-      oi_gex: oiGex,
-      global_macro: spotDetail
-        ? {
-            spot_xau: spotDetail.price,
-            futures_gc: spotDetail.futures_gc,
-            real_basis: liveRealBasis ?? spotDetail.real_basis,
-            usdthb: spotDetail.usdthb,
-            thai_gold: spotDetail.thai_gold,
-            spot_atr_h1: spotDetail.spot_atr_h1,
-            spot_adx_h1: spotDetail.spot_adx_h1,
-            dxy: spotDetail.dxy,
-            us10y: spotDetail.us10y,
-            real_yield_10y: spotDetail.real_yield_10y,
-            vix: spotDetail.vix,
-            silver: spotDetail.silver,
-            oil_wti: spotDetail.oil_wti,
-            copper: spotDetail.copper,
-            spx: spotDetail.spx,
-            gold_silver_ratio: spotDetail.gold_silver_ratio,
-            gold_oil_ratio: spotDetail.gold_oil_ratio,
-            copper_gold_ratio: spotDetail.copper_gold_ratio,
-            macro_bias: spotDetail.macro_bias,
-            macro_verdict_th: spotDetail.macro_verdict_th,
-          }
-        : null,
+      ...shared,
+      market: { symbol: sym, timeframe: tf, price: marketPrice, change_24h_pct: chg24, source, stale: noLive, as_of: noLive ? spotDetail?.as_of || '' : thaiNow(), candles, updated_at: thaiNow() },
       killzone: sessionIntel.killzone,
       adr: sessionIntel.adr,
       asia_range: sessionIntel.asia_range,
-      morning_intel: morningIntel,
-      fred_macro: fredSnap,
-      market_state: marketState,
-      next_high_impact: cal.next_high_impact,
-      in_news_blackout: cal.in_news_blackout,
-      mtf_votes: mtfVotes,
       smc: {
         trend,
         rsi14_now: rsi[n - 1],
@@ -1576,7 +1412,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
           recent_sweep_bull: step1Sweep && trend === 'BULLISH',
           recent_sweep_bear: step1Sweep && trend === 'BEARISH',
           fvgs: fvgs.slice(-3),
-          golden_zone: { high: entry, low: +(entry - Math.max(6, atr)).toFixed(2), reason_th: `FVG ซ้อนทับแนวรับ/ต้านสถาบัน ที่ราคาสด ${last.toFixed(2)}` },
+          golden_zone: { high: entry, low: +(entry - atr).toFixed(2), reason_th: `โซนรอย่อ คำนวณจาก ATR และกรอบราคา (ราคาอ้างอิง ${last.toFixed(2)})` },
           momentum_candles: momentum,
         },
         channel: {
@@ -1603,31 +1439,10 @@ export async function handleCloudFallback(method: string, path: string, body?: a
         },
         confluence: {
           score, gate,
-          gate_reason_th: gate === 'NO-TRADE' ? 'อยู่ในช่วง News Blackout ข่าวแรง — หยุดเทรดชั่วคราว' : gate === 'WAIT' ? `Confluence ${score}/100 แต่ราคาชิดขอบกรอบ (${posPct}%) — รอย่อเข้า ${entry}` : `Confluence ${score}/100 ผ่านเกณฑ์ Boss Gate — วางแผนพร้อมคุมความเสี่ยงผ่าน Firewall`,
-          breakdown: { macro: { score: macroPts, max: 20 }, oi_gex: { score: oiPts, max: 30 }, smc: { score: smcPts, max: 30 }, session: { score: sessPts, max: 20 } },
+          gate_reason_th: gateReason,
+          breakdown: { macro: { score: macroPts, max: 20 }, liquidity: { score: liqPts, max: 30 }, smc: { score: smcPts, max: 30 }, session: { score: sessPts, max: 20 } },
         },
-        boss_plan: { side: trend === 'BULLISH' ? 'BUY LIMIT' : 'SELL LIMIT', entry_price: entry, sl_price: slPrice, tp1_price: tp1, tp2_price: tp2, sl_pips: slPips, rr_tp1: 2.2, rr_tp2: 3.1, sizing },
-        patterns: { total: pats.length, detected_now_count: pats.filter((x) => x.detected_now).length, items: pats },
-      },
-      war_room: {
-        firewall: {
-          approved: !cal.in_news_blackout,
-          status: cal.in_news_blackout ? 'BLOCKED' : 'APPROVED',
-          reason: cal.in_news_blackout ? 'อยู่ในหน้าต่างข่าวแรง' : 'ผ่านเกราะ TLaB Risk Firewall ครบทั้ง 5 ด่าน',
-          checks: [
-            { id: 'risk_per_trade', label: 'Max Risk/Trade (1.0% / 1.0%)', passed: true, detail: 'OK' },
-            { id: 'daily_dd', label: 'Daily DD Guard (0.8% / 5.0%)', passed: true, detail: 'PASS' },
-            { id: 'news_blackout', label: 'News Blackout Shield (±5 นาที)', passed: !cal.in_news_blackout, detail: cal.in_news_blackout ? 'NEWS!' : 'CLEAR' },
-            { id: 'anti_tilt', label: 'Anti-Tilt Lock (แพ้ติดกัน 0/3 ไม้)', passed: true, detail: 'SAFE' },
-            { id: 'spread_guard', label: 'Gold Spread Guard (18 / 35 pts)', passed: true, detail: 'NORMAL' },
-          ],
-        },
-        agents: [
-          { role: 'Macro & COT Hawk', tool_source: 'CFTC + TV Macro', summary: `${spotDetail?.macro_verdict_th || 'ประเมินทิศทางสถาบัน'} · ข่าวแรงถัดไป: ${cal.next_high_impact ? `${cal.next_high_impact.country} ${cal.next_high_impact.title} (${cal.next_high_impact.thai_time})` : 'ไม่มีข่าวใกล้เคียง'}` },
-          { role: 'Liquidity Structure Quant', tool_source: 'Liquidity Model', summary: oiGex ? `โซนต้านสภาพคล่อง ${oiGex.call_wall.cfd_price} / โซนรับสภาพคล่อง ${oiGex.put_wall.cfd_price}` : 'วิเคราะห์สภาพคล่อง BSL/SSL' },
-          { role: 'SMC Structure Scout', tool_source: 'Live Candles', summary: `ราคาสด ${last} (${trend}) · Channel ${posPct}% · MSS ${mssCount}/4 ขั้น · ADR ใช้แล้ว ${sessionIntel.adr.used_pct}% · RSI ${rsi[n - 1]}` },
-          { role: 'Risk Warden (VETO)', tool_source: 'tlab-calc', summary: `อนุมัติ ${sizing.recommended_lots} Lots ($${sizing.actual_risk_usd}) · sig:${sizing.signature}` },
-        ],
+        boss_plan: { side: trend === 'BULLISH' ? 'BUY LIMIT' : 'SELL LIMIT', entry_price: entry, sl_price: slPrice, tp1_price: tp1, tp2_price: tp2, sl_pips: slPips, rr_tp1: 2.2, rr_tp2: 3.2, sizing },
       },
     };
   }
@@ -1644,7 +1459,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
         link: 'https://xaudaily.com/',
         source: 'XAU Daily',
         thai_time: h.as_of || 'ล่าสุด',
-        impact: 'High',
+        impact: '',
         bias: 'NEUTRAL',
         bias_th: 'มหภาค',
       })),
@@ -1656,16 +1471,19 @@ export async function handleCloudFallback(method: string, path: string, body?: a
       fetchRealSpotXauDetailed(1500),
       fetchLiveCftcCotBrowser(),
       fetchRealCalendarBrowser(),
-      fetchLiveCandlesBrowser('XAUUSD', 'H1', 180),
-      fetchLiveCandlesBrowser('EURUSD', 'H1', 180),
-      fetchLiveCandlesBrowser('USDJPY', 'H1', 180),
-      fetchLiveCandlesBrowser('BTCUSD', 'H1', 180),
+      // A feed that is down leaves its asset out instead of failing the whole page.
+      fetchLiveCandlesBrowser('XAUUSD', 'H1', 180).catch(() => ({ candles: [] as any[] })),
+      fetchLiveCandlesBrowser('EURUSD', 'H1', 180).catch(() => ({ candles: [] as any[] })),
+      fetchLiveCandlesBrowser('USDJPY', 'H1', 180).catch(() => ({ candles: [] as any[] })),
+      fetchLiveCandlesBrowser('BTCUSD', 'H1', 180).catch(() => ({ candles: [] as any[] })),
       fetchFredSnapshotBrowser(),
       fetchMorningIntelBrowser(),
       fetchMarketStateBrowser(),
     ]);
 
     const seriesMap: Record<string, any[]> = { XAUUSD: xauH1.candles, EURUSD: eurH1.candles, USDJPY: jpyH1.candles, BTCUSD: btcH1.candles };
+    const loaded = ['XAUUSD', 'EURUSD', 'USDJPY', 'BTCUSD'].filter((s) => seriesMap[s].length > 0);
+    const has = (s: string) => loaded.includes(s);
     const ret = (arr: any[], back: number) => {
       if (arr.length <= back) return 0;
       const b = arr[arr.length - 1 - back].close;
@@ -1673,7 +1491,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
       return +(((c - b) / Math.max(1e-6, b)) * 100).toFixed(2);
     };
 
-    const strengthTable = ['XAUUSD', 'EURUSD', 'USDJPY', 'BTCUSD']
+    const strengthTable = loaded
       .map((s) => ({
         symbol: s,
         price: seriesMap[s][seriesMap[s].length - 1].close,
@@ -1759,9 +1577,13 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     const symKey = (q.get('symbol') || 'XAUUSD').toUpperCase();
     const symClock = symKey === 'EURUSD' ? hEur : symKey === 'USDJPY' ? hJpy : symKey === 'BTCUSD' ? hBtc : hXau;
 
-    const eur24 = strengthTable.find((x) => x.symbol === 'EURUSD')?.r_24h || 0;
-    const jpy24 = strengthTable.find((x) => x.symbol === 'USDJPY')?.r_24h || 0;
-    const dxyChg = spotDetail?.dxy ? spotDetail.dxy.change_pct : +(-0.65 * eur24 + 0.35 * jpy24).toFixed(2);
+    const eur24 = strengthTable.find((x) => x.symbol === 'EURUSD')?.r_24h;
+    const jpy24 = strengthTable.find((x) => x.symbol === 'USDJPY')?.r_24h;
+    const dxyChg: number | null = spotDetail?.dxy?.change_pct ?? (eur24 === undefined || jpy24 === undefined ? null : +(-0.65 * eur24 + 0.35 * jpy24).toFixed(2));
+    const correlations: Record<string, number> = {};
+    ['EURUSD', 'USDJPY', 'BTCUSD'].forEach((s) => {
+      if (has('XAUUSD') && has(s)) correlations[s] = pearson(seriesMap.XAUUSD.map((c) => c.close), seriesMap[s].map((c) => c.close));
+    });
 
     return {
       fred_macro: fredSnap,
@@ -1782,15 +1604,11 @@ export async function handleCloudFallback(method: string, path: string, body?: a
           }
         : null,
       cross_market: {
-        strongest: strengthTable[0],
-        weakest: strengthTable[strengthTable.length - 1],
+        strongest: strengthTable[0] ?? null,
+        weakest: strengthTable[strengthTable.length - 1] ?? null,
         dxy_proxy_change_24h_pct: dxyChg,
-        dxy_pressure_on_gold: dxyChg > 0.1 ? 'กดดันทองคำ (DXY แข็ง)' : dxyChg < -0.1 ? 'หนุนทองคำ (DXY อ่อน)' : 'เป็นกลาง',
-        correlations_vs_gold: {
-          EURUSD: pearson(xauH1.candles.map((c) => c.close), eurH1.candles.map((c) => c.close)),
-          USDJPY: pearson(xauH1.candles.map((c) => c.close), jpyH1.candles.map((c) => c.close)),
-          BTCUSD: pearson(xauH1.candles.map((c) => c.close), btcH1.candles.map((c) => c.close)),
-        },
+        dxy_pressure_on_gold: dxyChg === null ? 'ไม่มีข้อมูล' : dxyChg > 0.1 ? 'กดดันทองคำ (DXY แข็ง)' : dxyChg < -0.1 ? 'หนุนทองคำ (DXY อ่อน)' : 'เป็นกลาง',
+        correlations_vs_gold: correlations,
         strength_table: strengthTable,
         base100,
         base100_times: base100Times,
@@ -1818,14 +1636,20 @@ export async function handleCloudFallback(method: string, path: string, body?: a
           { symbol: 'EURUSD', label: 'EURUSD', current: hEur.curRange, avg: hEur.curAvg, pct: hEur.ratioPct },
           { symbol: 'USDJPY', label: 'USDJPY', current: hJpy.curRange, avg: hJpy.curAvg, pct: hJpy.ratioPct },
           { symbol: 'BTCUSD', label: 'BTC', current: hBtc.curRange, avg: hBtc.curAvg, pct: hBtc.ratioPct },
-        ],
+        ].filter((x) => has(x.symbol)),
         hourly_profile: symClock.list,
       },
       calendar,
     };
   }
 
-  if (p === '/api/calc/position') return calcPosition(body || {});
+  if (p === '/api/calc/position') {
+    const b = body || {};
+    if (String(b.symbol || '').toUpperCase() !== 'USDJPY') return calcPosition(b);
+    const k = await fetch('https://api.kraken.com/0/public/Ticker?pair=USDJPY').then((r) => r.json()).catch(() => null);
+    const key = k?.result ? Object.keys(k.result)[0] : null;
+    return calcPosition({ ...b, usdjpy: key ? Number(k.result[key]?.c?.[0]) : undefined });
+  }
   if (p === '/api/calc/kelly') {
     const wr = Number(body?.win_rate_pct || 58) / 100;
     const rr = Number(body?.reward_risk || 2.0);
@@ -1866,15 +1690,14 @@ export async function handleCloudFallback(method: string, path: string, body?: a
   if (p === '/api/agents') return { agents: readLS(LS_AGENTS, []) };
   if (p === '/api/agents/deploy' && method === 'POST') {
     const list = readLS<any[]>(LS_AGENTS, []);
-    const item = { id: Date.now(), ...body, created_at: new Date().toISOString(), last_signal: 'Armed & monitoring live candles' };
+    const item = { id: Date.now(), ...body, created_at: new Date().toISOString(), last_signal: 'บันทึกไว้ในเครื่องนี้ (ยังไม่มีตัวเฝ้าสัญญาณอัตโนมัติ)' };
     writeLS(LS_AGENTS, [item, ...list]);
-    const tgRes = body?.telegram_enabled ? await sendTelegramDirectBrowser(`🤖 <b>TLaB Strategy Deployed</b>\n${body.name} (${body.symbol} ${body.timeframe})\nWR: ${body.win_rate}% · PF: ${body.profit_factor}`) : null;
+    const tgRes = body?.telegram_enabled ? await sendTelegramDirectBrowser(`🤖 <b>TLaB Strategy Saved</b>\n${body.name} (${body.symbol} ${body.timeframe})\nWR: ${body.win_rate}% · PF: ${body.profit_factor}`) : null;
     return { ok: true, id: item.id, telegram: tgRes };
   }
   if (p.startsWith('/api/agents/') && method === 'DELETE') {
     const id = Number(p.split('/').pop());
-    const list = readLS<any[]>(LS_AGENTS, []).filter((a) => a.id !== id);
-    writeLS(LS_AGENTS, list);
+    writeLS(LS_AGENTS, readLS<any[]>(LS_AGENTS, []).filter((a) => a.id !== id));
     return { ok: true, deleted_id: id };
   }
 
@@ -1887,106 +1710,45 @@ export async function handleCloudFallback(method: string, path: string, body?: a
         }
       }
       const overrides: Record<string, any> = readLS(LS_FW_CUSTOM, {});
-      if (body.account_balance !== undefined) overrides.account_balance = Number(body.account_balance);
-      if (body.max_risk_per_trade_pct !== undefined) overrides.max_risk_per_trade_pct = Number(body.max_risk_per_trade_pct);
-      if (body.daily_dd_limit_pct !== undefined) overrides.daily_dd_limit_pct = Number(body.daily_dd_limit_pct);
-      if (body.max_consecutive_losses !== undefined) overrides.max_consecutive_losses = Number(body.max_consecutive_losses);
+      for (const k of ['account_balance', 'max_risk_per_trade_pct', 'daily_dd_limit_pct', 'max_consecutive_losses']) {
+        if (body[k] !== undefined) overrides[k] = Number(body[k]);
+      }
       writeLS(LS_FW_CUSTOM, overrides);
+      await pushFirewallProfile().catch(() => {});
+    } else {
+      await pullFirewallProfile().catch(() => {});
     }
     const cfg = getActiveFirewallConfig();
-    const trades = readLS<any[]>(LS_JOURNAL, defaultSeedTrades());
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const todayPnl = trades.filter((t) => String(t.closed_at).startsWith(todayIso)).reduce((a, b) => a + Number(b.pnl || 0), 0);
-    const totalPnl = trades.reduce((a, b) => a + Number(b.pnl || 0), 0);
+    const trades = await loadTrades();
     const bal = Math.max(100, Number(cfg.account_balance || 10000));
-    const dailyDdPct = todayPnl < 0 ? +((Math.abs(todayPnl) / bal) * 100).toFixed(2) : 0;
-    let lossStreak = 0;
-    for (let i = trades.length - 1; i >= 0; i--) {
-      if (Number(trades[i].pnl) < 0) lossStreak++;
-      else break;
-    }
+    const risk = journalRisk(trades, bal);
+    // Row Level Security returns MT5 data only to the admin; everyone else gets an empty result.
+    const session = await currentSession();
+    const [tele, signals] = session
+      ? await Promise.all([
+          supabase!.from('mt5_telemetry').select('*').maybeSingle(),
+          supabase!.from('mt5_signals').select('*').order('id', { ascending: false }).limit(25),
+        ])
+      : [null, null];
+    const t: any = tele?.data;
+    const connected = Boolean(t?.last_heartbeat && Date.now() - new Date(t.last_heartbeat).getTime() < 5 * 60_000);
     return {
       config: cfg,
-      telemetry: {
-        connected: false,
-        balance: bal,
-        equity: +(bal + totalPnl).toFixed(2),
-        open_positions: 0,
-        consecutive_losses: lossStreak,
-      },
+      telemetry: t
+        ? { ...t, connected, balance: Number(t.balance), equity: Number(t.equity) }
+        : { connected: false, balance: bal, equity: +(bal + risk.totalPnl).toFixed(2), open_positions: 0, consecutive_losses: risk.lossStreak },
       computed: {
-        daily_dd_used_pct: dailyDdPct,
-        max_dd_used_pct: totalPnl < 0 ? +((Math.abs(totalPnl) / bal) * 100).toFixed(2) : 0,
-        daily_dd_remaining_pct: +Math.max(0, Number(cfg.daily_dd_limit_pct || 5) - dailyDdPct).toFixed(2),
+        daily_dd_used_pct: risk.dailyDdPct,
+        max_dd_used_pct: risk.totalPnl < 0 ? +((Math.abs(risk.totalPnl) / bal) * 100).toFixed(2) : 0,
+        daily_dd_remaining_pct: +Math.max(0, Number(cfg.daily_dd_limit_pct || 5) - risk.dailyDdPct).toFixed(2),
       },
       presets: PRESETS,
-      recent_plans: readLS(LS_PLANS, []),
-    };
-  }
-
-  if (p === '/api/mt5/queue-plan' && method === 'POST') {
-    const cfg = getActiveFirewallConfig();
-    const cal = await fetchRealCalendarBrowser();
-    const trades = readLS<any[]>(LS_JOURNAL, defaultSeedTrades());
-    const bal = Math.max(100, Number(cfg.account_balance || 10000));
-    const proposedRiskUsd = Number(body?.risk_usd || 0);
-    const proposedRiskPct = +((proposedRiskUsd / bal) * 100).toFixed(2);
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const todayPnl = trades.filter((t) => String(t.closed_at).startsWith(todayIso)).reduce((a, b) => a + Number(b.pnl || 0), 0);
-    const dailyDdPct = body?.simulate_tilt ? Number(cfg.daily_dd_limit_pct || 5) : (todayPnl < 0 ? +((Math.abs(todayPnl) / bal) * 100).toFixed(2) : 0);
-    let lossStreak = 0;
-    for (let i = trades.length - 1; i >= 0; i--) {
-      if (Number(trades[i].pnl) < 0) lossStreak++;
-      else break;
-    }
-    if (body?.simulate_tilt) lossStreak = Number(cfg.max_consecutive_losses || 3);
-    const newsHit = Boolean(body?.simulate_tilt || cal.in_news_blackout);
-
-    const checks = [
-      { id: 'risk', label: `Risk/Trade (${proposedRiskPct}% / ${cfg.max_risk_per_trade_pct}%)`, passed: proposedRiskPct <= Number(cfg.max_risk_per_trade_pct) * 1.08 },
-      { id: 'dd', label: `Daily DD (${dailyDdPct}% / ${cfg.daily_dd_limit_pct}%)`, passed: dailyDdPct < Number(cfg.daily_dd_limit_pct) * 0.9 },
-      { id: 'news', label: `News Blackout Shield`, passed: !newsHit },
-      { id: 'tilt', label: `Anti-Tilt (${lossStreak}/${cfg.max_consecutive_losses} แพ้ติด)`, passed: lossStreak < Number(cfg.max_consecutive_losses) },
-      { id: 'spread', label: `Gold Spread Guard`, passed: true },
-    ];
-    const failed = checks.filter((c) => !c.passed);
-    const blocked = failed.length > 0;
-
-    const plans = readLS<any[]>(LS_PLANS, []);
-    const pl = {
-      id: plans.length + 1,
-      ...body,
-      firewall_status: blocked ? 'BLOCKED' : 'APPROVED',
-      firewall_reason: blocked ? `BLOCKED: ไม่ผ่านด่าน ${failed.map((f) => f.label).join(', ')}` : 'ผ่านเกราะ TLaB Risk Firewall ครบทั้ง 5 ด่าน',
-      status: blocked ? 'BLOCKED_BY_FIREWALL' : 'QUEUED_FOR_MT5',
-      created_at: new Date().toISOString(),
-    };
-    writeLS(LS_PLANS, [pl, ...plans].slice(0, 25));
-    const tgRes = body?.notify_telegram
-      ? await sendTelegramDirectBrowser(
-          `${blocked ? '⛔' : '✅'} <b>TLaB Boss Plan #${pl.id} (${pl.status})</b>\n` +
-          `${body.order_type} <b>${body.symbol}</b> · ${body.lots} Lots (Risk $${body.risk_usd})\n` +
-          `Entry: ${body.entry_price} | SL: ${body.sl_price} | TP1: ${body.tp1_price}\n` +
-          `Firewall: ${pl.firewall_reason}`
-        )
-      : null;
-    return {
-      id: pl.id,
-      status: pl.status,
-      telegram: tgRes,
-      firewall: {
-        approved: !blocked,
-        status: pl.firewall_status,
-        checks,
-        reason: blocked
-          ? pl.firewall_reason
-          : `ผ่านเกราะ TLaB Risk Firewall ครบทั้ง 5 ด่าน${tgRes?.ok ? ' + ส่งแจ้งเตือน Telegram แล้ว!' : ''}`,
-      },
+      recent_plans: signals?.data ?? [],
     };
   }
 
   if (p === '/api/journal') {
-    const trades = readLS<any[]>(LS_JOURNAL, defaultSeedTrades());
+    const trades = await loadTrades();
     const sym = q.get('symbol') || 'ALL';
     const days = Number(q.get('days') || 0);
     const cutoff = days > 0 ? Date.now() - days * 86400000 : 0;
@@ -1999,13 +1761,14 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     let cum = 0, peak = 0, mdd = 0;
     const eq = filt.map((t) => {
       cum += t.pnl; if (cum > peak) peak = cum; if (cum - peak < mdd) mdd = cum - peak;
-      return { date: t.closed_at.slice(0, 10), equity_pnl: +cum.toFixed(2), drawdown: +(cum - peak).toFixed(2) };
+      return { date: String(t.closed_at).slice(0, 10), equity_pnl: +cum.toFixed(2), drawdown: +(cum - peak).toFixed(2) };
     });
     const tilt = filt.filter((t) => !t.followed_plan);
     const saved = +Math.abs(tilt.filter((t) => t.pnl < 0).reduce((a, b) => a + b.pnl, 0)).toFixed(2);
     const disc = +filt.filter((t) => t.followed_plan).reduce((a, b) => a + b.pnl, 0).toFixed(2);
     const calMap: Record<string, number> = {};
-    filt.forEach((t) => { const d = t.closed_at.slice(0, 10); calMap[d] = +(calMap[d] || 0) + t.pnl; });
+    filt.forEach((t) => { const d = String(t.closed_at).slice(0, 10); calMap[d] = +(calMap[d] || 0) + t.pnl; });
+    const withR = filt.filter((t) => Number(t.risk_usd) > 0);
 
     let streakType = 'NONE', streakCount = 0;
     for (let i = filt.length - 1; i >= 0; i--) {
@@ -2020,7 +1783,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
         total_trades: filt.length, wins: wins.length, losses: losses.length, net_pnl: net,
         win_rate_pct: filt.length ? +((wins.length / filt.length) * 100).toFixed(1) : 0,
         profit_factor: filt.length ? +(gw / Math.max(1, gl)).toFixed(2) : 0,
-        avg_r: filt.length ? +(filt.reduce((a, b) => a + b.r_multiple, 0) / filt.length).toFixed(2) : 0,
+        avg_r: withR.length ? +(withR.reduce((a, b) => a + b.r_multiple, 0) / withR.length).toFixed(2) : 0,
         expectancy_usd: filt.length ? +(net / filt.length).toFixed(2) : 0,
         avg_win_usd: wins.length ? +(gw / wins.length).toFixed(2) : 0,
         avg_loss_usd: losses.length ? +(-(gl / losses.length)).toFixed(2) : 0,
@@ -2034,7 +1797,9 @@ export async function handleCloudFallback(method: string, path: string, body?: a
         actual_net_pnl: net,
         disciplined_net_pnl: disc,
         money_saved_with_firewall: saved,
-        diagnosis_th: tilt.length > 0 ? `ตรวจพบ ${tilt.length} ไม้นอกแผน (Over-lot / Tilt)! หากเปิด TLaB Risk Firewall จะประหยัดได้ +$${saved.toLocaleString()} (กำไรสุทธิพุ่งเป็น $${disc.toLocaleString()})` : 'วินัยดีเยี่ยม ไม่พบการ Tilt หรือ Over-lot',
+        diagnosis_th: !filt.length
+          ? 'ยังไม่มีบันทึกเทรด — เพิ่มออเดอร์หรือนำเข้าไฟล์ MT5 เพื่อเริ่มวิเคราะห์'
+          : tilt.length > 0 ? `ตรวจพบ ${tilt.length} ไม้นอกแผน หากไม่เทรดไม้เหล่านั้นจะเลี่ยงขาดทุนได้ $${saved.toLocaleString()} (ผลสุทธิเฉพาะไม้ตามแผน $${disc.toLocaleString()})` : 'ไม่พบไม้นอกแผนในช่วงที่เลือก',
       },
       equity_curve: eq,
       daily_calendar: Object.entries(calMap).map(([date, pnl]) => ({ date, pnl: +pnl.toFixed(2) })),
@@ -2043,22 +1808,20 @@ export async function handleCloudFallback(method: string, path: string, body?: a
   }
 
   if (p === '/api/journal/trade' && method === 'POST') {
-    const trades = readLS<any[]>(LS_JOURNAL, defaultSeedTrades());
-    const item = { id: Date.now(), ticket: `MAN-${1000 + trades.length}`, ...body, r_multiple: +(body.pnl / Math.max(1, body.risk_usd)).toFixed(2), followed_plan: body.followed_plan ? 1 : 0, closed_at: new Date().toISOString() };
-    writeLS(LS_JOURNAL, [...trades, item]);
-    return { ok: true, id: item.id };
+    const id = Date.now();
+    const risk = Number(body?.risk_usd) || 0;
+    await addTrades([{ ...body, id, ticket: `MAN-${id.toString().slice(-6)}`, r_multiple: risk > 0 ? +(Number(body.pnl) / risk).toFixed(2) : 0, followed_plan: body?.followed_plan ? 1 : 0, closed_at: new Date().toISOString() }]);
+    return { ok: true, id };
   }
 
   if (p.startsWith('/api/journal/trade/') && method === 'DELETE') {
-    const id = Number(p.split('/').pop());
-    const trades = readLS<any[]>(LS_JOURNAL, defaultSeedTrades()).filter((t) => t.id !== id);
-    writeLS(LS_JOURNAL, trades);
+    await deleteTrade(Number(p.split('/').pop()));
     return { ok: true };
   }
 
   if (p === '/api/journal/reset' && method === 'POST') {
-    writeLS(LS_JOURNAL, []);
-    return { ok: true, message: 'ล้างประวัติตัวอย่างเรียบร้อย พร้อมบันทึกพอร์ตจริงแล้ว' };
+    await clearTrades();
+    return { ok: true, message: 'ล้างประวัติเรียบร้อย พร้อมบันทึกพอร์ตจริงแล้ว' };
   }
 
   if (p === '/api/integrations') {
@@ -2066,8 +1829,8 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     return {
       telegram: { configured: Boolean(tg.token && tg.chatId), chat_id: tg.chatId, bot_token_masked: tg.token ? `${tg.token.slice(0, 6)}...${tg.token.slice(-4)}` : '' },
       mt5_bridge: {
-        endpoint_heartbeat: 'https://<your-backend-url>/api/mt5/heartbeat',
-        token: '(Configured on Backend / Admin Only)',
+        endpoint_heartbeat: functionsBaseUrl ? `${functionsBaseUrl}/mt5-bridge/heartbeat` : 'ยังไม่ได้เชื่อมต่อ Supabase',
+        token: '(ตั้งเป็น secret MT5_TOKEN ใน Supabase)',
         production_pipe: 'Trading Bridge v3.08 (Apps Script + VPS EA v3.08)',
         mcp_download_url: 'https://raw.githubusercontent.com/boss4862-pro/tlab-os/main/mcp_server/tlab_mcp_server.py',
       },
@@ -2080,43 +1843,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
       token: body?.telegram_bot_token ? body.telegram_bot_token.trim() : prev.token,
       chatId: body?.telegram_chat_id !== undefined ? body.telegram_chat_id.trim() : prev.chatId,
     });
-    return { ok: true, message: 'บันทึก Telegram Token & Chat ID เรียบร้อย (พร้อมยิงแจ้งเตือนจริงทันที!)' };
-  }
-
-  if (p === '/api/community' && method === 'GET') {
-    const sym = (q.get('symbol') || '').toUpperCase();
-    const posts = readLS<any[]>(LS_COMMUNITY, defaultCommunityPosts());
-    const filtered = sym && sym !== 'ALL' ? posts.filter((x) => x.symbol === sym) : posts;
-    return { posts: filtered };
-  }
-
-  if (p === '/api/community' && method === 'POST') {
-    const posts = readLS<any[]>(LS_COMMUNITY, defaultCommunityPosts());
-    const item = {
-      id: Date.now(),
-      author: String(body?.author || 'Member').trim().slice(0, 40),
-      symbol: String(body?.symbol || 'XAUUSD').toUpperCase(),
-      style_tag: String(body?.style_tag || 'Liquidity + SMC').slice(0, 30),
-      bias: String(body?.bias || 'NEUTRAL').toUpperCase(),
-      title: String(body?.title || '').trim(),
-      body: String(body?.body || '').trim(),
-      entry_zone: String(body?.entry_zone || '').trim(),
-      invalidation: String(body?.invalidation || '').trim(),
-      target_zone: String(body?.target_zone || '').trim(),
-      likes: 0,
-      created_at: new Date().toISOString(),
-    };
-    const next = [item, ...posts].slice(0, 50);
-    writeLS(LS_COMMUNITY, next);
-    return { ok: true, id: item.id, post: item };
-  }
-
-  if (p.startsWith('/api/community/') && p.endsWith('/like') && method === 'POST') {
-    const id = Number(p.split('/')[3]);
-    const posts = readLS<any[]>(LS_COMMUNITY, defaultCommunityPosts());
-    const next = posts.map((x) => (x.id === id ? { ...x, likes: Number(x.likes || 0) + 1 } : x));
-    writeLS(LS_COMMUNITY, next);
-    return { ok: true, id };
+    return { ok: true, message: 'บันทึก Telegram Token & Chat ID ไว้ในเครื่องนี้เรียบร้อย' };
   }
 
   if (p === '/api/integrations/telegram-test' && method === 'POST') {
@@ -2125,5 +1852,20 @@ export async function handleCloudFallback(method: string, path: string, body?: a
     );
   }
 
-  return { ok: true };
+  if (p === '/api/utm/track' && method === 'POST') {
+    if (supabase) {
+      const clip = (v: unknown, max: number) => String(v || '').slice(0, max);
+      await supabase.from('utm_events').insert({
+        event_type: clip(body?.event_type, 40) || 'unknown',
+        page: clip(body?.page, 40) || 'today',
+        utm_source: clip(body?.utm_source, 60) || 'direct',
+        utm_medium: clip(body?.utm_medium, 60),
+        utm_campaign: clip(body?.utm_campaign, 80),
+        utm_content: clip(body?.utm_content, 80),
+      });
+    }
+    return { ok: Boolean(supabase) };
+  }
+
+  throw new Error('ยังไม่รองรับคำสั่งนี้บนเว็บ');
 }

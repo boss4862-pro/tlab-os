@@ -24,6 +24,7 @@ function useMarket(termData: any, quote?: any) {
     intel: termData?.morning_intel,
     price: Number(quote?.price ?? termData?.market?.price) || undefined,
     change: typeof quote?.change_24h_pct === 'number' ? quote.change_24h_pct : undefined,
+    staleAsOf: quote ? (quote.stale ? String(quote.as_of || '') : undefined) : termData?.market?.stale ? String(termData.market.as_of || '') : undefined,
     usdthb: quote?.usdthb ?? gm?.usdthb,
     thaiGold: quote?.thai_gold ?? gm?.thai_gold,
     nextNews: termData?.next_high_impact,
@@ -74,7 +75,7 @@ export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavi
     <div className="v7-page stack">
       <div className="hero-row">
         <div className="hero-price">
-          <PriceHeadline price={m.price} change={m.change} />
+          <PriceHeadline price={m.price} change={m.change} staleAsOf={m.staleAsOf} />
         </div>
         <PlanRadar intel={m.intel} price={m.price} persona="xau" compact only="short" />
       </div>

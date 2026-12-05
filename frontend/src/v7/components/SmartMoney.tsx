@@ -31,7 +31,7 @@ function Bars({ pts, color, label }: { pts: Pt[]; color: string; label: string }
 }
 
 export const SmartMoney: React.FC<{ compact?: boolean }> = ({ compact }) => {
-  const { data, loading } = useFeed<SmartMoneyPayload>('/api/smart-money', 'smart_money.json', 30 * 60_000);
+  const { data, loading } = useFeed<SmartMoneyPayload>('smart_money.json', 30 * 60_000);
   if (!data || !data.series?.length) {
     return (
       <section className="v7-card">

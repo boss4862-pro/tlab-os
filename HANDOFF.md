@@ -1,3 +1,11 @@
+## 2026-12-05 — Cloudflare Pages + Supabase (v8)
+- **Hosting:** primary site `https://tradelikeaboss.pages.dev` (root `frontend`, `npm run build`, output `dist`, auto-deploy from `main`). GitHub Pages still builds; Render is retired (`render.yaml` autoDeploy off, deploy-hook job removed).
+- **Auth:** real Supabase Auth (email+password, magic link, reset) in `frontend/src/auth.tsx`; local mock login removed. Role/tier come only from `profiles`. Frontend env: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (GitHub Pages reads them from repository variables).
+- **Database:** `supabase/migrations/` (strict RLS on every table). **Edge Functions:** health, sync-feeds, mt5-bridge, telegram-notify, admin-members, send-plan. Function secrets: `TLAB_SYNC_SECRET` (>=24 chars), `MT5_TOKEN` (>=24), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TLAB_APPS_SCRIPT_V308_URL`, `TLAB_APPS_SCRIPT_SECRET`. First admin: set `profiles.role='admin'` in the SQL editor.
+- **Data honesty:** no built-in prices, rates or win rates; missing data shows as unavailable, old data shows its time. Public UI carries no option-chain wording. The strike-wall page is removed.
+- **Feeds:** committed JSON stays primary. `scripts/sync_tlab_feeds.py` also copies feeds to Supabase when `SUPABASE_URL` + `TLAB_SYNC_SECRET` are set (env or `.env`). Each commit on `main` is a Cloudflare build (monthly free limit), so only `sync-data.yml` and the external dispatch commit from CI.
+- **Open items:** `backend/data/cme_snapshot.json` (raw option data) is still tracked in this public repo because the local sync routine and two tests expect it; untracking and history purge need the owner's decision. Default Supabase mailer is rate-limited; configure SMTP before opening sign-ups widely. MT5 production plan pipe (Apps Script bridge v3.08) is unchanged.
+
 ## 2026-12-02 — v7.0 Global Edition (Dual Visual Mode, Personas, 7 flagship features)
 - **Design/UX:** Dual visual mode (Clean Editorial Light/Dark default, Institutional Quant Terminal) + 1-click persona switch (ทองแท่งไทย 96.5% / XAU/USD trader), both remembered. Mobile-first bottom nav (<=768px), tables never overflow. Code: `frontend/src/v7/` (`prefs.tsx`, `nav.tsx`, `pages.tsx`, `v7.css`, `components/`, `lib/`). Removed duplicate legacy dashboard (`TodayDashboardPage`, `MorningBriefCard`, `SessionClockBar`).
 - **Bugs fixed:** (1) bias 50/50 vs 65/35 -> single resolver `backend/engines/bias.py` + `scripts/sync_tlab_feeds.py` + `v7/lib/bias.ts` (all read `bias_up_pct`/`bias_down_pct`); (2) next-news USD first, gold-relevant events (NFP/ADP/CPI/PCE/FOMC...) always High (`backend/engines/news_priority.py`, `v7/lib/newsPriority.ts`); (3) USD/THB rounded to 2dp everywhere + input cleaning; (4) macro verdict from level+change scoring (`macro_bias.py`, 5.06%/104.74 => BEARISH); (5) `/api/macro` 30s TTL + stale-while-revalidate + parallel candles + per-part timeout; (6) `.github/workflows/sync-data.yml` (cron `15 */3 * * *`, never overwrites calendar.json with []) and `netlify.toml` (SPA fallback, security headers, /api proxy to Render).
@@ -27,10 +35,10 @@
 
 # HANDOFF.md — Shared Progress Log (OpenBot ↔ Antigravity)
 
-## Latest Milestone: Real Options OI/GEX + Boss Morning Desk Live Integration (2026-12-01 · OpenBot `@Head`)
+## Latest Milestone: Private liquidity model + Boss Morning Desk Live Integration (2026-12-01 · OpenBot `@Head`)
 
 ### Added Real-Data Upgrade (Zero Synthetic Data!)
-- **Real Exchange Options OI/GEX (`frontend/public/cme_snapshot.json` + `backend/connectors/cme_oi_gex.py` + `frontend/src/cloudFallback.ts`):**
+- **Private exchange snapshot (`frontend/public/cme_snapshot.json` + `backend/connectors/cme_oi_gex.py` + `frontend/src/cloudFallback.ts`):**
   - Replaced synthetic Gaussian OI walls with live **Nasdaq GLD Options Chain** (`0DTE`, `Weekly`, `Monthly`) converted to exact XAU/USD Spot strikes via physical GLD NAV ratio (`10.84475`, matching Boss's morning analysis: `GLD 320 = $3,470`, `GLD 330 = $3,579`, `GLD 340 = $3,687`, `GLD 350 = $3,796`, real PCR `1.56`).
   - Transparently labeled `LIVE GLD OPTIONS OI` (since `cmegroup.com` returns HTTP 403 against automated fetch), while retaining Admin direct CME Bulletin JSON upload override (`CME SNAPSHOT`).
 - **Boss Morning Desk (`frontend/public/morning_intel.json` + `MorningBriefCard.tsx` + `/api/morning-intel`):**

@@ -48,13 +48,15 @@ export const ToolsPortfolioPage: React.FC<Props> = ({ symbol, livePrice, termDat
   const [commissionPerLot, setCommissionPerLot] = useState<number>(7);
   const [slPips, setSlPips] = useState(150);
 
-  const spotRef = Number(livePrice || termData?.market?.price || (symbol === 'XAUUSD' ? 3600 : symbol === 'EURUSD' ? 1.085 : symbol === 'USDJPY' ? 152.0 : 65000));
+  const spotRef = Number(livePrice || termData?.market?.price) || 0;
   const pipSize = symbol === 'XAUUSD' ? 0.1 : symbol === 'EURUSD' ? 0.0001 : symbol === 'USDJPY' ? 0.01 : 1.0;
 
-  const [entryPrice, setEntryPrice] = useState<string>(() => spotRef.toFixed(symbol === 'EURUSD' ? 5 : 2));
-  const [slPrice, setSlPrice] = useState<string>(() => (spotRef - 15 * (symbol === 'XAUUSD' ? 1 : pipSize * 15)).toFixed(symbol === 'EURUSD' ? 5 : 2));
-  const [tp1Price, setTp1Price] = useState<string>(() => (spotRef + 20 * (symbol === 'XAUUSD' ? 1 : pipSize * 20)).toFixed(symbol === 'EURUSD' ? 5 : 2));
-  const [tp2Price, setTp2Price] = useState<string>(() => (spotRef + 35 * (symbol === 'XAUUSD' ? 1 : pipSize * 35)).toFixed(symbol === 'EURUSD' ? 5 : 2));
+  // Price fields stay empty until a real quote arrives.
+  const [entryPrice, setEntryPrice] = useState('');
+  const [slPrice, setSlPrice] = useState('');
+  const [tp1Price, setTp1Price] = useState('');
+  const [tp2Price, setTp2Price] = useState('');
+  const [calcError, setCalcError] = useState('');
 
   const [winRate, setWinRate] = useState(55);
   const [rr, setRr] = useState(2.0);
@@ -75,14 +77,21 @@ export const ToolsPortfolioPage: React.FC<Props> = ({ symbol, livePrice, termDat
     if (typeof window !== 'undefined' && window.location.protocol.startsWith('http') && !window.location.hostname.includes('localhost')) {
       return window.location.origin + window.location.pathname;
     }
-    return 'https://boss4862-pro.github.io/tlab-os/';
+    return 'https://tradelikeaboss.pages.dev/';
   }, []);
 
   const syncFromLiveSpot = (nextSide: 'BUY' | 'SELL' = side) => {
-    const px = Number(livePrice || termData?.market?.price || spotRef);
+    const px = spotRef;
     const step = symbol === 'XAUUSD' ? 15 : symbol === 'EURUSD' ? 0.0025 : symbol === 'USDJPY' ? 0.35 : 500;
     const dec = symbol === 'EURUSD' ? 5 : 2;
     setSide(nextSide);
+    if (!px) {
+      setEntryPrice('');
+      setSlPrice('');
+      setTp1Price('');
+      setTp2Price('');
+      return;
+    }
     setEntryPrice(px.toFixed(dec));
     if (nextSide === 'BUY') {
       setSlPrice((px - step).toFixed(dec));
@@ -97,7 +106,7 @@ export const ToolsPortfolioPage: React.FC<Props> = ({ symbol, livePrice, termDat
 
   useEffect(() => {
     syncFromLiveSpot('BUY');
-  }, [symbol]);
+  }, [symbol, spotRef > 0]);
 
   const effectiveSlPips = useMemo(() => {
     if (calcMode === 'pips') return Math.max(1, slPips);
@@ -109,6 +118,7 @@ export const ToolsPortfolioPage: React.FC<Props> = ({ symbol, livePrice, termDat
 
   const pricePlan = useMemo(() => {
     const e = parseFloat(entryPrice) || spotRef;
+    if (!e) return { rr1: 0, rr2: 0, feeUsd: 0, riskNetUsd: 0, tp1Gross: 0, tp2Gross: 0, partialTotalNet: 0, partialBeNet: 0, slDistUsd: 0 };
     const s = parseFloat(slPrice) || (e - 15 * pipSize);
     const t1 = parseFloat(tp1Price) || (e + 20 * pipSize);
     const t2 = parseFloat(tp2Price) || (e + 35 * pipSize);
@@ -137,21 +147,27 @@ export const ToolsPortfolioPage: React.FC<Props> = ({ symbol, livePrice, termDat
     rRatio = calcMode === 'price' && pricePlan.rr2 >= 0.5 ? pricePlan.rr2 : rr
   ) => {
     const entryNum = parseFloat(entryPrice) || spotRef;
-    const [p, k, m] = await Promise.all([
-      apiPost('/api/calc/position', {
-        account_balance: bal,
-        risk_pct: rP,
-        sl_pips: sl,
-        symbol,
-        entry_price: entryNum,
-        leverage,
-      }),
-      apiPost('/api/calc/kelly', { win_rate_pct: wr, reward_risk: rRatio, risk_pct: rP }),
-      apiPost('/api/calc/montecarlo', { account_balance: bal, risk_pct: rP, win_rate_pct: wr, reward_risk: rRatio }),
-    ]);
-    setPosRes(p);
-    setKellyRes(k);
-    setMcRes(m);
+    try {
+      const [p, k, m] = await Promise.all([
+        apiPost('/api/calc/position', {
+          account_balance: bal,
+          risk_pct: rP,
+          sl_pips: sl,
+          symbol,
+          entry_price: entryNum || undefined,
+          leverage,
+        }),
+        apiPost('/api/calc/kelly', { win_rate_pct: wr, reward_risk: rRatio, risk_pct: rP }),
+        apiPost('/api/calc/montecarlo', { account_balance: bal, risk_pct: rP, win_rate_pct: wr, reward_risk: rRatio }),
+      ]);
+      setPosRes(p);
+      setKellyRes(k);
+      setMcRes(m);
+      setCalcError('');
+    } catch (e: any) {
+      setPosRes(null);
+      setCalcError(e?.message || 'คำนวณไม่สำเร็จ');
+    }
   };
 
   useEffect(() => {
@@ -266,8 +282,8 @@ export const ToolsPortfolioPage: React.FC<Props> = ({ symbol, livePrice, termDat
                         แผน SELL
                       </button>
                     </div>
-                    <button className="pill" style={{ fontSize: 11 }} onClick={() => syncFromLiveSpot(side)}>
-                      <Sparkles size={11} /> ดึงราคาสด (${spotRef.toFixed(symbol === 'EURUSD' ? 5 : 2)})
+                    <button className="pill" style={{ fontSize: 11 }} disabled={!spotRef} onClick={() => syncFromLiveSpot(side)}>
+                      <Sparkles size={11} /> {spotRef ? `ดึงราคาล่าสุด ($${spotRef.toFixed(symbol === 'EURUSD' ? 5 : 2)})` : 'ยังไม่มีราคาล่าสุด'}
                     </button>
                   </div>
                   <div className="grid-4 mono" style={{ gap: 8 }}>
@@ -322,6 +338,8 @@ export const ToolsPortfolioPage: React.FC<Props> = ({ symbol, livePrice, termDat
                 </div>
               </div>
 
+              {calcError && <div className="card-soft" style={{ borderColor: 'var(--red)', fontSize: 12 }}>{calcError}</div>}
+
               {posRes && (
                 <div className="card-tint stack-sm" style={{ borderLeft: '4px solid var(--gold)' }}>
                   <div className="row-between">
@@ -333,7 +351,7 @@ export const ToolsPortfolioPage: React.FC<Props> = ({ symbol, livePrice, termDat
                       {posRes.recommended_lots} Lots
                     </div>
                     <div className="mono" style={{ textAlign: 'right', fontSize: 11.5 }}>
-                      <div>มาร์จินที่ใช้: <strong>${Number(posRes.estimated_margin_usd || 0).toLocaleString()}</strong> (1:{leverage})</div>
+                      <div>มาร์จินที่ใช้: <strong>{posRes.estimated_margin_usd ? `$${Number(posRes.estimated_margin_usd).toLocaleString()}` : '—'}</strong> (1:{leverage})</div>
                       <div className="text-muted">ค่าคอมฯ โดยประมาณ: ${pricePlan.feeUsd}</div>
                     </div>
                   </div>

@@ -8,8 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const SCAN_DIRS = ['frontend/src', 'backend', 'mt5_ea', 'mcp_server'];
-const SCAN_FILES = ['render.yaml', '.env.example'];
+const SCAN_DIRS = ['frontend/src', 'backend', 'mt5_ea', 'mcp_server', 'supabase'];
+const SCAN_FILES = ['render.yaml', '.env.example', 'netlify.toml', 'frontend/index.html', 'frontend/public/manifest.json'];
 const SKIP_EXT = new Set(['.png', '.jpg', '.svg', '.ico', '.db', '.pyc']);
 
 const FORBIDDEN_PATTERNS = [
@@ -24,8 +24,12 @@ const FORBIDDEN_PATTERNS = [
   { label: 'Competitor Name Leak (KuyTrade)', re: /kuytrade/i },
   { label: 'Competitor Rule Leak (kt-result)', re: /kt-result/i },
   { label: 'Competitor Brand Leak (AI SIGNAL)', re: /\bAI SIGNAL\b/i },
-  { label: 'Broker Mention (TMGM) in Public UI', re: /TMGM/i, allowIn: ['tlabStrategies.ts'] },
-  { label: 'Forbidden Phrase (ดูแลพอร์ต)', re: /ดูแลพอร์ต/, allowIn: ['tlabStrategies.ts'] },
+  { label: 'Broker Mention (TMGM) in Public UI', re: /TMGM/i },
+  { label: 'Forbidden Phrase (ดูแลพอร์ต)', re: /ดูแลพอร์ต/ },
+  { label: 'Forbidden Phrase (เปิดพอร์ต)', re: /เปิดพอร์ต/ },
+  { label: 'Forbidden Handle (@tradelikeaboss)', re: /@tradelikeaboss/i },
+  { label: 'Supabase Secret Key', re: /sb_secret_[A-Za-z0-9_-]{8,}/ },
+  { label: 'Signed Token (JWT)', re: /eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}/ },
 ];
 
 function walk(dir, out = []) {
@@ -46,6 +50,8 @@ const PUBLIC_FEEDS = [
   'frontend/public/morning_intel.json',
   'frontend/public/market_state.json',
   'frontend/public/macro_snapshot.json',
+  'frontend/public/calendar.json',
+  'frontend/public/history/daily_history.json',
 ];
 const files = [];
 for (const d of SCAN_DIRS) walk(path.join(ROOT, d), files);
@@ -64,6 +70,15 @@ const MEMBER_PUBLIC_FILES = [
   'frontend/src/components/ThaiGoldConverter.tsx',
   'frontend/src/components/ComplianceFooter.tsx',
   'frontend/src/components/BossCopilotDrawer.tsx',
+  'frontend/src/components/AuthModal.tsx',
+  'frontend/src/components/JournalPage.tsx',
+  'frontend/src/components/McpQuantPage.tsx',
+  'frontend/src/auth.tsx',
+  'frontend/src/tlabAnalytics.ts',
+  'frontend/src/tlabStrategies.ts',
+  'frontend/src/goldQuantPatterns.ts',
+  'frontend/index.html',
+  'frontend/public/manifest.json',
 ];
 const MEMBER_PUBLIC_PREFIXES = ['frontend/src/v7/'];
 

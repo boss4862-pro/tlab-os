@@ -105,16 +105,18 @@ async def fetch_live_quotes() -> dict[str, dict[str, Any]]:
     except Exception:
         pass
 
-    xau_q = xau or {"symbol": "XAUUSD", "bid": 3636.0, "ask": 3636.3, "price": 3636.15, "spread": 0.3, "spread_points": 30.0, "source": "Fallback"}
+    def unavailable(symbol: str) -> dict[str, Any]:
+        return dict(symbol=symbol, price=None, bid=None, ask=None, spread=None,
+                    spread_points=None, timestamp=None, source="ไม่มีข้อมูลราคาล่าสุด")
+
+    xau_q = dict(xau) if xau else unavailable("XAUUSD")
     macro = await fetch_global_macro_spot()
-    if macro.get("spot_xau"):
-        # If Swissquote failed or drifted >$15 from OANDA spot, prefer live OANDA Spot close
-        if xau_q.get("source") == "Fallback" or abs(xau_q["price"] - macro["spot_xau"]) > 15.0:
-            xau_q["price"] = macro["spot_xau"]
-            xau_q["bid"] = round(macro["spot_xau"] - 0.12, 2)
-            xau_q["ask"] = round(macro["spot_xau"] + 0.12, 2)
-            xau_q["source"] = "OANDA:XAUUSD Spot Live"
-    if macro.get("futures_gc"):
+    spot = macro.get("spot_xau")
+    if spot and (not xau or abs(xau["price"] - spot) > 15):
+        # A spot close carries no executable bid, ask or spread.
+        xau_q = {**unavailable("XAUUSD"), "price": spot, "source": "TradingView spot",
+                 "timestamp": macro.get("observed_at_ms")}
+    if macro.get("futures_gc") and xau_q["price"]:
         xau_q["futures_gc"] = macro["futures_gc"]
         xau_q["real_basis"] = round(macro["futures_gc"] - xau_q["price"], 2)
     xau_q["dxy"] = macro.get("dxy")
@@ -128,13 +130,13 @@ async def fetch_live_quotes() -> dict[str, dict[str, Any]]:
     xau_q["spot_adx_h1"] = macro.get("spot_adx_h1")
     xau_q["macro_bias"] = macro.get("macro_bias")
     xau_q["macro_verdict_th"] = macro.get("macro_verdict_th")
-    xau_q["ts"] = int(time.time() * 1000)
+    xau_q["ts"] = xau_q["timestamp"]
 
     quotes = {
         "XAUUSD": xau_q,
-        "EURUSD": eur or {"symbol": "EURUSD", "bid": 1.0915, "ask": 1.0916, "price": 1.09155, "spread": 0.0001, "spread_points": 10.0, "source": "Fallback"},
-        "USDJPY": jpy or {"symbol": "USDJPY", "bid": 152.40, "ask": 152.42, "price": 152.41, "spread": 0.02, "spread_points": 20.0, "source": "Fallback"},
-        "BTCUSD": btc or {"symbol": "BTCUSD", "bid": 60200.0, "ask": 60210.0, "price": 60205.0, "spread": 10.0, "spread_points": 10.0, "source": "Fallback"},
+        "EURUSD": eur or unavailable("EURUSD"),
+        "USDJPY": jpy or unavailable("USDJPY"),
+        "BTCUSD": btc or unavailable("BTCUSD"),
     }
     return _cache_set("live_quotes_all", quotes)
 
@@ -174,15 +176,15 @@ async def fetch_global_macro_spot() -> dict[str, Any]:
         "spot_xau": None,
         "futures_gc": None,
         "real_basis": None,
-        "usdthb": 33.85,
+        "usdthb": None,
         "thai_gold": await fetch_thai_gold_live(),
         "spot_atr_h1": None,
         "spot_adx_h1": None,
-        "dxy": {"price": 104.35, "change_pct": 0.0},
-        "us10y": {"price": 4.50, "change_pct": 0.0},
-        "real_yield_10y": 2.20,
-        "vix": {"price": 18.0, "change_pct": 0.0},
-        "silver": {"price": 38.0, "change_pct": 0.0},
+        "dxy": {},
+        "us10y": {},
+        "real_yield_10y": None,
+        "vix": {},
+        "silver": {},
         "oil_wti": None,
         "copper": None,
         "spx": None,
@@ -218,6 +220,7 @@ async def fetch_global_macro_spot() -> dict[str, Any]:
                     else (rows.get("FOREXCOM:XAUUSD") if (rows.get("FOREXCOM:XAUUSD") and rows["FOREXCOM:XAUUSD"][0]) else rows.get("TVC:GOLD"))
                 )
                 if spot_row and spot_row[0]:
+                    out["observed_at_ms"] = int(time.time() * 1000)
                     out["spot_xau"] = round(float(spot_row[0]), 2)
                     if len(spot_row) > 6:
                         if spot_row[5]:
@@ -243,8 +246,8 @@ async def fetch_global_macro_spot() -> dict[str, Any]:
                 ]:
                     if sym in rows and rows[sym][0] is not None:
                         out[key] = {"price": round(float(rows[sym][0]), 3), "change_pct": round(float(rows[sym][1] or 0), 2)}
-                out["real_yield_10y"] = round(float(out["us10y"]["price"]) - 2.30, 2)
-                if out["spot_xau"] and out["silver"]["price"]:
+
+                if out["spot_xau"] and out["silver"].get("price"):
                     out["gold_silver_ratio"] = round(out["spot_xau"] / out["silver"]["price"], 2)
                 if out["spot_xau"] and out["oil_wti"] and out["oil_wti"]["price"]:
                     out["gold_oil_ratio"] = round(out["spot_xau"] / out["oil_wti"]["price"], 2)
@@ -345,12 +348,12 @@ async def fetch_candles(symbol: str = "XAUUSD", timeframe: str = "M15", limit: i
         return cached
 
     candles: list[dict[str, Any]] = []
-    source = "Synthetic Fallback"
+    source = "ไม่มีข้อมูลแท่งเทียนล่าสุด"
     quotes = await fetch_live_quotes()
-    spot_price = quotes.get(sym, {}).get("price", 3649.0)
+    spot_price = quotes.get(sym, {}).get("price")
 
     # 1) OKX Live Candles for Gold (XAUT-USDT calibrated to Swissquote XAUUSD) & BTC
-    if sym in ("XAUUSD", "BTCUSD"):
+    if sym == "BTCUSD" or (sym == "XAUUSD" and spot_price):
         inst = "XAUT-USDT" if sym == "XAUUSD" else "BTC-USDT"
         bar = _okx_bar(tf)
         try:
@@ -383,14 +386,14 @@ async def fetch_candles(symbol: str = "XAUUSD", timeframe: str = "M15", limit: i
             pass
 
     # 2) Kraken Public OHLC for EURUSD, USDJPY, or Gold/BTC fallback
-    if not candles:
+    if not candles and (sym != "XAUUSD" or spot_price):
         kraken_map = {
             "XAUUSD": "PAXGUSD",
             "BTCUSD": "XBTUSD",
             "EURUSD": "EURUSD",
             "USDJPY": "USDJPY",
         }
-        kpair = kraken_map.get(sym, "PAXGUSD")
+        kpair = kraken_map.get(sym)
         kint = _kraken_interval(tf)
         try:
             async with httpx.AsyncClient(timeout=6.0, headers=HEADERS) as client:
@@ -401,7 +404,7 @@ async def fetch_candles(symbol: str = "XAUUSD", timeframe: str = "M15", limit: i
                     if pair_key and res[pair_key]:
                         rows = res[pair_key][-limit:]
                         last_c = float(rows[-1][4])
-                        basis = (spot_price - last_c) if sym in ("XAUUSD", "EURUSD", "USDJPY") else 0.0
+                        basis = (spot_price - last_c) if spot_price and sym in ("XAUUSD", "EURUSD", "USDJPY") else 0.0
                         digits = 5 if sym == "EURUSD" else (3 if sym == "USDJPY" else 2)
                         for row in rows:
                             candles.append({
@@ -416,33 +419,11 @@ async def fetch_candles(symbol: str = "XAUUSD", timeframe: str = "M15", limit: i
         except Exception:
             pass
 
-    # 3) Deterministic Spot-Anchored Fallback (only if both exchanges are unreachable)
     if not candles:
-        step_sec = _kraken_interval(tf) * 60
-        now_sec = int(time.time() // step_sec) * step_sec
-        px = spot_price
-        digits = 5 if sym == "EURUSD" else (3 if sym == "USDJPY" else 2)
-        vol_unit = spot_price * (0.0018 if tf == "M15" else (0.0032 if tf == "H1" else 0.0012))
-        tmp = []
-        for i in range(limit):
-            t = now_sec - (limit - 1 - i) * step_sec
-            drift = math.sin(i * 0.21) * vol_unit * 0.7 + math.cos(i * 0.09) * vol_unit * 0.5
-            o = px
-            c = px + drift
-            hi = max(o, c) + abs(math.sin(i * 1.3)) * vol_unit * 0.65
-            lo = min(o, c) - abs(math.cos(i * 1.1)) * vol_unit * 0.65
-            tmp.append({"time": t, "open": o, "high": hi, "low": lo, "close": c, "volume": round(100 + abs(math.sin(i)) * 240, 2)})
-            px = c
-        shift = spot_price - tmp[-1]["close"]
-        for c in tmp:
-            candles.append({
-                "time": c["time"],
-                "open": round(c["open"] + shift, digits),
-                "high": round(c["high"] + shift, digits),
-                "low": round(c["low"] + shift, digits),
-                "close": round(c["close"] + shift, digits),
-                "volume": c["volume"],
-            })
+        quote = quotes.get(sym) or {}
+        return {"symbol": sym, "timeframe": tf, "candles": [], "price": spot_price,
+                "source": source, "updated_at": quote.get("timestamp"), "change_24h_pct": None,
+                "bid": quote.get("bid"), "ask": quote.get("ask"), "spread_points": quote.get("spread_points")}
 
     # Compute 24h change from candles
     first_ref = candles[max(0, len(candles) - 96)]["close"] if tf == "M15" else candles[0]["close"]
@@ -455,7 +436,7 @@ async def fetch_candles(symbol: str = "XAUUSD", timeframe: str = "M15", limit: i
         "price": last_close,
         "bid": quotes.get(sym, {}).get("bid", last_close),
         "ask": quotes.get(sym, {}).get("ask", last_close),
-        "spread_points": quotes.get(sym, {}).get("spread_points", 18.0),
+        "spread_points": quotes.get(sym, {}).get("spread_points"),
         "change_24h_pct": change_pct,
         "source": source,
         "candles": candles,
@@ -512,8 +493,8 @@ async def fetch_cftc_cot() -> dict[str, Any]:
                     "delta_4w": int(w4),
                     "summary_4w_th": f"เจ้า (COT) {dir_4w} {sym} ในรอบ 4 สัปดาห์ ({int(w4):+,} สัญญา)",
                     "cot_index_52w": cot_idx,
-                    "retail_buy_pct": retail_buy,
-                    "retail_sell_pct": 100 - retail_buy,
+                    "retail_buy_pct": None,
+                    "retail_sell_pct": None,
                     "retail_is_live": False,
                     "smart_money_bias": bias,
                     "divergence_signal": (
@@ -523,23 +504,10 @@ async def fetch_cftc_cot() -> dict[str, Any]:
                 }
         except Exception:
             pass
-        return {
-            "symbol": sym,
-            "label": label,
-            "report_date": "2026-11-24",
-            "net_contracts": 166132 if sym == "XAUUSD" else (-142718 if sym == "EURUSD" else 1528),
-            "delta_1w": -8420 if sym == "XAUUSD" else -4120,
-            "delta_4w": -18200 if sym == "XAUUSD" else -9100,
-            "cot_index_52w": 64.0 if sym == "XAUUSD" else 22.0,
-            "retail_buy_pct": retail_buy,
-            "retail_sell_pct": 100 - retail_buy,
-            "smart_money_bias": "เจ้า ถือซื้อ" if sym == "XAUUSD" else "เจ้า ถือขาย",
-            "divergence_signal": "Contrarian Bullish" if sym == "XAUUSD" else "Neutral",
-        }
+        return {}
 
-    import asyncio
     async with httpx.AsyncClient(timeout=8.0, headers=HEADERS) as client:
-        results = list(await asyncio.gather(*[_fetch_one(client, *a) for a in assets]))
+        results = [row for row in await asyncio.gather(*[_fetch_one(client, *a) for a in assets]) if row]
 
     payload = {"source": source, "items": results}
     return _cache_set("cftc_cot_live", payload)
@@ -786,6 +754,8 @@ async def compute_cross_market() -> dict[str, Any]:
         series[s] = closes
         if s == "XAUUSD":
             times_ref = [x["time"] for x in c[-72:]]
+        if not closes:
+            continue
         def ret(bars_back: int) -> float:
             if len(closes) <= bars_back:
                 return 0.0

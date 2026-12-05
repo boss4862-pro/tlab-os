@@ -1,330 +1,219 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { getConfiguredBackendUrl, setAuthTokenProvider, setConfiguredBackendUrl } from './api';
+import type { Session } from '@supabase/supabase-js';
+import { authRedirectUrl, isSupabaseConfigured, supabase } from './lib/supabase';
 
 export interface AuthUser {
-  id: number;
-  username: string;
+  id: string;
   display_name: string;
-  email?: string;
+  email: string;
   role: 'admin' | 'member';
   tier: 'boss' | 'pro' | 'free';
-  mode?: 'backend' | 'local';
+}
+
+export type AuthTab = 'login' | 'register' | 'magic' | 'password';
+export interface AuthResult {
+  ok: boolean;
+  error?: string;
+  notice?: string;
 }
 
 interface AuthContextValue {
   user: AuthUser | null;
-  token: string | null;
   isAdmin: boolean;
   isMember: boolean;
-  backendOnline: boolean;
-  needsAdminSetup: boolean;
-  hasLocalAdminPassphrase: boolean;
+  configured: boolean;
   modalOpen: boolean;
-  modalInitialTab: 'login' | 'register' | 'admin';
-  openAuthModal: (tab?: 'login' | 'register' | 'admin') => void;
+  modalInitialTab: AuthTab;
+  openAuthModal: (tab?: AuthTab) => void;
   closeAuthModal: () => void;
-  login: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>;
-  register: (username: string, password: string, displayName: string, email: string) => Promise<{ ok: boolean; error?: string }>;
-  setupAdmin: (username: string, password: string, displayName: string) => Promise<{ ok: boolean; error?: string }>;
-  unlockLocalAdmin: (passphrase: string, createIfUnset?: boolean) => Promise<{ ok: boolean; error?: string }>;
-  updateBackendUrl: (url: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<AuthResult>;
+  register: (email: string, password: string, displayName: string) => Promise<AuthResult>;
+  sendMagicLink: (email: string) => Promise<AuthResult>;
+  requestPasswordReset: (email: string) => Promise<AuthResult>;
+  updatePassword: (password: string) => Promise<AuthResult>;
   logout: () => void;
 }
 
-const SS_TOKEN = 'tlab_auth_token_v2';
-const SS_USER = 'tlab_auth_user_v2';
-const LS_LOCAL_ADMIN_HASH = 'tlab_local_admin_hash_v2';
-const LS_LOCAL_MEMBERS = 'tlab_local_members_v2';
+const NOT_CONFIGURED: AuthResult = { ok: false, error: 'ระบบสมาชิกยังไม่พร้อมใช้งานบนเว็บที่อยู่นี้' };
+const MIN_PASSWORD = 8;
 
-async function sha256Hex(input: string): Promise<string> {
-  const enc = new TextEncoder().encode(input);
-  const buf = await crypto.subtle.digest('SHA-256', enc);
-  return Array.from(new Uint8Array(buf))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+// Keys written by the old browser-only sign-in. They hold no usable session and are removed once.
+const LEGACY_KEYS = ['tlab_auth_token_v2', 'tlab_auth_user_v2', 'tlab_local_admin_hash_v2', 'tlab_local_members_v2', 'tlab_backend_url'];
+
+function removeLegacyAuth() {
+  try {
+    for (const key of LEGACY_KEYS) {
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
+    }
+  } catch {
+    // storage may be blocked
+  }
+}
+
+function thaiAuthError(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes('invalid login credentials')) return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+  if (m.includes('email not confirmed')) return 'ยังไม่ได้ยืนยันอีเมล กรุณากดลิงก์ในอีเมลก่อนเข้าสู่ระบบ';
+  if (m.includes('already registered') || m.includes('already been registered')) return 'อีเมลนี้สมัครสมาชิกไว้แล้ว';
+  if (m.includes('rate limit') || m.includes('security purposes')) return 'ส่งอีเมลถี่เกินไป กรุณารอสักครู่แล้วลองใหม่';
+  if (m.includes('not authorized')) return 'ระบบยังส่งอีเมลไปยังที่อยู่นี้ไม่ได้ กรุณาติดต่อผู้ดูแล';
+  if (m.includes('signups not allowed')) return 'ยังไม่พบบัญชีนี้ หรือปิดรับสมัครชั่วคราว';
+  if (m.includes('password')) return `รหัสผ่านไม่ผ่านเงื่อนไข (อย่างน้อย ${MIN_PASSWORD} ตัวอักษร และต้องไม่ใช่รหัสเดิม)`;
+  if (m.includes('fetch') || m.includes('network')) return 'เชื่อมต่อระบบสมาชิกไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ต';
+  return `ทำรายการไม่สำเร็จ: ${message}`;
+}
+
+/** Role and tier come only from the profiles table; sign-up metadata is never trusted for permissions. */
+async function loadUser(session: Session): Promise<AuthUser | 'disabled'> {
+  const email = session.user.email || '';
+  const fallbackName = String(session.user.user_metadata?.display_name || email.split('@')[0] || 'สมาชิก');
+  const { data } = await supabase!
+    .from('profiles')
+    .select('display_name, role, tier, is_active')
+    .eq('id', session.user.id)
+    .maybeSingle();
+  if (data && data.is_active === false) return 'disabled';
+  return {
+    id: session.user.id,
+    email,
+    display_name: data?.display_name || fallbackName,
+    role: data?.role === 'admin' ? 'admin' : 'member',
+    tier: data?.tier === 'boss' || data?.tier === 'pro' ? data.tier : 'free',
+  };
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [token, setToken] = useState<string | null>(() => {
-    try {
-      return sessionStorage.getItem(SS_TOKEN);
-    } catch {
-      return null;
-    }
-  });
-  const [user, setUser] = useState<AuthUser | null>(() => {
-    try {
-      const raw = sessionStorage.getItem(SS_USER);
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [backendOnline, setBackendOnline] = useState(false);
-  const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
-  const [modalInitialTab, setModalInitialTab] = useState<'login' | 'register' | 'admin'>('login');
-  const [hasLocalAdminPassphrase, setHasLocalAdminPassphrase] = useState<boolean>(() => {
-    try {
-      return Boolean(localStorage.getItem(LS_LOCAL_ADMIN_HASH));
-    } catch {
-      return false;
-    }
-  });
+  const [modalInitialTab, setModalInitialTab] = useState<AuthTab>('login');
 
   useEffect(() => {
-    setAuthTokenProvider(() => token);
-  }, [token]);
-
-  const persistSession = (nextToken: string | null, nextUser: AuthUser | null) => {
-    setToken(nextToken);
-    setUser(nextUser);
-    setAuthTokenProvider(() => nextToken);
-    try {
-      if (nextToken) sessionStorage.setItem(SS_TOKEN, nextToken);
-      else sessionStorage.removeItem(SS_TOKEN);
-      if (nextUser) sessionStorage.setItem(SS_USER, JSON.stringify(nextUser));
-      else sessionStorage.removeItem(SS_USER);
-    } catch {
-      // ignore storage restrictions
-    }
-  };
-
-  const probeBackendAuth = async (overrideBase?: string) => {
-    const base = overrideBase !== undefined ? overrideBase : getConfiguredBackendUrl();
-    const isGhPages = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
-    if (isGhPages && !base) {
-      setBackendOnline(false);
-      setNeedsAdminSetup(false);
-      return false;
-    }
-    try {
-      const headers: Record<string, string> = {};
-      if (token && !token.startsWith('local:')) {
-        headers.Authorization = `Bearer ${token}`;
+    removeLegacyAuth();
+    if (!supabase) return;
+    // The first event (INITIAL_SESSION) restores a saved session after a reload.
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      setSession(next);
+      if (event === 'PASSWORD_RECOVERY') {
+        setModalInitialTab('password');
+        setModalOpen(true);
       }
-      const res = await fetch(`${base}/api/auth/status`, { headers });
-      if (!res.ok) throw new Error('offline');
-      const ct = res.headers.get('content-type') || '';
-      if (!ct.includes('application/json')) throw new Error('non-json');
-      const data = await res.json();
-      setBackendOnline(Boolean(data.backend_online));
-      setNeedsAdminSetup(Boolean(data.needs_admin_setup));
-      if (data.authenticated && data.user) {
-        persistSession(token, { ...data.user, mode: 'backend' });
-      } else if (user?.mode === 'backend') {
-        persistSession(null, null);
-      }
-      return true;
-    } catch {
-      setBackendOnline(false);
-      setNeedsAdminSetup(false);
-      return false;
-    }
-  };
-
-  useEffect(() => {
-    probeBackendAuth();
+    });
+    return () => data.subscription.unsubscribe();
   }, []);
 
-  const openAuthModal = (tab: 'login' | 'register' | 'admin' = 'login') => {
+  // The profile is read outside the auth callback, where calling the client again would deadlock.
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (!session) {
+      setUser(null);
+      return;
+    }
+    let cancelled = false;
+    loadUser(session)
+      .then((next) => {
+        if (cancelled) return;
+        if (next === 'disabled') {
+          supabase!.auth.signOut().catch(() => {});
+          setUser(null);
+          return;
+        }
+        setUser(next);
+      })
+      .catch(() => {
+        if (!cancelled) setUser(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // A token refresh keeps the same user, so the profile is only re-read when the account changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+
+  const openAuthModal = (tab: AuthTab = 'login') => {
     setModalInitialTab(tab);
     setModalOpen(true);
   };
-
   const closeAuthModal = () => setModalOpen(false);
 
-  const updateBackendUrl = async (url: string) => {
-    setConfiguredBackendUrl(url);
-    await probeBackendAuth(url.trim().replace(/\/$/, ''));
+  const login = async (email: string, password: string): Promise<AuthResult> => {
+    if (!supabase) return NOT_CONFIGURED;
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) return { ok: false, error: thaiAuthError(error.message) };
+    if ((await loadUser(data.session)) === 'disabled') {
+      await supabase.auth.signOut();
+      return { ok: false, error: 'บัญชีนี้ถูกปิดการใช้งาน กรุณาติดต่อผู้ดูแล' };
+    }
+    setModalOpen(false);
+    return { ok: true };
   };
 
-  const login = async (username: string, password: string): Promise<{ ok: boolean; error?: string }> => {
-    const uname = username.trim().toLowerCase();
-    if (!uname || !password) return { ok: false, error: 'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน' };
-
-    if (backendOnline) {
-      try {
-        const base = getConfiguredBackendUrl();
-        const res = await fetch(`${base}/api/auth/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: uname, password }),
-        });
-        const data = await res.json();
-        if (!res.ok) return { ok: false, error: data.detail || 'เข้าสู่ระบบไม่สำเร็จ' };
-        persistSession(data.access_token, { ...data.user, mode: 'backend' });
-        setModalOpen(false);
-        return { ok: true };
-      } catch {
-        return { ok: false, error: 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ' };
-      }
-    }
-
-    // Static GitHub Pages local Member sign-in (never grants admin)
-    try {
-      const members = JSON.parse(localStorage.getItem(LS_LOCAL_MEMBERS) || '[]') as any[];
-      const pwHash = await sha256Hex(`tlab_member:${uname}:${password}`);
-      const found = members.find((m) => m.username === uname && m.password_hash === pwHash);
-      if (!found) {
-        return { ok: false, error: 'ไม่พบบัญชีสมาชิกในเครื่องนี้ (หากยังไม่มีบัญชี กดแท็บ สมัครสมาชิก ได้เลยครับ)' };
-      }
-      persistSession(`local:member:${uname}`, {
-        id: found.id,
-        username: found.username,
-        display_name: found.display_name,
-        email: found.email || '',
-        role: 'member',
-        tier: 'free',
-        mode: 'local',
-      });
+  const register = async (email: string, password: string, displayName: string): Promise<AuthResult> => {
+    if (!supabase) return NOT_CONFIGURED;
+    if (password.length < MIN_PASSWORD) return { ok: false, error: `รหัสผ่านต้องมีอย่างน้อย ${MIN_PASSWORD} ตัวอักษร` };
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: { data: { display_name: displayName.trim() }, emailRedirectTo: authRedirectUrl() },
+    });
+    if (error) return { ok: false, error: thaiAuthError(error.message) };
+    if (data.session) {
       setModalOpen(false);
       return { ok: true };
-    } catch {
-      return { ok: false, error: 'ไม่สามารถตรวจสอบบัญชีได้' };
     }
+    return { ok: true, notice: 'ส่งลิงก์ยืนยันไปที่อีเมลแล้ว กดลิงก์นั้นเพื่อเปิดใช้บัญชี (หากเคยสมัครแล้ว ให้ใช้แท็บเข้าสู่ระบบ)' };
   };
 
-  const register = async (
-    username: string,
-    password: string,
-    displayName: string,
-    email: string
-  ): Promise<{ ok: boolean; error?: string }> => {
-    const uname = username.trim().toLowerCase();
-    if (uname.length < 3 || password.length < 6) {
-      return { ok: false, error: 'ชื่อผู้ใช้ต้องอย่างน้อย 3 ตัวอักษร และรหัสผ่านอย่างน้อย 6 ตัวอักษร' };
-    }
-    if (backendOnline) {
-      try {
-        const base = getConfiguredBackendUrl();
-        const res = await fetch(`${base}/api/auth/register`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: uname, password, display_name: displayName.trim() || uname, email: email.trim() }),
-        });
-        const data = await res.json();
-        if (!res.ok) return { ok: false, error: data.detail || 'สมัครสมาชิกไม่สำเร็จ' };
-        persistSession(data.access_token, { ...data.user, mode: 'backend' });
-        setModalOpen(false);
-        return { ok: true };
-      } catch {
-        return { ok: false, error: 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ' };
-      }
-    }
-
-    try {
-      const members = JSON.parse(localStorage.getItem(LS_LOCAL_MEMBERS) || '[]') as any[];
-      if (members.some((m) => m.username === uname)) {
-        return { ok: false, error: 'ชื่อผู้ใช้นี้มีอยู่แล้ว' };
-      }
-      const pwHash = await sha256Hex(`tlab_member:${uname}:${password}`);
-      const next = {
-        id: Date.now(),
-        username: uname,
-        display_name: displayName.trim() || uname,
-        email: email.trim(),
-        password_hash: pwHash,
-      };
-      members.push(next);
-      localStorage.setItem(LS_LOCAL_MEMBERS, JSON.stringify(members));
-      persistSession(`local:member:${uname}`, {
-        id: next.id,
-        username: next.username,
-        display_name: next.display_name,
-        email: next.email,
-        role: 'member',
-        tier: 'free',
-        mode: 'local',
-      });
-      setModalOpen(false);
-      return { ok: true };
-    } catch {
-      return { ok: false, error: 'ไม่สามารถบันทึกบัญชีสมาชิกได้' };
-    }
+  const sendMagicLink = async (email: string): Promise<AuthResult> => {
+    if (!supabase) return NOT_CONFIGURED;
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: { emailRedirectTo: authRedirectUrl(), shouldCreateUser: false },
+    });
+    if (error) return { ok: false, error: thaiAuthError(error.message) };
+    return { ok: true, notice: 'ส่งลิงก์เข้าสู่ระบบไปที่อีเมลแล้ว' };
   };
 
-  const setupAdmin = async (
-    username: string,
-    password: string,
-    displayName: string
-  ): Promise<{ ok: boolean; error?: string }> => {
-    if (!backendOnline) return { ok: false, error: 'ต้องเชื่อมต่อเซิร์ฟเวอร์ Backend ก่อนสร้างบัญชี Admin บนคลาวด์' };
-    try {
-      const base = getConfiguredBackendUrl();
-      const res = await fetch(`${base}/api/auth/setup-admin`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: username.trim().toLowerCase(), password, display_name: displayName.trim() || 'Boss Admin' }),
-      });
-      const data = await res.json();
-      if (!res.ok) return { ok: false, error: data.detail || 'ตั้งค่า Admin ไม่สำเร็จ' };
-      setNeedsAdminSetup(false);
-      persistSession(data.access_token, { ...data.user, mode: 'backend' });
-      setModalOpen(false);
-      return { ok: true };
-    } catch {
-      return { ok: false, error: 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ' };
-    }
+  const requestPasswordReset = async (email: string): Promise<AuthResult> => {
+    if (!supabase) return NOT_CONFIGURED;
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: authRedirectUrl() });
+    if (error) return { ok: false, error: thaiAuthError(error.message) };
+    return { ok: true, notice: 'ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมลแล้ว' };
   };
 
-  const unlockLocalAdmin = async (passphrase: string, createIfUnset = false): Promise<{ ok: boolean; error?: string }> => {
-    const clean = passphrase.trim();
-    if (clean.length < 8) {
-      return { ok: false, error: 'รหัสผ่าน Boss Admin ต้องมีอย่างน้อย 8 ตัวอักษร' };
-    }
-    try {
-      const storedHash = localStorage.getItem(LS_LOCAL_ADMIN_HASH);
-      const digest = await sha256Hex(`tlab_boss_vault_v2:${clean}`);
-      if (!storedHash) {
-        if (!createIfUnset) {
-          return { ok: false, error: 'ยังไม่ได้ตั้งรหัสผ่าน Boss Admin บนอุปกรณ์นี้' };
-        }
-        localStorage.setItem(LS_LOCAL_ADMIN_HASH, digest);
-        setHasLocalAdminPassphrase(true);
-      } else if (storedHash !== digest) {
-        return { ok: false, error: 'รหัสผ่าน Boss Admin ไม่ถูกต้อง' };
-      }
-      persistSession('local:admin', {
-        id: 1,
-        username: 'boss',
-        display_name: 'Boss Admin (Local Vault)',
-        role: 'admin',
-        tier: 'boss',
-        mode: 'local',
-      });
-      setModalOpen(false);
-      return { ok: true };
-    } catch {
-      return { ok: false, error: 'เบราว์เซอร์ไม่อนุญาตให้เข้าถึง Local Vault' };
-    }
+  const updatePassword = async (password: string): Promise<AuthResult> => {
+    if (!supabase) return NOT_CONFIGURED;
+    if (password.length < MIN_PASSWORD) return { ok: false, error: `รหัสผ่านต้องมีอย่างน้อย ${MIN_PASSWORD} ตัวอักษร` };
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) return { ok: false, error: thaiAuthError(error.message) };
+    return { ok: true, notice: 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว' };
   };
 
   const logout = () => {
-    persistSession(null, null);
+    setUser(null);
+    // Local scope signs this device out even when the network is down.
+    supabase?.auth.signOut({ scope: 'local' }).catch(() => {});
   };
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        token,
         isAdmin: user?.role === 'admin',
         isMember: Boolean(user),
-        backendOnline,
-        needsAdminSetup,
-        hasLocalAdminPassphrase,
+        configured: isSupabaseConfigured,
         modalOpen,
         modalInitialTab,
         openAuthModal,
         closeAuthModal,
         login,
         register,
-        setupAdmin,
-        unlockLocalAdmin,
-        updateBackendUrl,
+        sendMagicLink,
+        requestPasswordReset,
+        updatePassword,
         logout,
       }}
     >

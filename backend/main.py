@@ -671,7 +671,7 @@ async def health() -> dict[str, Any]:
             "cftc_cot": "Official Socrata API (Live)",
             "forexfactory_calendar": "Official JSON Feed (Live)",
             "fred_macro": fred["source"],
-            "cme_oi_gex": "CME Snapshot (Real)" if cme_snap else "Spot-Anchored Estimated Model",
+            "liquidity_model": "Snapshot" if cme_snap else "Spot-Anchored Estimated Model",
             "mcp_server": "Active (4 Tool Domains: intel, calc, backtest, guard)",
         },
         "quotes": quotes,
@@ -836,6 +836,9 @@ async def api_terminal(
         _load_morning_intel_fresh(),
         _load_fresh_public_json("market_state.json"),
     )
+
+    if not market["candles"]:
+        raise HTTPException(status_code=503, detail="ไม่มีข้อมูลแท่งเทียนล่าสุด")
 
     if sym == "XAUUSD" and abs(broker_offset) > 1e-6:
         candles = [
@@ -1037,6 +1040,8 @@ async def api_bt_presets() -> dict[str, Any]:
 async def api_bt_run(req: BacktestReq, request: Request) -> dict[str, Any]:
     _enforce_rate_limit(request, "backtest", 20, 60.0)
     data = await fetch_candles(req.symbol.upper(), req.timeframe.upper(), limit=200)
+    if not data["candles"]:
+        raise HTTPException(status_code=503, detail="ไม่มีข้อมูลแท่งเทียนสำหรับทดสอบ")
     return run_circuit_backtest(
         candles=data["candles"],
         preset_id=req.preset_id,
@@ -1152,7 +1157,9 @@ async def api_update_firewall(req: FirewallConfigReq, user: dict[str, Any] = Dep
 async def api_queue_mt5_plan(req: QueueMt5PlanReq, admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     cal = await fetch_economic_calendar()
     quotes = await fetch_live_quotes()
-    spread = quotes.get(req.symbol.upper(), {}).get("spread_points", 18.0)
+    spread = quotes.get(req.symbol.upper(), {}).get("spread_points")
+    if spread is None:
+        raise HTTPException(status_code=503, detail="ไม่มีข้อมูลสเปรดล่าสุด")
 
     fw = evaluate_pretrade_firewall(
         proposed_risk_usd=req.risk_usd,

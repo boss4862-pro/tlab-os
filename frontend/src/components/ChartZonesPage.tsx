@@ -190,9 +190,9 @@ export const ChartZonesPage: React.FC<Props> = ({
       cs.createPriceLine({ price: volProfile.val, color: '#f97316', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'VAL (70%)' });
     }
 
-    if (overlays.atrEnvelope && termData.smc?.vwap) {
+    if (overlays.atrEnvelope && termData.smc?.vwap && Number(termData.adr?.adr_usd) > 0) {
       const meanDay = Number(termData.smc.vwap);
-      const sd = Math.max(8, Number(termData.adr?.adr_usd || 36) * 0.45);
+      const sd = Number(termData.adr.adr_usd) * 0.45;
       cs.createPriceLine({ price: +(meanDay + sd).toFixed(2), color: '#94a3b8', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: '+1SD กรอบวัน' });
       cs.createPriceLine({ price: meanDay, color: '#64748b', lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true, title: 'VWAP ค่าเฉลี่ยวัน' });
       cs.createPriceLine({ price: +(meanDay - sd).toFixed(2), color: '#94a3b8', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: '-1SD กรอบวัน' });
@@ -319,6 +319,39 @@ export const ChartZonesPage: React.FC<Props> = ({
     return <div className="card text-muted">กำลังโหลดกราฟสดและโซนสภาพคล่อง...</div>;
   }
 
+  // No candles: nothing to analyse. Say so and offer TradingView's own live chart.
+  if (!termData.smc) {
+    return (
+      <div className="stack-md">
+        <div className="wrap" style={{ gap: 6 }}>
+          {['XAUUSD', 'EURUSD', 'USDJPY', 'BTCUSD'].map((s) => (
+            <button key={s} className={`pill ${symbol === s ? 'active' : ''}`} onClick={() => onSymbolChange(s)}>
+              {s === 'XAUUSD' ? 'ทอง (XAU)' : s === 'BTCUSD' ? 'BTC' : s}
+            </button>
+          ))}
+          <span className="text-muted">|</span>
+          {['M5', 'M15', 'H1', 'H4'].map((tf) => (
+            <button key={tf} className={`pill ${timeframe === tf ? 'active' : ''}`} onClick={() => onTimeframeChange(tf)}>
+              {tf}
+            </button>
+          ))}
+        </div>
+        <div className="card stack-sm">
+          <strong>ไม่มีข้อมูลแท่งเทียนล่าสุดสำหรับ {symbol}</strong>
+          <div className="text-muted" style={{ fontSize: 12.5 }}>
+            จึงยังไม่คำนวณโซนและโครงสร้าง ระบบจะลองใหม่อัตโนมัติ ระหว่างนี้ดูกราฟของ TradingView ด้านล่างได้
+          </div>
+        </div>
+        <TvSuperchartWidget
+          symbol={symbol === 'XAUUSD' ? 'OANDA:XAUUSD' : symbol === 'BTCUSD' ? 'BINANCE:BTCUSDT' : `FX:${symbol}`}
+          interval={timeframe === 'M5' ? '5' : timeframe === 'H1' ? '60' : timeframe === 'H4' ? '240' : '15'}
+          theme={theme}
+          height={480}
+        />
+      </div>
+    );
+  }
+
   const { market, smc, asia_range: asiaRange } = termData;
   const spotNow = Number(livePrice || market.price || 0);
 
@@ -394,16 +427,21 @@ export const ChartZonesPage: React.FC<Props> = ({
               <div className="wrap" style={{ gap: 8 }}>
                 <strong style={{ fontSize: 17 }}>{symbol} · {symbol === 'XAUUSD' ? 'ทองคำโลก' : symbol}</strong>
                 <span className="mono" style={{ fontSize: 19, fontWeight: 900 }}>
-                  {spotNow.toFixed(symbol === 'EURUSD' ? 5 : 2)}
+                  {spotNow ? spotNow.toFixed(symbol === 'EURUSD' ? 5 : 2) : 'ไม่มีข้อมูลล่าสุด'}
                 </span>
-                <span className={`tag mono ${market.change_24h_pct >= 0 ? 'tag-green' : 'tag-red'}`}>
-                  {market.change_24h_pct >= 0 ? '+' : ''}{market.change_24h_pct}% 24 ชม.
-                </span>
-                {(liveQuote?.bid || market.bid) && (
-                  <span className="tag tag-muted mono" style={{ fontSize: 10.5 }}>
-                    Bid {Number(liveQuote?.bid ?? market.bid).toFixed(symbol === 'EURUSD' ? 5 : 2)} / Ask {Number(liveQuote?.ask ?? market.ask).toFixed(symbol === 'EURUSD' ? 5 : 2)} · Spread {Number(liveQuote?.spread_points ?? market.spread_points ?? 18).toFixed(0)} pts
+                {market.stale ? (
+                  <span className="tag tag-gold mono" style={{ fontSize: 10.5 }}>ข้อมูล ณ {market.as_of || 'รอบก่อน'} ไม่ใช่ราคาสด</span>
+                ) : (
+                  <span className={`tag mono ${market.change_24h_pct >= 0 ? 'tag-green' : 'tag-red'}`}>
+                    {market.change_24h_pct >= 0 ? '+' : ''}{market.change_24h_pct}% 24 ชม.
                   </span>
                 )}
+                {(liveQuote?.bid ?? market.bid) && (liveQuote?.ask ?? market.ask) ? (
+                  <span className="tag tag-muted mono" style={{ fontSize: 10.5 }}>
+                    Bid {Number(liveQuote?.bid ?? market.bid).toFixed(symbol === 'EURUSD' ? 5 : 2)} / Ask {Number(liveQuote?.ask ?? market.ask).toFixed(symbol === 'EURUSD' ? 5 : 2)}
+                    {(liveQuote?.spread_points ?? market.spread_points) != null && ` · Spread ${Number(liveQuote?.spread_points ?? market.spread_points).toFixed(0)} pts`}
+                  </span>
+                ) : null}
               </div>
 
               <div className="wrap" style={{ gap: 6 }}>
@@ -658,13 +696,26 @@ export const ChartZonesPage: React.FC<Props> = ({
               {['M5', 'M15', 'H1', 'H4'].map((tf) => {
                 const vote = (termData.mtf_votes || []).find((v: any) => v.tf === tf);
                 const isActiveTf = timeframe === tf;
-                const isBull = isActiveTf ? techIndicators.vote.bias === 'BULLISH' : vote ? vote.bias === 'BULLISH' : smc.trend === 'BULLISH';
-                const rsiVal = isActiveTf ? techIndicators.rsiNow : vote ? Number(vote.rsi) : (smc.rsi14_now ?? 50);
-                const bullScore = isActiveTf
+                if (!isActiveTf && !vote) {
+                  return (
+                    <button
+                      key={tf}
+                      onClick={() => onTimeframeChange(tf)}
+                      className="card-soft stack-sm"
+                      style={{ textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--fg)', gap: 6 }}
+                    >
+                      <strong className="mono" style={{ fontSize: 14 }}>{tf}</strong>
+                      <div className="text-muted" style={{ fontSize: 11 }}>ไม่มีข้อมูล กดเพื่อคำนวณจากกราฟไทม์เฟรมนี้</div>
+                    </button>
+                  );
+                }
+                const isBull = isActiveTf ? techIndicators.vote.bias === 'BULLISH' : vote.bias === 'BULLISH';
+                const rsiVal = isActiveTf ? techIndicators.rsiNow : Number(vote.rsi);
+                const bullScore: number | null = isActiveTf
                   ? techIndicators.vote.bull
-                  : vote && typeof vote.bull_score === 'number'
+                  : typeof vote.bull_score === 'number'
                     ? vote.bull_score
-                    : isBull ? (rsiVal >= 55 ? 4 : 3) : rsiVal <= 45 ? 1 : 2;
+                    : null;
                 return (
                   <button
                     key={tf}
@@ -682,15 +733,17 @@ export const ChartZonesPage: React.FC<Props> = ({
                   >
                     <div className="row-between">
                       <strong className="mono" style={{ fontSize: 14 }}>{tf}</strong>
-                      <span className={`tag ${isBull ? 'tag-green' : 'tag-red'}`}>{isBull ? 'ขาขึ้น' : 'ขาลง'} ({bullScore}/5)</span>
+                      <span className={`tag ${isBull ? 'tag-green' : 'tag-red'}`}>{isBull ? 'ขาขึ้น' : 'ขาลง'}{bullScore === null ? '' : ` (${bullScore}/5)`}</span>
                     </div>
                     <div className="text-muted mono" style={{ fontSize: 11 }}>
-                      EMA20/50 {isBull ? 'ตัดขึ้น' : 'ตัดลง'} · RSI {Number(rsiVal).toFixed(0)}
+                      RSI {Number.isFinite(rsiVal) ? rsiVal.toFixed(0) : '—'}
                     </div>
-                    <div style={{ display: 'flex', height: 5, borderRadius: 999, overflow: 'hidden', background: 'var(--border)' }}>
-                      <div style={{ width: `${(bullScore / 5) * 100}%`, background: '#059669' }} />
-                      <div style={{ width: `${((5 - bullScore) / 5) * 100}%`, background: '#e11d48' }} />
-                    </div>
+                    {bullScore !== null && (
+                      <div style={{ display: 'flex', height: 5, borderRadius: 999, overflow: 'hidden', background: 'var(--border)' }}>
+                        <div style={{ width: `${(bullScore / 5) * 100}%`, background: '#059669' }} />
+                        <div style={{ width: `${((5 - bullScore) / 5) * 100}%`, background: '#e11d48' }} />
+                      </div>
+                    )}
                   </button>
                 );
               })}

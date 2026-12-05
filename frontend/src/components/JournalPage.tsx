@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { apiDelete, apiGet, apiPost, apiUploadFile } from '../api';
 import { useAuth } from '../auth';
-import { handleCloudFallback } from '../cloudFallback';
 
 const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 const EMOTIONS = ['สงบตามแผน', 'มั่นใจมีระบบ', 'FOMO / รีบเข้า', 'กลัวตกรถ / ลังเล', 'หัวร้อน / เอาคืน'];
@@ -14,7 +13,7 @@ interface Props {
 }
 
 export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) => {
-  const { user, isAdmin, openAuthModal } = useAuth();
+  const { user, openAuthModal } = useAuth();
   const [journal, setJournal] = useState<any>(null);
   const [fw, setFw] = useState<any>(null);
   const [days, setDays] = useState(90);
@@ -35,10 +34,10 @@ export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) =
     symbol: 'XAUUSD',
     side: 'BUY',
     lots: 0.25,
-    entry_price: livePrice ? +livePrice.toFixed(2) : 3640,
-    exit_price: livePrice ? +(livePrice + 15).toFixed(2) : 3655,
-    pnl: 375,
-    risk_usd: 200,
+    entry_price: livePrice ? +livePrice.toFixed(2) : 0,
+    exit_price: 0,
+    pnl: 0,
+    risk_usd: 0,
     session: 'NY',
     setup_tag: 'PB_TREND',
     emotion_pre: 'สงบตามแผน',
@@ -48,22 +47,29 @@ export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) =
     notes: '',
   });
 
+  const [loadError, setLoadError] = useState('');
+
   const refresh = async (s = sym, d = days) => {
-    const [j, f] = await Promise.all([
-      apiGet(`/api/journal?symbol=${s}&days=${d}`),
-      apiGet('/api/firewall'),
-    ]);
-    setJournal(j);
-    setFw(f);
-    if (f?.config) {
-      setCustomBal(String(f.config.account_balance || 10000));
-      setCustomRisk(String(f.config.max_risk_per_trade_pct || 1.0));
+    try {
+      const [j, f] = await Promise.all([
+        apiGet(`/api/journal?symbol=${s}&days=${d}`),
+        apiGet('/api/firewall'),
+      ]);
+      setJournal(j);
+      setFw(f);
+      setLoadError('');
+      if (f?.config) {
+        setCustomBal(String(f.config.account_balance || 10000));
+        setCustomRisk(String(f.config.max_risk_per_trade_pct || 1.0));
+      }
+    } catch (err: any) {
+      setLoadError(err?.message || 'โหลดบันทึกการเทรดไม่สำเร็จ');
     }
   };
 
   useEffect(() => {
     refresh(sym, days);
-  }, [sym, days]);
+  }, [sym, days, user?.id]);
 
   const autoCalcPnl = () => {
     const mult = form.symbol === 'XAUUSD' ? 100 : form.symbol === 'EURUSD' ? 100000 : form.symbol === 'USDJPY' ? 660 : 1;
@@ -81,8 +87,7 @@ export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) =
       setNotice('บันทึกออเดอร์พร้อม Risk, อารมณ์ และแท็กความผิดพลาดเรียบร้อยแล้ว');
       await refresh();
     } catch (err: any) {
-      setNotice(err?.message || 'กรุณาเข้าสู่ระบบก่อนบันทึกออเดอร์ส่วนตัว');
-      if (!user) openAuthModal('login');
+      setNotice(err?.message || 'บันทึกไม่สำเร็จ');
     }
   };
 
@@ -92,29 +97,32 @@ export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) =
       setNotice('ลบรายการเทรดเรียบร้อยแล้ว');
       await refresh();
     } catch (err: any) {
-      setNotice(err?.message || 'ไม่สามารถลบรายการตัวอย่างได้ — กรุณาเข้าสู่ระบบเพื่อจัดการพอร์ตส่วนตัว');
+      setNotice(err?.message || 'ลบรายการไม่สำเร็จ');
     }
   };
 
   const handleReset = async () => {
-    if (!window.confirm('ต้องการล้างข้อมูลเทรดส่วนตัวทั้งหมดเพื่อเริ่มบันทึกพอร์ตจริงใช่ไหม?')) return;
+    if (!window.confirm('ต้องการลบบันทึกเทรดของคุณทั้งหมดถาวรใช่ไหม?')) return;
     try {
       const res = await apiPost('/api/journal/reset');
       setNotice(res.message || 'ล้างข้อมูลเรียบร้อย');
       await refresh();
     } catch (err: any) {
-      setNotice(err?.message || 'กรุณาเข้าสู่ระบบก่อนล้างประวัติส่วนตัว');
-      if (!user) openAuthModal('login');
+      setNotice(err?.message || 'ล้างประวัติไม่สำเร็จ');
     }
   };
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const res = await apiUploadFile('/api/journal/import-mt5', file);
-    setNotice(res.message || 'นำเข้าจาก MT5 สำเร็จ');
     e.target.value = '';
-    await refresh();
+    try {
+      const res = await apiUploadFile('/api/journal/import-mt5', file);
+      setNotice(res.message || 'นำเข้าจาก MT5 สำเร็จ');
+      await refresh();
+    } catch (err: any) {
+      setNotice(err?.message || 'นำเข้าไฟล์ MT5 ไม่สำเร็จ');
+    }
   };
 
   const handleExportCsv = () => {
@@ -133,19 +141,13 @@ export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) =
   };
 
   const applyPreset = async (preset: string) => {
-    const updated = isAdmin
-      ? await apiPost('/api/firewall/config', { preset })
-      : await handleCloudFallback('POST', '/api/firewall/config', { preset });
+    const updated = await apiPost('/api/firewall/config', { preset });
     setFw(updated);
     if (updated?.config) {
       setCustomBal(String(updated.config.account_balance));
       setCustomRisk(String(updated.config.max_risk_per_trade_pct));
     }
-    setNotice(
-      isAdmin
-        ? `ตั้งค่า Global Risk Firewall "${preset}" เรียบร้อย`
-        : `บันทึกโปรไฟล์ความเสี่ยงส่วนตัว "${preset}" บนเครื่องนี้เรียบร้อย — อัปเดต Lot Calculator แล้ว ✓`
-    );
+    setNotice(`บันทึกโปรไฟล์ความเสี่ยง "${preset}" ${user ? 'ในบัญชีของคุณ' : 'บนเครื่องนี้'} และอัปเดต Lot Calculator แล้ว`);
     onFirewallUpdated?.();
   };
 
@@ -157,16 +159,14 @@ export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) =
       account_balance: bal,
       max_risk_per_trade_pct: rPct,
     };
-    const updated = isAdmin
-      ? await apiPost('/api/firewall/config', payload)
-      : await handleCloudFallback('POST', '/api/firewall/config', payload);
+    const updated = await apiPost('/api/firewall/config', payload);
     setFw(updated);
     setNotice(`บันทึกทุนพอร์ต $${bal.toLocaleString()} · เสี่ยง ${rPct}%/ไม้ เรียบร้อย — อัปเดตการคำนวณ Lot ทั้งระบบแล้ว ✓`);
     onFirewallUpdated?.();
   };
 
   if (!journal || !fw) {
-    return <div className="card text-muted">กำลังโหลดบันทึกการเทรดและเกราะคุมพอร์ต...</div>;
+    return <div className="card text-muted">{loadError || 'กำลังโหลดบันทึกการเทรดและเกราะคุมพอร์ต...'}</div>;
   }
 
   const { kpis, forensics, equity_curve, daily_calendar, trades } = journal;
@@ -262,10 +262,11 @@ export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) =
 
   return (
     <div className="stack-md">
-      {!user && journal?.is_demo && (
+      {loadError && <div className="card-soft" style={{ borderColor: 'var(--red)' }}>{loadError}</div>}
+      {!user && (
         <div className="card-soft row-between" style={{ borderLeft: '4px solid var(--gold)', flexWrap: 'wrap', gap: 10 }}>
           <div style={{ fontSize: 12.5 }}>
-            <strong>โหมดตัวอย่าง (Demo Journal):</strong> ข้อมูลด้านล่างเป็นชุดสาธิตสาธารณะ — เข้าสู่ระบบเพื่อบันทึกพอร์ตส่วนตัวและนำเข้าไฟล์ MT5 ของคุณเองแบบเป็นความลับ 100%
+            <strong>โหมดผู้เยี่ยมชม:</strong> บันทึกเก็บในเครื่องนี้เท่านั้น เข้าสู่ระบบเพื่อเก็บในบัญชีส่วนตัวและใช้ได้ทุกอุปกรณ์
           </div>
           <button className="btn btn-gold btn-sm" onClick={() => openAuthModal('login')}>
             เข้าสู่ระบบ / สมัครฟรี
@@ -289,7 +290,7 @@ export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) =
           </label>
           <button className="btn btn-sm" onClick={handleExportCsv}>ส่งออก CSV</button>
           <button className="btn btn-sm" onClick={() => window.print()}>พิมพ์รายงาน PDF</button>
-          <button className="btn btn-sm" onClick={handleReset}>ล้างข้อมูลตัวอย่าง</button>
+          <button className="btn btn-sm" onClick={handleReset}>ล้างประวัติทั้งหมด</button>
           <button className="btn btn-sm btn-gold" onClick={() => setShowAdd(!showAdd)}>+ บันทึกเทรด</button>
         </div>
       </div>
@@ -320,13 +321,13 @@ export const JournalPage: React.FC<Props> = ({ livePrice, onFirewallUpdated }) =
               <option value="London">London Killzone</option>
               <option value="NY">NY Overlap</option>
             </select>
-            <input className="input mono" type="number" placeholder="กำไร/ขาดทุน ($)" value={form.pnl} onChange={(e) => setForm({ ...form, pnl: +e.target.value })} />
+            <input className="input mono" type="number" placeholder="กำไร/ขาดทุน ($)" value={form.pnl || ''} onChange={(e) => setForm({ ...form, pnl: +e.target.value })} />
           </div>
           <div className="grid-4">
             <input className="input mono" type="number" step="0.01" placeholder="Lots" value={form.lots} onChange={(e) => setForm({ ...form, lots: +e.target.value })} />
-            <input className="input mono" type="number" step="0.01" placeholder="ราคาเข้า" value={form.entry_price} onChange={(e) => setForm({ ...form, entry_price: +e.target.value })} />
-            <input className="input mono" type="number" step="0.01" placeholder="ราคาออก" value={form.exit_price} onChange={(e) => setForm({ ...form, exit_price: +e.target.value })} />
-            <input className="input mono" type="number" step="1" placeholder="ความเสี่ยงตั้งต้น Risk ($)" value={form.risk_usd} onChange={(e) => setForm({ ...form, risk_usd: Math.max(1, +e.target.value) })} />
+            <input className="input mono" type="number" step="0.01" placeholder="ราคาเข้า" value={form.entry_price || ''} required onChange={(e) => setForm({ ...form, entry_price: +e.target.value })} />
+            <input className="input mono" type="number" step="0.01" placeholder="ราคาออก" value={form.exit_price || ''} required onChange={(e) => setForm({ ...form, exit_price: +e.target.value })} />
+            <input className="input mono" type="number" step="1" placeholder="ความเสี่ยงตั้งต้น Risk ($)" value={form.risk_usd || ''} onChange={(e) => setForm({ ...form, risk_usd: Math.max(0, +e.target.value) })} />
           </div>
           <div className="grid-4">
             <input className="input" placeholder="Setup Tag (เช่น PB_TREND)" value={form.setup_tag} onChange={(e) => setForm({ ...form, setup_tag: e.target.value })} />

@@ -1,0 +1,23 @@
+# Supabase project config used by the CLI and the GitHub integration.
+# The GitHub integration deploys new files in migrations/ and the functions declared below.
+project_id = "tlab-os"
+
+# Every function checks its own credentials in code (shared secret, MT5 token or an admin session),
+# because callers such as the sync script and MT5 do not hold a user JWT.
+[functions.health]
+verify_jwt = false
+
+[functions.sync-feeds]
+verify_jwt = false
+
+[functions.mt5-bridge]
+verify_jwt = false
+
+[functions.telegram-notify]
+verify_jwt = false
+
+[functions.admin-members]
+verify_jwt = false
+
+[functions.send-plan]
+verify_jwt = false

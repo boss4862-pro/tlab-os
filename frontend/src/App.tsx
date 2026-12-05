@@ -58,7 +58,6 @@ function Shell() {
   const [voiceOpenSignal, setVoiceOpenSignal] = useState<number>(0);
   const [symbol, setSymbol] = useState('XAUUSD');
   const [timeframe, setTimeframe] = useState('M15');
-  const [expiryMode, setExpiryMode] = useState('all');
 
   const [quotes, setQuotes] = useState<Record<string, any>>({});
   const [termData, setTermData] = useState<any>(null);
@@ -76,13 +75,13 @@ function Shell() {
     return stop;
   }, []);
 
-  const loadTerminal = (sym = symbol, tf = timeframe, exp = expiryMode, silent = false) => {
+  const loadTerminal = (sym = symbol, tf = timeframe, silent = false) => {
     if (!silent) setLoading(true);
     const offset = getBrokerOffset();
     const fw = getActiveFirewallConfig();
     const bal = Number(fw.account_balance || 10000);
     const rPct = Number(fw.max_risk_per_trade_pct || 1.0);
-    apiGet(`/api/terminal?symbol=${sym}&timeframe=${tf}&expiry_mode=${exp}&broker_offset=${offset}&balance=${bal}&risk_pct=${rPct}`)
+    apiGet(`/api/terminal?symbol=${sym}&timeframe=${tf}&broker_offset=${offset}&balance=${bal}&risk_pct=${rPct}`)
       .then(setTermData)
       .catch(() => {})
       .finally(() => {
@@ -91,11 +90,11 @@ function Shell() {
   };
 
   useEffect(() => {
-    loadTerminal(symbol, timeframe, expiryMode, false);
-    const autoTimer = setInterval(() => loadTerminal(symbol, timeframe, expiryMode, true), 60000);
+    loadTerminal(symbol, timeframe, false);
+    const autoTimer = setInterval(() => loadTerminal(symbol, timeframe, true), 60000);
     return () => clearInterval(autoTimer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbol, timeframe, expiryMode]);
+  }, [symbol, timeframe]);
 
   const navigate = (p: PageKey) => {
     setPage(p === 'admin' && !isAdmin ? 'today' : p);
@@ -114,6 +113,7 @@ function Shell() {
         user={user}
         onLogin={() => openAuthModal('login')}
         onLogout={logout}
+        onAccount={() => openAuthModal('password')}
         onRefresh={() => loadTerminal()}
         loading={loading}
         connMode={connMode}
@@ -155,7 +155,7 @@ function Shell() {
                 symbol={symbol}
                 livePrice={quotes[symbol]?.price ?? quotes.XAUUSD?.price}
                 termData={termData}
-                onFirewallUpdated={() => loadTerminal(symbol, timeframe, expiryMode, true)}
+                onFirewallUpdated={() => loadTerminal(symbol, timeframe, true)}
                 onOpenVoice={() => setVoiceOpenSignal((v) => v + 1)}
               />
             </div>
@@ -167,13 +167,8 @@ function Shell() {
                 termData={termData}
                 livePrice={quotes.XAUUSD?.price}
                 liveQuote={quotes.XAUUSD}
-                theme={effectiveTheme}
                 symbol={symbol}
                 timeframe={timeframe}
-                expiryMode={expiryMode}
-                onTimeframeChange={setTimeframe}
-                onExpiryChange={setExpiryMode}
-                onRefreshTerminal={() => loadTerminal()}
               />
             </div>
           )}
