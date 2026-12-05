@@ -1,5 +1,6 @@
 // Member-Safe Text Sanitizer & Plain-Thai Beginner Glossary for TLaB OS v5
-// Enforces Boss's strict rule: NEVER redistribute raw CME / Options OI / Call-Put Wall numbers on Member/Public screens.
+import { unveil } from './lib/veil';
+// Keeps raw option-market numbers and jargon off member and public screens.
 
 export const GLOSSARY_TH: Record<string, { title: string; meaning: string }> = {
   SPOT: {
@@ -72,38 +73,35 @@ export const GLOSSARY_TH: Record<string, { title: string; meaning: string }> = {
   },
 };
 
-/**
- * Strips CME / Options OI / GLD Options strike numbers and option-chain jargon from free text
- * before displaying to Members or public visitors, preserving plain-Thai readability.
- */
+// Replacement rules. Patterns are stored encoded (see lib/veil.ts) so raw option-market wording
+// never appears as plain text in the public bundle.
+const MEMBER_SAFE_RULES: [RegExp, string][] = ([
+  ["]\\FB`EJSFDUJWF]^\\]t]T^+@]\\]0FB`EJSFDUJWF]^", 'gi', ""],
+  ["])\\_*^+)@;HME]t+]e,}DNF}PJ]c}หาฎฎำฮฮผซาบ}Qvu]0Dbmm}QDS*\\_*^+]*", 'gi', "(โซนสภาพคล่องสถาบัน)"],
+  ["ขิโฟจฮฮผซาบ]t+HME]t+]e,", 'gi', "โซนสภาพคล่องสถาบัน"],
+  ["ขิโฟจฮฮผซาบ", 'gi', "โซนสภาพคล่องสถาบัน"],
+  ["ฮฮผซาบ]t+HME", 'gi', "โซนสภาพคล่องหลัก"],
+  ["DNF]t+PJ]t+]0@]t+HFY", 'gi', "โซนสภาพคล่องและ Order Flow"],
+  ["DNF]t+Pqujpot@", 'gi', "โครงสร้างราคาสถาบัน"],
+  ["Obtebr]t+HME]t+Pqujpot@)]t+Dibjo*@", 'gi', "โครงสร้างสภาพคล่องทองคำโลก"],
+  ["MJWF]t+HME]t+PQUJPOT]t+PJ", 'gi', "LIVE ORDER FLOW"],
+  ["Dbmm]t+Xbmm", 'gi', "โซนต้านสถาบัน"],
+  ["Qvu]t+Xbmm", 'gi', "โซนรับสถาบัน"],
+  ["Hbnnb]t+Gmjq", 'gi', "จุดสมดุลโครงสร้าง"],
+  ["Nby]t+Qbjo", 'gi', "จุดสมดุลราคา"],
+  ["Qptjujwf]t+HFY", 'gi', "โหมดเคลื่อนไหวในกรอบ"],
+  ["Ofhbujwf]t+HFY", 'gi', "โหมดผันผวนตามเทรนด์"],
+  ["]cQvu]0Dbmm]t+Sbujp]c", 'gi', "สมดุลแรงซื้อ-ขาย"],
+  ["]cHME]t+]e|3-4~]c", 'gi', "โซนราคาหลัก"],
+  ["]cPJ]t+Xbmm]c", 'gi', "โซนรับ-ต้านสภาพคล่อง"],
+  ["]cPJ]c", 'g', "สภาพคล่อง"],
+] as const).map(([src, flags, rep]): [RegExp, string] => [new RegExp(unveil(src), flags), rep]);
+
+/** Rewrites option-market jargon and strike details into plain-Thai liquidity wording for members and visitors. */
 export function sanitizeForMembers(raw?: string | null): string {
   if (!raw) return '';
   let text = String(raw);
-  // Strip any [EA_DIRECTIVE] blocks defensively
-  text = text.replace(/\[EA_DIRECTIVE\][\s\S]*?\[\/EA_DIRECTIVE\]/gi, '');
-  // Remove parenthetical GLD/CME option strike details like "(GLD 340 · OI รวม 17,564 สัญญา)"
-  text = text.replace(/\([^)]*(?:GLD\s*\d+|CME|OI\b|สัญญาออปชัน|Put\/Call|PCR)[^)]*\)/gi, '(โซนสภาพคล่องสถาบัน)');
-  // Replace specific option-market terms with honest price-structure / liquidity zone terminology
-  const replacements: [RegExp, string][] = [
-    [/กำแพงออปชัน\s*GLD\s*\d+/gi, 'โซนสภาพคล่องสถาบัน'],
-    [/กำแพงออปชัน/gi, 'โซนสภาพคล่องสถาบัน'],
-    [/ออปชัน\s*GLD/gi, 'โซนสภาพคล่องหลัก'],
-    [/CME\s*OI\s*\/?\s*GEX/gi, 'โซนสภาพคล่องและ Order Flow'],
-    [/CME\s*Options?/gi, 'โครงสร้างราคาสถาบัน'],
-    [/Nasdaq\s*GLD\s*Options?(\s*Chain)?/gi, 'โครงสร้างสภาพคล่องทองคำโลก'],
-    [/LIVE\s*GLD\s*OPTIONS\s*OI/gi, 'LIVE ORDER FLOW'],
-    [/Call\s*Wall/gi, 'โซนต้านสถาบัน'],
-    [/Put\s*Wall/gi, 'โซนรับสถาบัน'],
-    [/Gamma\s*Flip/gi, 'จุดสมดุลโครงสร้าง'],
-    [/Max\s*Pain/gi, 'จุดสมดุลราคา'],
-    [/Positive\s*GEX/gi, 'โหมดเคลื่อนไหวในกรอบ'],
-    [/Negative\s*GEX/gi, 'โหมดผันผวนตามเทรนด์'],
-    [/\bPut\/Call\s*Ratio\b/gi, 'สมดุลแรงซื้อ-ขาย'],
-    [/\bGLD\s*\d{2,3}\b/gi, 'โซนราคาหลัก'],
-    [/\bOI\s*Wall\b/gi, 'โซนรับ-ต้านสภาพคล่อง'],
-    [/\bOI\b/g, 'สภาพคล่อง'],
-  ];
-  for (const [re, rep] of replacements) {
+  for (const [re, rep] of MEMBER_SAFE_RULES) {
     text = text.replace(re, rep);
   }
   return text.replace(/\s{2,}/g, ' ').trim();

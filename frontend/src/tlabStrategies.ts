@@ -1,3 +1,4 @@
+import { unveil } from './lib/veil';
 // Trade Like a Boss — Adaptive v3.08 Strategy Engine, Compliance Content Studio & Cloud Dispatch
 // Mirrors TLAB_MT5_Alert_Bridge_v3.08.mq5 (4 regimes + playbooks + PLAN|/SWITCH| protocol).
 // Levels come only from live candles (liquidity highs/lows, VWAP, Asia range). With no live price there is no plan.
@@ -336,19 +337,19 @@ export function buildTlabV308Strategies(termData: any, livePrice?: number, liveQ
 // =========================================================
 // COMPLIANCE-SAFE POST & SCRIPT GENERATOR
 // =========================================================
-// Some terms are assembled so that they never appear as literal text in the public bundle.
-const FORBIDDEN_MAIN_CAPTION = [
-  'การันตี',
-  'กำไรแน่นอน',
-  'รวยเร็ว',
-  'ไม่มีขาดทุน',
-  ['ดูแล', 'พอร์ต'].join(''),
-  ['TM', 'GM'].join(''),
-  ['เปิด', 'พอร์ต'].join(''),
-  'โบนัส',
-  'รีเบท',
-  ['@trade', 'likeaboss'].join(''),
-];
+// Stored encoded (see lib/veil.ts) so these words never appear as plain text in the public bundle.
+const FORBIDDEN_MAIN_CAPTION: string[] = [
+  "ขำฤาบถึ",
+  "ขิๅฤโบ้บฮบ",
+  "ฤศรแฤ่ศ",
+  "ๅย้ยึฃำตธูบ",
+  "ตฺโฦฟฮฤํถ",
+  "UNHN",
+  "แผีตฟฮฤํถ",
+  "ใปบาห",
+  "ฤึแปธ",
+  "Ausbefmjlfbcptt",
+].map(unveil);
 
 const DISCLAIMER = 'บทวิเคราะห์นี้จัดทำขึ้นเพื่อเป็นข้อมูลประกอบการตัดสินใจเท่านั้น ไม่ใช่คำแนะนำการลงทุน';
 const FIRST_COMMENT_CTA = '💬 ติดตามแผนทองคำรายวันและแจ้งเตือนข่าวแรง ทัก LINE ได้เลยครับ 👉 https://lin.ee/S8m3XSx';

@@ -1,10 +1,12 @@
 name: Sync Market Data Feeds
 
-# Refreshes the static JSON feeds that ship with the site (Cloudflare Pages rebuilds on the commit):
-# market_state, calendar, macro_snapshot, morning_intel, daily_history, plus the member-safe
-# liquidity_map and smart_money feeds. Safe by design: an upstream outage never overwrites a good
-# calendar.json with [] (the file is only replaced after validation). When the repository secret
-# TLAB_SYNC_SECRET and variable VITE_SUPABASE_URL exist, the same feeds are copied to Supabase.
+# Every 3 hours: rebuild the member-safe feeds (market_state, calendar, macro_snapshot, morning_intel,
+# daily_history, liquidity_map, smart_money) and push them to Supabase, where the site reads the newest
+# copy. Today's plan rounds come from the cloud copy of morning_intel (pushed by cloud-automation), so
+# the studio PC does not need to be on.
+# The JSON files are committed (which rebuilds Cloudflare Pages) only on a manual/dispatched run, once a
+# day in the 00:15 UTC slot (07:15 ICT), or whenever the Supabase push did not succeed.
+# An upstream outage never overwrites a good calendar.json with [].
 
 on:
   schedule:
@@ -56,9 +58,11 @@ jobs:
         run: pip install -q -r requirements.txt
 
       - name: Rebuild market_state, macro_snapshot, morning_intel, liquidity_map, smart_money
+        id: feeds
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
           TLAB_SYNC_SECRET: ${{ secrets.TLAB_SYNC_SECRET }}
           PYTHONPATH: .
         run: python scripts/sync_tlab_feeds.py
@@ -75,7 +79,18 @@ jobs:
 
       - name: Commit feed changes
         id: commit
+        env:
+          EVENT: ${{ github.event_name }}
+          SUPABASE_OK: ${{ steps.feeds.outputs.supabase_ok }}
         run: |
+          HOUR=$(date -u +%H)
+          if [ "$EVENT" != "schedule" ] || [ "$SUPABASE_OK" != "true" ] || [ "$HOUR" -lt 3 ]; then
+            echo "Committing feeds (event=$EVENT, supabase_ok=${SUPABASE_OK:-false}, utc_hour=$HOUR)."
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Supabase already has the fresh feeds; daily commit happens in the 00:15 UTC run."
+            exit 0
+          fi
           git config user.name "tlab-os-bot"
           git config user.email "tlab-os-bot@users.noreply.github.com"
           git add frontend/public/market_state.json frontend/public/calendar.json \
@@ -86,7 +101,8 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "No feed changes."
           else
-            git commit -m "chore(feeds): scheduled data sync [skip ci]"
+            # No [skip ci]: Cloudflare Pages should rebuild with the committed files.
+            git commit -m "chore(feeds): data sync $(date -u +%Y-%m-%dT%H:%MZ)"
             git pull --rebase --autostash origin main
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"

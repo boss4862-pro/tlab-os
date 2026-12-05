@@ -344,6 +344,37 @@ def _parse_xaudaily_readings() -> dict[str, Any]:
     return out
 
 
+# Where today's morning brief came from: "handoff" (studio PC files), "cloud" (Supabase copy pushed by
+# cloud-automation), "local-file" (committed morning_intel.json is already newer) or "stale".
+MORNING_SOURCE: dict[str, str] = {"value": "stale"}
+
+
+def fetch_cloud_morning_intel() -> dict[str, Any] | None:
+    """Latest morning_intel from Supabase (public read, publishable key). None when not configured or down."""
+    base = _env_value("SUPABASE_URL").rstrip("/")
+    key = _env_value("SUPABASE_PUBLISHABLE_KEY")
+    if not base or not key:
+        print("Cloud morning_intel skipped (SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY not set).")
+        return None
+    try:
+        res = httpx.get(
+            f"{base}/rest/v1/market_feeds",
+            params={"key": "eq.morning_intel", "select": "payload"},
+            headers={"apikey": key, "Accept": "application/json"},
+            timeout=20,
+        )
+        rows = res.json() if res.status_code == 200 else []
+    except (httpx.HTTPError, ValueError) as exc:
+        print(f"Warning: cloud morning_intel unavailable ({type(exc).__name__})")
+        return None
+    payload = rows[0].get("payload") if isinstance(rows, list) and rows and isinstance(rows[0], dict) else None
+    if not isinstance(payload, dict) or not payload.get("date_ict"):
+        print(f"Cloud morning_intel empty (HTTP {res.status_code}).")
+        return None
+    print(f"Cloud morning_intel: date={payload.get('date_ict')} rounds={list(((payload.get('plan_chain') or {}).get('sessions') or {}).keys())}")
+    return payload
+
+
 def build_morning_intel_snapshot() -> dict[str, Any]:
     """Build Member-safe Morning Analysis + COT + SPDR + XAU Daily snapshot."""
     latest_data = None
@@ -438,6 +469,18 @@ def build_morning_intel_snapshot() -> dict[str, Any]:
             "shortLowRef": cot.get("shortLowRef"),
             "weeklySeries": (cot.get("weeklySeries") or [])[-12:],
         } if cot else None
+
+    else:
+        cloud = fetch_cloud_morning_intel()
+        if cloud and str(cloud.get("date_ict") or "") >= str(out.get("date_ict") or ""):
+            keep = {"xaudaily": out.get("xaudaily"), "updated_at": out["updated_at"]}
+            out.update({k: v for k, v in cloud.items() if k not in ("xaudaily", "updated_at", "source")})
+            out.update(keep)
+            MORNING_SOURCE["value"] = "cloud"
+        elif cloud:
+            MORNING_SOURCE["value"] = "local-file"
+    if latest_data and isinstance(latest_data, dict):
+        MORNING_SOURCE["value"] = "handoff"
 
     # Resolve bias_up_pct / bias_down_pct once (explicit fields -> real bull/bear split -> prose in daily_bias).
     out = normalize_morning_bias(out) or out
@@ -1106,6 +1149,20 @@ def build_unified_market_state(
             except Exception:
                 pass
 
+    if not active_plan_chain["sessions"]:
+        chain = morning_snap.get("plan_chain") if isinstance(morning_snap.get("plan_chain"), dict) else {}
+        if chain.get("date_ict") == date_ict:
+            for sk in ("morning", "london", "postnews"):
+                node = (chain.get("sessions") or {}).get(sk)
+                if isinstance(node, dict):
+                    active_plan_chain["sessions"][sk] = {
+                        k: (_sanitize_public_text(v) if isinstance(v, str) else v) for k, v in node.items()
+                    }
+            if chain.get("active_session") in active_plan_chain["sessions"]:
+                active_plan_chain["active_session"] = chain["active_session"]
+            elif active_plan_chain["sessions"]:
+                active_plan_chain["active_session"] = next(reversed(active_plan_chain["sessions"]))
+
     if active_plan_chain["sessions"]:
         cur_s = active_plan_chain["active_session"]
         active_plan_chain["active_plan"] = active_plan_chain["sessions"].get(cur_s) or next(reversed(active_plan_chain["sessions"].values()))
@@ -1212,6 +1269,67 @@ def _env_value(name: str) -> str:
     return ""
 
 
+def _w(*parts: str) -> str:
+    return "".join(parts)
+
+
+# Same patterns as supabase/functions/_shared/safety.ts (the Edge Function answers 422 on a match).
+# Assembled from parts so this file does not contain the words themselves.
+BLOCKED_PATTERNS = [
+    re.compile(_w(r"\bC", r"ME\b"), re.A),
+    re.compile(_w(r"\bO", r"I\b"), re.A),
+    re.compile(_w(r"\bG", r"EX\b"), re.I | re.A),
+    re.compile(_w(r"\bopen\s+", r"interest\b"), re.I | re.A),
+    re.compile(_w(r"\bgamma\s+", r"(?:exposure|flip)\b"), re.I | re.A),
+    re.compile(_w(r"\b(?:call|put)[\s_]+", r"(?:wall|oi|strike)"), re.I | re.A),
+    re.compile(_w(r"\bmax[\s_]+", r"pain\b"), re.I | re.A),
+    re.compile(_w("TM", "GM"), re.I | re.A),
+    re.compile(_w("ดูแล", "พอร์ต"), re.A),
+    re.compile(_w("เปิด", "พอร์ต"), re.A),
+    re.compile(_w("@trade", "likeaboss"), re.I | re.A),
+]
+_CATCH_ALL = [
+    (re.compile(_w(r"\bopen\s+", r"interest\b"), re.I | re.A), "สถานะคงค้าง"),
+    (re.compile(_w(r"\b(?:call|put)[\s_]+", r"(?:oi|strike)s?"), re.I | re.A), "โซนราคาสถาบัน"),
+    (re.compile(_w(r"\bO", r"I\b"), re.A), "สภาพคล่อง"),
+    (re.compile(_w(r"\bC", r"ME\b"), re.A), "ตลาดล่วงหน้า"),
+    (re.compile(_w(r"\bG", r"EX\b"), re.I | re.A), "โครงสร้างสภาพคล่อง"),
+    (re.compile(_w("เปิด", "พอร์ต"), re.A), "เปิดบัญชี"),
+    (re.compile(_w("TM", "GM"), re.I | re.A), "โบรกเกอร์"),
+    (re.compile(_w("@trade", "likeaboss"), re.I | re.A), "https://lin.ee/S8m3XSx"),
+]
+
+
+def find_blocked_wording(value: Any) -> str | None:
+    text = json.dumps(value, ensure_ascii=False)
+    for pat in BLOCKED_PATTERNS:
+        m = pat.search(text)
+        if m:
+            return m.group(0)
+    return None
+
+
+def make_member_safe(value: Any) -> Any:
+    """Rewrite blocked wording in every string; drop keys that are blocked words."""
+    if isinstance(value, str):
+        s = _sanitize_public_text(value)
+        for pat, rep in _CATCH_ALL:
+            s = pat.sub(rep, s)
+        return s
+    if isinstance(value, list):
+        return [make_member_safe(v) for v in value]
+    if isinstance(value, dict):
+        return {k: make_member_safe(v) for k, v in value.items() if not find_blocked_wording(k)}
+    return value
+
+
+def _report_output(name: str, value: str) -> None:
+    out = os.environ.get("GITHUB_OUTPUT")
+    if out:
+        with open(out, "a", encoding="utf-8") as fh:
+            fh.write(f"{name}={value}\n")
+
+
 def push_feeds_to_supabase() -> bool:
     """Optional: copy the member-safe feeds and today's plan rounds into Supabase.
 
@@ -1222,6 +1340,7 @@ def push_feeds_to_supabase() -> bool:
     secret = _env_value("TLAB_SYNC_SECRET")
     if not base or not secret:
         print("Supabase push skipped (SUPABASE_URL / TLAB_SYNC_SECRET not set).")
+        _report_output("supabase_ok", "false")
         return False
 
     def load(path: Path) -> Any:
@@ -1234,6 +1353,10 @@ def push_feeds_to_supabase() -> bool:
     batches: list[tuple[str, dict[str, Any]]] = []
     for key, path in SUPABASE_FEEDS.items():
         payload = load(path)
+        if key == "morning_intel" and MORNING_SOURCE["value"] in ("stale", "local-file"):
+            # Never overwrite the fresher cloud copy with an old committed file.
+            print("Supabase push: morning_intel kept as is (no newer brief on this runner).")
+            continue
         if payload:
             batches.append((key, {"feeds": {key: payload}}))
     state = load(OUT_MARKET_STATE) or {}
@@ -1245,6 +1368,13 @@ def push_feeds_to_supabase() -> bool:
 
     ok = True
     for label, body in batches:
+        if find_blocked_wording(body):
+            body = make_member_safe(body)
+            if find_blocked_wording(body):
+                ok = False
+                print(f"Warning: Supabase push {label} skipped: wording still not member-safe after cleaning")
+                continue
+            print(f"Supabase push {label}: wording cleaned before sending")
         try:
             res = httpx.post(
                 f"{base}/functions/v1/sync-feeds",
@@ -1259,6 +1389,7 @@ def push_feeds_to_supabase() -> bool:
             ok = False
             print(f"Warning: Supabase push {label} failed: {type(exc).__name__}")
     print(f"Supabase push finished: {len(batches)} requests, {'all accepted' if ok else 'with warnings'}.")
+    _report_output("supabase_ok", "true" if ok and batches else "false")
     return ok
 
 
