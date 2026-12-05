@@ -4,7 +4,7 @@
   "strategy_version": "TLAB Adaptive v4.0",
   "member_safe": true,
   "date_ict": "2026-12-05",
-  "updated_at_ict": "2026-12-05 06:56 น.",
+  "updated_at_ict": "2026-12-05 07:54 น.",
   "active_plan_chain": {
     "pipeline_version": "v4.9",
     "strategy_version": "TLAB Adaptive v4.2",
@@ -95,75 +95,75 @@
   "order_flow_intel": {
     "ok": true,
     "perp_venue": "Hyperliquid",
-    "perp_price": 3781.95,
-    "futures_active_value_usd": 235779740,
-    "funding_rate_8h_pct": -0.0274,
-    "bid_ask_wall_ratio": 0.91,
+    "perp_price": 3791.15,
+    "futures_active_value_usd": 236189340,
+    "funding_rate_8h_pct": 0.0238,
+    "bid_ask_wall_ratio": 0.89,
     "bid_liquidity_walls": [
       {
+        "price": 3730.0,
+        "size_oz": 497.29,
+        "notional_usd": 1854881
+      },
+      {
         "price": 3630.0,
-        "size_oz": 467.87,
-        "notional_usd": 1698352
+        "size_oz": 473.54,
+        "notional_usd": 1718943
       },
       {
-        "price": 3720.0,
-        "size_oz": 423.98,
-        "notional_usd": 1577215
-      },
-      {
-        "price": 3740.0,
-        "size_oz": 365.06,
-        "notional_usd": 1365306
+        "price": 3750.0,
+        "size_oz": 446.46,
+        "notional_usd": 1674240
       }
     ],
     "ask_liquidity_walls": [
       {
-        "price": 3790,
-        "size_oz": 483.78,
-        "notional_usd": 1833526
+        "price": 3870.0,
+        "size_oz": 607.52,
+        "notional_usd": 2351090
       },
       {
         "price": 3820.0,
-        "size_oz": 430.83,
-        "notional_usd": 1645764
+        "size_oz": 485.38,
+        "notional_usd": 1854171
       },
       {
-        "price": 3810.0,
-        "size_oz": 424.96,
-        "notional_usd": 1619109
+        "price": 3800,
+        "size_oz": 448.43,
+        "notional_usd": 1704033
       }
     ],
     "polymarket_fed": [
       {
         "title": "Fed Decision in December?",
-        "total_volume_usd": 104125464,
+        "total_volume_usd": 104997869,
         "dominant_action": "HIKE",
         "dominant_action_th": "ขึ้นดอกเบี้ย",
-        "dominant_pct": 98.25,
+        "dominant_pct": 98.0,
         "outcomes": [
           {
             "label": "25 bps increase",
             "action": "HIKE",
-            "last_traded_pct": 96.7
+            "last_traded_pct": 96.55
           },
           {
             "label": "No change",
             "action": "HOLD",
-            "last_traded_pct": 1.75
+            "last_traded_pct": 1.85
           },
           {
             "label": "50+ bps increase",
             "action": "HIKE",
-            "last_traded_pct": 1.55
+            "last_traded_pct": 1.45
           }
         ]
       },
       {
         "title": "Fed Decision in January?",
-        "total_volume_usd": 6731666,
+        "total_volume_usd": 6736339,
         "dominant_action": "HIKE",
         "dominant_action_th": "ขึ้นดอกเบี้ย",
-        "dominant_pct": 55.95,
+        "dominant_pct": 56.05,
         "outcomes": [
           {
             "label": "25 bps increase",
@@ -178,7 +178,7 @@
           {
             "label": "50+ bps increase",
             "action": "HIKE",
-            "last_traded_pct": 1.45
+            "last_traded_pct": 1.55
           }
         ]
       }
@@ -276,7 +276,7 @@
     },
     {
       "date_ict": "2026-12-05",
-      "synced_at_ict": "2026-12-05 06:56 น.",
+      "synced_at_ict": "2026-12-05 07:54 น.",
       "spot_xau": 3794.59,
       "thai_bar_sell": 58850,
       "usdthb": 33.96,

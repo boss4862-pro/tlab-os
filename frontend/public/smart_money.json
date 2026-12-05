@@ -4,11 +4,6 @@
   "source": "CFTC COT รายสัปดาห์ (ทองคำ)",
   "series": [
     {
-      "date": "2026-06-02",
-      "funds_net": 112179,
-      "commercial_net": -20154
-    },
-    {
       "date": "2026-06-09",
       "funds_net": 105863,
       "commercial_net": -19300
@@ -132,16 +127,21 @@
       "date": "2026-11-24",
       "funds_net": 101411,
       "commercial_net": -7121
+    },
+    {
+      "date": "2026-12-01",
+      "funds_net": 92294,
+      "commercial_net": -545
     }
   ],
   "summary": {
-    "latest_date": "2026-11-24",
-    "funds_net": 101411,
-    "commercial_net": -7121,
-    "funds_week_change": -1531,
-    "commercial_week_change": -2530,
-    "funds_4w_change": -4151,
-    "commercial_4w_change": 2453,
+    "latest_date": "2026-12-01",
+    "funds_net": 92294,
+    "commercial_net": -545,
+    "funds_week_change": -9117,
+    "commercial_week_change": 6576,
+    "funds_4w_change": -11320,
+    "commercial_4w_change": 8367,
     "funds_trend_th": "กองทุนทยอยลดฝั่งซื้อ",
     "commercial_trend_th": "ผู้ผลิตและรายใหญ่ฝั่งป้องกันความเสี่ยงลดการขายลง"
   }
