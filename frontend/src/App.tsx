@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { apiGet, connectLiveQuotes, subscribeConnectionMode, type ConnectionMode } from './api';
 import { subscribeFeedChanges } from './lib/feeds';
 import { useThaiGoldBenchmark } from './v8/lib/thaiGold';
+import { useGoldOrderFlow } from './v8/lib/goldFlow';
 import { useAuth } from './auth';
 import { getActiveFirewallConfig, getBrokerOffset } from './cloudFallback';
 import { ChartZonesPage } from './components/ChartZonesPage';
@@ -136,7 +137,8 @@ function Shell() {
 
   const xau = quotes.XAUUSD;
   const thaiGoldCtx = useThaiGoldBenchmark(termData, xau?.price, xau?.usdthb ?? termData?.global_macro?.usdthb);
-  const pageProps = { persona, termData, quote: xau, onNavigate: navigate, thaiGoldCtx };
+  const goldFlow = useGoldOrderFlow(termData, xau?.price ?? termData?.market?.price, thaiGoldCtx);
+  const pageProps = { persona, termData, quote: xau, onNavigate: navigate, thaiGoldCtx, goldFlow };
 
   return (
     <div className="v7-shell">

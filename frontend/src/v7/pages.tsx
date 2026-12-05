@@ -12,6 +12,8 @@ import { TrapTrainer } from './components/TrapTrainer';
 import { BiasMeter, LineCta, NextNews, PriceHeadline } from './components/Cards';
 import { PastMacroCard } from '../v8/PastMacroCard';
 import { ThaiBrokerBoard } from '../v8/ThaiBrokerBoard';
+import { GoldOrderFlowPanel, GoldOrderFlowStrip } from '../v8/GoldOrderFlow';
+import type { GoldFlowState } from '../v8/lib/goldFlow';
 import { annotateThaiText, fmtThb, type ThaiGoldCtx } from '../v8/lib/thaiGold';
 
 interface PageProps {
@@ -20,6 +22,7 @@ interface PageProps {
   quote?: any;
   onNavigate: (p: PageKey) => void;
   thaiGoldCtx?: ThaiGoldCtx;
+  goldFlow?: GoldFlowState;
 }
 
 function useMarket(termData: any, quote?: any) {
@@ -54,7 +57,7 @@ const QuickLink: React.FC<{ label: string; sub: string; onClick: () => void }> =
   </button>
 );
 
-export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavigate, thaiGoldCtx }) => {
+export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavigate, thaiGoldCtx, goldFlow }) => {
   const m = useMarket(termData, quote);
   if (persona === 'thai') {
     return (
@@ -68,6 +71,7 @@ export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavi
             <NextNews event={m.nextNews} plain />
           </div>
         </div>
+        {goldFlow && <GoldOrderFlowStrip flow={goldFlow} persona="thai" thaiGoldCtx={thaiGoldCtx} onOpenMap={() => onNavigate('map')} />}
         <PastMacroCard termData={termData} compact onOpenCalendar={() => onNavigate('market')} />
         <div className="quick-grid">
           <QuickLink label="ดูราคาแฟร์ + จำลองพอร์ต" sub="ใส่จำนวนบาททองและต้นทุนของคุณ" onClick={() => onNavigate('thai')} />
@@ -92,6 +96,7 @@ export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavi
           <NextNews event={m.nextNews} />
         </div>
       </div>
+      {goldFlow && <GoldOrderFlowStrip flow={goldFlow} persona="xau" thaiGoldCtx={thaiGoldCtx} onOpenMap={() => onNavigate('map')} />}
       <PastMacroCard termData={termData} compact onOpenCalendar={() => onNavigate('market')} />
       <SmartMoney compact />
       <div className="quick-grid">
@@ -103,7 +108,7 @@ export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavi
   );
 };
 
-export const PlanPage: React.FC<PageProps> = ({ persona, termData, quote, onNavigate, thaiGoldCtx }) => {
+export const PlanPage: React.FC<PageProps> = ({ persona, termData, quote, onNavigate, thaiGoldCtx, goldFlow }) => {
   const m = useMarket(termData, quote);
   const plain = persona === 'thai';
   return (
@@ -171,6 +176,7 @@ export const PlanPage: React.FC<PageProps> = ({ persona, termData, quote, onNavi
           </ol>
         </section>
       </div>
+      {goldFlow && <GoldOrderFlowStrip flow={goldFlow} persona={persona} thaiGoldCtx={thaiGoldCtx} onOpenMap={() => onNavigate('map')} />}
       <PastMacroCard termData={termData} compact onOpenCalendar={() => onNavigate('market')} />
       <NextNews event={m.nextNews} plain={plain} />
     </div>
@@ -190,11 +196,12 @@ export const ThaiPage: React.FC<PageProps> = ({ termData, quote, thaiGoldCtx }) 
   );
 };
 
-export const MapPage: React.FC<PageProps> = ({ termData, quote }) => {
+export const MapPage: React.FC<PageProps> = ({ persona, termData, quote, thaiGoldCtx, goldFlow }) => {
   const m = useMarket(termData, quote);
   return (
     <div className="v7-page stack">
       <SectionHead eyebrow="Institutional Liquidity & Smart Money" title="สภาพคล่อง จุดเปลี่ยนเกม และสถานะรายใหญ่" sub="ดูให้จบใน 5 วินาที: ราคาอยู่ตรงไหน ใกล้โซนดักสภาพคล่องหรือจุดกลับตัวแค่ไหน และรายใหญ่ถือฝั่งไหน" />
+      {goldFlow && <GoldOrderFlowPanel flow={goldFlow} persona={persona} thaiGoldCtx={thaiGoldCtx} />}
       <LiquidityMap livePrice={m.price} />
       <SmartMoney />
     </div>

@@ -1,5 +1,5 @@
 {
-  "updated_at_ict": "2026-12-05T16:40:17+07:00",
+  "updated_at_ict": "2026-12-05T18:12:30+07:00",
   "member_safe": true,
   "sources": [
     "FXStreet",
@@ -9,7 +9,7 @@
   "count": 34,
   "items": [
     {
-      "id": "3697936722",
+      "id": "3176830637",
       "title_th": "ทองคำดีดตัวขึ้นหลังจากข้อมูลการจ้างงานในสหรัฐฯ ลดลงอย่างไม่คาดคิด",
       "title_en": "Gold rebounds after U.S. jobs data shows unexpected employment decline",
       "summary_th": "",
@@ -18,10 +18,10 @@
       "gold_impact": "bullish",
       "source": "Investing",
       "url": "https://www.investing.com/news/commodities-news/gold-holds-weekly-advance-as-crypto-selloff-revives-safehaven-demand-5065990",
-      "published_at": "2026-12-05T16:40:16+07:00"
+      "published_at": "2026-12-05T18:12:30+07:00"
     },
     {
-      "id": "4528690316",
+      "id": "9728291013",
       "title_th": "ประธานาธิบดีอิหร่านกล่าวว่าอิหร่านพร้อมสำหรับการเจรจากับสหรัฐฯ",
       "title_en": "Iranian president says Iran is ready for dialogue with US",
       "summary_th": "",
@@ -30,10 +30,10 @@
       "gold_impact": "watch",
       "source": "Investing",
       "url": "https://www.investing.com/news/commodities-news/iranian-president-says-iran-is-ready-for-dialogue-with-us-5067672",
-      "published_at": "2026-12-05T16:40:16+07:00"
+      "published_at": "2026-12-05T18:12:30+07:00"
     },
     {
-      "id": "5036205770",
+      "id": "596971650",
       "title_th": "ราคาน้ำมันลดลงต่อเนื่องเนื่องจากการคาดการณ์อุปทานน้ำมันบดบังความตึงเครียดในตะวันออกกลาง",
       "title_en": "Oil extends drop as oil supply forecasts overshadow Middle East tensions",
       "summary_th": "",
@@ -42,10 +42,10 @@
       "gold_impact": "watch",
       "source": "Investing",
       "url": "https://www.investing.com/news/commodities-news/oil-set-for-strongest-weekly-gain-since-october-as-hormuz-tensions-persist-5066012",
-      "published_at": "2026-12-05T16:40:16+07:00"
+      "published_at": "2026-12-05T18:12:30+07:00"
     },
     {
-      "id": "7496641701",
+      "id": "6452928731",
       "title_th": "ทรัมป์ประมุขแห่งกาตาร์หารือเกี่ยวกับการทูตระดับภูมิภาค ความมั่นคงทางทะเล และฉนวนกาซา",
       "title_en": "Qatar’s emir, Trump discuss regional diplomacy, maritime security and Gaza",
       "summary_th": "",
@@ -54,10 +54,10 @@
       "gold_impact": "watch",
       "source": "Investing",
       "url": "https://www.investing.com/news/commodities-news/qatars-emir-trump-discuss-regional-diplomacy-maritime-security-and-gaza-5067958",
-      "published_at": "2026-12-05T16:40:16+07:00"
+      "published_at": "2026-12-05T18:12:30+07:00"
     },
     {
-      "id": "659678801",
+      "id": "9109623559",
       "title_th": "ราคาน้ำมันร่วงลงหลังจากการจ้างงานสหรัฐลดลง, สต๊อกน้ำมันดิบเพิ่มขึ้น",
       "title_en": "Oil falls after US employment declines, crude inventories build",
       "summary_th": "",
@@ -66,10 +66,10 @@
       "gold_impact": "watch",
       "source": "Investing",
       "url": "https://www.investing.com/news/commodities-news/oil-inches-up-after-more-than-2-drop-investors-eye-middle-east-disruptions-5065931",
-      "published_at": "2026-12-05T16:40:16+07:00"
+      "published_at": "2026-12-05T18:12:30+07:00"
     },
     {
-      "id": "8445385658",
+      "id": "1293276947",
       "title_th": "สัญญาน้ำมันของเวเนซุเอลาจะได้รับการทบทวนและอาจเปลี่ยนแปลงได้หากฝ่ายค้านชนะการเลือกตั้ง ที่ปรึกษากล่าว",
       "title_en": "Venezuela oil contracts will be reviewed and could be changed if opposition wins election, adviser says",
       "summary_th": "",
@@ -78,10 +78,10 @@
       "gold_impact": "watch",
       "source": "Investing",
       "url": "https://www.investing.com/news/commodities-news/venezuela-oil-contracts-will-be-reviewed-and-could-be-changed-if-opposition-wins-election-adviser-says-5067772",
-      "published_at": "2026-12-05T16:40:16+07:00"
+      "published_at": "2026-12-05T18:12:30+07:00"
     },
     {
-      "id": "9141131634",
+      "id": "4506640137",
       "title_th": "สัญญาซื้อขายก๊าซธรรมชาติของสหรัฐฯ ร่วงลงจากการพยากรณ์อากาศที่ไม่เอื้ออำนวย",
       "title_en": "US natural gas futures fall on mild weather forecast",
       "summary_th": "",
@@ -90,10 +90,10 @@
       "gold_impact": "watch",
       "source": "Investing",
       "url": "https://www.investing.com/news/commodities-news/us-natural-gas-futures-fall-on-mild-weather-forecast-93CH-5067664",
-      "published_at": "2026-12-05T16:40:16+07:00"
+      "published_at": "2026-12-05T18:12:30+07:00"
     },
     {
-      "id": "3606246198",
+      "id": "5683652220",
       "title_th": "เหตุใด Brent Oil Futures จึงเลื่อนลงในวันนี้",
       "title_en": "Why are Brent Oil Futures sliding today?",
       "summary_th": "",
@@ -102,10 +102,10 @@
       "gold_impact": "watch",
       "source": "Investing",
       "url": "https://www.investing.com/news/commodities-news/why-are-brent-oil-futures-sliding-today-93CH-5067217",
-      "published_at": "2026-12-05T16:40:16+07:00"
+      "published_at": "2026-12-05T18:12:30+07:00"
     },
     {
-      "id": "8962732303",
+      "id": "3616929122",
       "title_th": "เหตุใด Crude Oil WTI Futures จึงเลื่อนลงในวันนี้",
       "title_en": "Why is Crude Oil WTI Futures sliding today?",
       "summary_th": "",
@@ -114,10 +114,10 @@
       "gold_impact": "watch",
       "source": "Investing",
       "url": "https://www.investing.com/news/commodities-news/why-is-crude-oil-wti-futures-sliding-today-93CH-5067210",
-      "published_at": "2026-12-05T16:40:16+07:00"
+      "published_at": "2026-12-05T18:12:30+07:00"
     },
     {
-      "id": "5037327605",
+      "id": "669694801",
       "title_th": "วิธีที่กลุ่มผู้ลักลอบขนของเถื่อนโอมานกลายเป็นแนวหน้าในสงครามการขนส่งของอิหร่าน",
       "title_en": "How an Omani smugglers’ cove became front line in Iran’s war on shipping",
       "summary_th": "",
@@ -126,10 +126,22 @@
       "gold_impact": "watch",
       "source": "Investing",
       "url": "https://www.investing.com/news/commodities-news/how-an-omani-smugglers-cove-became-front-line-in-irans-war-on-shipping-5066307",
-      "published_at": "2026-12-05T16:40:16+07:00"
+      "published_at": "2026-12-05T18:12:30+07:00"
     },
     {
-      "id": "1120726296",
+      "id": "7902605948",
+      "title_th": "ราคาทอง ธันวาคม 2569 อัปเดตแนวโน้ม เทคนิคซื้อขาย พร้อมส่วนลด - TrueID InTrend",
+      "title_en": "",
+      "summary_th": "ราคาทอง ธันวาคม 2569 อัปเดตแนวโน้ม เทคนิคซื้อขาย พร้อมส่วนลด TrueID InTrend",
+      "category": "ทองคำ",
+      "kind": "news",
+      "gold_impact": "watch",
+      "source": "ข่าวทองไทย",
+      "url": "https://news.google.com/rss/articles/CBMi1wVBVV95cUxNb0hXNlVrWi0xUkwxSjk0NzBxU2V4cHhib0xXM19tbTBOQXVVNE5NMlA0R1hIdnFhWHFTYm1pVU5PWGk4UHY1YW1kR1NWdXNzT2pEU2M2X0RaYTN3RGdMLS1kVEp6UG1TM2laZTBzLXVuWWJkUHF3VnZkQ2tlSllaWmowX1J0QWRILWtRY051eXY4M1RpNkpnNlNPejgyQ1ZZM2x6dEMwYWlvZENLY2Z6RlJmeENqdDNOc2xLa2xBc0g2VGRlekZGVlRLMDRqX1djSlBsOXhlN3o5dUZIeHowYzhGYl9zc0VVc3l3Wk80c0cybDFfQkN5WWZVbGZCSkVRZUJNU0VISzVUODVzZjZnVVZLTTJHZkVLUHVibE0wczh5RmQ1TFgzSlY5d3dHdHgwQUtpNnlWRjI5OGNXQ053S2N1UEM2b0NCQ1gteUJ1ZEhGZG1zZmpEY2VwZDlJS2NmYUxfN0dfMURaeFpJcm85aXhCbWpGVGNwR05Xa25YbE9qa05adXhZbGlGX21tMXhfM3dBQ0pBS051UDFjRmxUY3ZuOW1lZjRILUQ2QU90cEpFYUZfSHhZY3p1RXJNY3JqRWxnejNXVHFTZHlESTE3azlTY19XTnNLT0VpdXBLZmxUZU9qb3FsMnN0b0FlcHpFQWJsTjdsVk5tTXFOMmVxTnh5Yy1RcXU0Y3NhbUc2UU1rc3ptM0Z6NGpSWURHUVVLT1FiTWtrWDI1ZElCYmhWMDZscmoyeU9PMXhXWlJMR1oxQndjajNleXVlTjZxV3dvR0daYmg0UUVsWmpXNi1TU0kxN1dhVnAtX3ozb2Rib1doR2NfN3ZjV0ZDVHZSdWtoXzBleWJzSUotU1NoYnZEbVhQNWx3cWs1TmFvQzA1U2lkbnlSbVpkc1VUSkh0Mk5Na0FaWVZXbVRSRTJ0MmJQUWkwNnBnV1MteUxCV1J6VE4yS0ExUXU4?oc=5",
+      "published_at": "2026-12-05T17:45:25+07:00"
+    },
+    {
+      "id": "5709559220",
       "title_th": "ราคาทองวันนี้ 5 ธ.ค.69 เปิดตลาดพุ่ง 2,100 บาท ทองรูปพรรณขายออก 61,750 บาท - แนวหน้า",
       "title_en": "",
       "summary_th": "ราคาทองวันนี้ 5 ธ.ค.69 เปิดตลาดพุ่ง 2,100 บาท ทองรูปพรรณขายออก 61,750 บาท แนวหน้า",
@@ -141,7 +153,7 @@
       "published_at": "2026-12-05T09:56:45+07:00"
     },
     {
-      "id": "4827180444",
+      "id": "8643479731",
       "title_th": "พุ่งแรง ! เปิดตลาดราคาทองวันนี้ 5 ธันวาคม 2569 ปรับเพิ่มขึ้น 2,100 บาท | สวพ.FM91 - LINE TODAY",
       "title_en": "",
       "summary_th": "พุ่งแรง ! เปิดตลาดราคาทองวันนี้ 5 ธันวาคม 2569 ปรับเพิ่มขึ้น 2,100 บาท | สวพ.FM91 LINE TODAY",
@@ -153,7 +165,7 @@
       "published_at": "2026-12-05T09:53:25+07:00"
     },
     {
-      "id": "3085660781",
+      "id": "4325369157",
       "title_th": "ราคาทองวันนี้ 5 ธันวาคม 2569 ขึ้น 2,100 บาท รูปพรรณขาย 61,750 บาท - คลาวด์ปัง",
       "title_en": "",
       "summary_th": "ราคาทองวันนี้ 5 ธันวาคม 2569 ขึ้น 2,100 บาท รูปพรรณขาย 61,750 บาท คลาวด์ปัง",
@@ -165,19 +177,7 @@
       "published_at": "2026-12-05T09:50:28+07:00"
     },
     {
-      "id": "8289292188",
-      "title_th": "ราคาทองวันนี้ 5 ธ.ค.69 ทองขึ้น +2,100 บาท ทองรูปพรรณทะลุ 61,750 บาท - bangkokbiznews",
-      "title_en": "",
-      "summary_th": "ราคาทองวันนี้ 5 ธ.ค.69 ทองขึ้น +2,100 บาท ทองรูปพรรณทะลุ 61,750 บาท bangkokbiznews",
-      "category": "ทองคำ",
-      "kind": "news",
-      "gold_impact": "bullish",
-      "source": "ข่าวทองไทย",
-      "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTFB3WXRnNTZjeHZYRkFYRUtQUERLSW5zQXhsVHFXRHc4VC1TTHBmYXU3djdOUEZWMXZudWtOTU5DVGk4VDRpT0N4NDRDNDBWZE5qZHY3QXl6RGFqbDFFTkVNazlrOGc3QQ?oc=5",
-      "published_at": "2026-12-05T09:38:00+07:00"
-    },
-    {
-      "id": "9374805937",
+      "id": "3382521836",
       "title_th": "ราคาทองคำวันนี้ 5 ธ.ค. เปิดตลาดเช้านี้พุ่งแรง 2,100 บาท - THE BETTER",
       "title_en": "",
       "summary_th": "ราคาทองคำวันนี้ 5 ธ.ค. เปิดตลาดเช้านี้พุ่งแรง 2,100 บาท THE BETTER",
@@ -189,7 +189,7 @@
       "published_at": "2026-12-05T09:34:19+07:00"
     },
     {
-      "id": "5791077775",
+      "id": "5157842675",
       "title_th": "พุ่งแรง ! เปิดตลาดราคาทองวันนี้ 5 ธันวาคม 2569 ปรับเพิ่มขึ้น 2,100 บาท --ทองคำแท่ง-- รับซื้อบาทละ 60,750.00 บาท ขายออกบาทละ 60,950.00 บาท --ทองรูปพรรณ-- รับซื้อบาทละ 59,533.32 บาท ขายออกบาทละ 61,750.00 บาท #ราคาทอง #ปรับเพิ่มขึ้น #ข่าวจราจรสวพ91 - Facebook",
       "title_en": "",
       "summary_th": "พุ่งแรง ! เปิดตลาดราคาทองวันนี้ 5 ธันวาคม 2569 ปรับเพิ่มขึ้น 2,100 บาท --ทองคำแท่ง-- รับซื้อบาทละ 60,750.00 บาท ขายออกบาทละ 60,950.00 บาท --ทองรูปพรรณ-- รับซื้อบาทละ 59,533.32 บาท ขายออกบาทละ 61,750.00 บาท #ราคาทอง…",
@@ -201,7 +201,7 @@
       "published_at": "2026-12-05T09:32:22+07:00"
     },
     {
-      "id": "1938887993",
+      "id": "5930517172",
       "title_th": "ราคาทองวันนี้ล่าสุด 5 ธันวาคม 69 เปิดตลาด เพิ่มขึ้น 2,100 บาท อัปเดตราคาทองล่าสุด - Sanook",
       "title_en": "",
       "summary_th": "ราคาทองวันนี้ล่าสุด 5 ธันวาคม 69 เปิดตลาด เพิ่มขึ้น 2,100 บาท อัปเดตราคาทองล่าสุด Sanook",
@@ -213,7 +213,7 @@
       "published_at": "2026-12-05T09:32:00+07:00"
     },
     {
-      "id": "7592680409",
+      "id": "9742066129",
       "title_th": "ราคาทองวันนี้ (5 ธ.ค.) เปิดพุ่ง! 2,100 บาท ทองรูปพรรณขายออก 61,750 บาท - วารสารการเงินธนาคาร",
       "title_en": "",
       "summary_th": "ราคาทองวันนี้ (5 ธ.ค.) เปิดพุ่ง! 2,100 บาท ทองรูปพรรณขายออก 61,750 บาท วารสารการเงินธนาคาร",
@@ -225,7 +225,7 @@
       "published_at": "2026-12-05T09:25:49+07:00"
     },
     {
-      "id": "1440400324",
+      "id": "2329027536",
       "title_th": "ราคาทองวันนี้ 5 ธ.ค.69 ดีดแรงมาก รีบเลย ราคาทองคำวันนี้ พุ่ง 2,100 - ข่าวสด",
       "title_en": "",
       "summary_th": "ราคาทองวันนี้ 5 ธ.ค.69 ดีดแรงมาก รีบเลย ราคาทองคำวันนี้ พุ่ง 2,100 ข่าวสด",
@@ -237,7 +237,7 @@
       "published_at": "2026-12-05T09:23:00+07:00"
     },
     {
-      "id": "2301331131",
+      "id": "1731058941",
       "title_th": "เช็กราคาทองวันนี้ 5 ธันวาคม 2569 ล่าสุด ราคาปรับเพิ่ม 2,100 บาท ราคาทองรูปพรรณ บาทละ 61,750 บาท - thairath.co.th",
       "title_en": "",
       "summary_th": "เช็กราคาทองวันนี้ 5 ธันวาคม 2569 ล่าสุด ราคาปรับเพิ่ม 2,100 บาท ราคาทองรูปพรรณ บาทละ 61,750 บาท thairath.co.th",
@@ -249,7 +249,7 @@
       "published_at": "2026-12-05T09:15:00+07:00"
     },
     {
-      "id": "4627645220",
+      "id": "6783408548",
       "title_th": "พยากรณ์ราคา USD/JPY: กระทิงมอง 162.00 แม้จะมีความเสี่ยงจากการแทรกแซง",
       "title_en": "USD/JPY Price Forecast: Bulls eye 162.00 despite intervention risk",
       "summary_th": "USD/JPY ขยับลดลงในวันศุกร์ 0.12% แต่โดยรวมแล้วในสัปดาห์นี้เพิ่มขึ้น 0.69% โดยมีการเพิ่มขึ้นรายสัปดาห์ติดต่อกัน แม้ว่าข้อมูลงานในสหรัฐฯ ล่าสุดจะอ่อนแอลง แต่ก็ไม่ได้เปลี่ยนมุมมองของนักลงทุนที่ Federal...",
@@ -261,7 +261,7 @@
       "published_at": "2026-12-05T05:44:06+07:00"
     },
     {
-      "id": "3763906187",
+      "id": "8392175323",
       "title_th": "การคาดการณ์ในสัปดาห์ที่กำลังจะมาถึง: ธนาคารกลางและอัตราเงินเฟ้อของสหรัฐฯ มาก่อน",
       "title_en": "Forecasting the upcoming week: Central banks and US inflation come to the fore",
       "summary_th": "เงินดอลลาร์สหรัฐ (USD) ขยับขึ้นอีกสัปดาห์หนึ่ง ในเวลาเดียวกันก็ขยายผลการดำเนินงานที่แข็งแกร่งไปสู่จุดสูงสุดใหม่ และได้รับการสนับสนุนจากการเดิมพันที่ไม่ลดลงเพื่อให้ธนาคารกลางสหรัฐเข้มงวดขึ้นต่อไปในอีก...",
@@ -273,7 +273,7 @@
       "published_at": "2026-12-05T01:26:06+07:00"
     },
     {
-      "id": "3336389321",
+      "id": "2384860561",
       "title_th": "การคาดการณ์รายสัปดาห์ของดอลลาร์สหรัฐ: อาการปวดหัวของเฟดคือกระแสลมของดอลลาร์",
       "title_en": "US Dollar Weekly Forecast: Fed’s headache is the Dollar’s tailwind",
       "summary_th": "ดอลลาร์สหรัฐ (USD) ยังคงรักษาระดับการเคลื่อนตัวไปทางเหนือเป็นสัปดาห์ที่หกติดต่อกัน ส่งดัชนีดอลลาร์สหรัฐ (DXY) กลับมาเหนือเกณฑ์ 105.00 เป็นครั้งแรกนับตั้งแต่เดือนมีนาคม 2025",
@@ -285,7 +285,7 @@
       "published_at": "2026-12-05T01:22:02+07:00"
     },
     {
-      "id": "7221334595",
+      "id": "8881789684",
       "title_th": "ทองคำพุ่งขึ้นเนื่องจากเงินเดือนสหรัฐลดลง เฟดเดิมพันแบบเหยี่ยวไม่เปลี่ยนแปลง",
       "title_en": "Gold rallies as US payrolls shrink, Fed hawkish bets unchanged",
       "summary_th": "ราคาทองคำปรับตัวขึ้นเล็กน้อยในวันศุกร์ เนื่องจากรายงานการจ้างงานล่าสุดในสหรัฐฯ พลาดการคาดการณ์ แต่ก็ไม่ได้เปลี่ยนความคาดหวังของนักลงทุนที่ว่า Federal Reserve (Fed) จะขึ้นอัตราดอกเบี้ยในสัปดาห์หน้า...",
@@ -297,7 +297,7 @@
       "published_at": "2026-12-05T00:27:14+07:00"
     },
     {
-      "id": "210440258",
+      "id": "2021654827",
       "title_th": "ภาวะกระทิงทองคำได้รับรายงาน Nonfarm Payrolls ที่อ่อนแอที่พวกเขาต้องการเนื่องจากงานตก 6,000 ตำแหน่ง",
       "title_en": "Gold bulls get the weak Nonfarm Payrolls report they wanted as jobs fall 6,000",
       "summary_th": "ทองคำ (XAU/USD) ลบการขาดทุนระหว่างวันไปมากในวันศุกร์ โดยมีการซื้อขายสูงกว่า 3,700 ดอลลาร์ในขณะที่เขียนรายงาน หลังจากตกลงไปที่ 3,630 ดอลลาร์ในช่วงต้นวัน",
@@ -309,7 +309,7 @@
       "published_at": "2026-12-04T23:53:27+07:00"
     },
     {
-      "id": "4803819104",
+      "id": "8582657536",
       "title_th": "การคาดการณ์ระดับเงินรายสัปดาห์: XAG/USD รอดมาได้ในสัปดาห์นี้ แต่จะรอดจาก Fed ได้หรือไม่?",
       "title_en": "Silver Weekly Forecast: XAG/USD survived the week, but could it survive the Fed?",
       "summary_th": "เงิน (XAG/USD) ขยับขึ้นมาเป็นสัปดาห์ที่สองติดต่อกัน โดยอยู่ที่ประมาณ $45 โลหะมีค่านี้มองเห็นความต้องการในระยะสั้นซึ่งช่วยยืดเวลาการฟื้นตัวจากระดับต่ำสุดในปี 2026 ที่ผ่านมา แต่ก็ไม่ได้หายไปจากป่า",
@@ -321,7 +321,7 @@
       "published_at": "2026-12-04T23:10:54+07:00"
     },
     {
-      "id": "5498302180",
+      "id": "7349658724",
       "title_th": "พยากรณ์ทองคำรายสัปดาห์: การตัดสินใจนโยบายของ Fed, CPI สหรัฐเพื่อกำหนดทิศทางในช่วงปลายปี",
       "title_en": "Gold Weekly Forecast: Fed policy decision, US CPI to dictate direction into year-end",
       "summary_th": "ทองคำ (XAU/USD) ยังคงอ่อนไหวต่อความผันผวนสูงในตลาดหุ้นโลก แต่กลับเพิ่มขึ้นเป็นสัปดาห์ที่สองติดต่อกัน",
@@ -333,7 +333,7 @@
       "published_at": "2026-12-04T21:33:31+07:00"
     },
     {
-      "id": "7292370213",
+      "id": "672267980",
       "title_th": "พยากรณ์รายสัปดาห์ EUR/USD: เฟดขึ้นราคาแล้ว ดอลลาร์สหรัฐยังดำเนินต่อไป",
       "title_en": "EUR/USD Weekly Forecast: Fed hike coming, US Dollar to keep running",
       "summary_th": "คู่ EUR/USD ตกต่ำตลอดวันแรกของเดือนธันวาคม ร่วงลงเป็นสัปดาห์ที่หกติดต่อกัน ราคาทะลุระดับ 1.0800 ในช่วงสั้นๆ โดยแตะระดับต่ำสุดในรอบหลายเดือนก่อนที่จะตกลงที่ประมาณ 1.0850",
@@ -345,7 +345,7 @@
       "published_at": "2026-12-04T21:32:52+07:00"
     },
     {
-      "id": "6732265743",
+      "id": "1738771758",
       "title_th": "เหตุใดทองคำและเงินจึงรวมตัวกันจากการเข้ารหัส AI ทำให้ Bitcoin จมลง",
       "title_en": "Why Gold and Silver rallied on AI encryption scare that sank Bitcoin",
       "summary_th": "ทองคำ (XAU/USD) ร่วงลงในวันศุกร์หลังจากแตะระดับสูงสุดในรอบสองสัปดาห์ในวันพฤหัสบดี เงิน (XAG/USD) ก็อยู่ภายใต้แรงกดดันเช่นกัน โดยลบส่วนหนึ่งของการเพิ่มขึ้นในวันก่อนหน้าออกไป เมื่อโลหะสีขาวปรับตัวขึ้นมากกว่า 3%",
@@ -357,7 +357,7 @@
       "published_at": "2026-12-04T19:35:45+07:00"
     },
     {
-      "id": "7313132220",
+      "id": "8665124325",
       "title_th": "การคาดการณ์ราคาทองคำ: Nonfarm Payrolls สามารถยืนยันการกลับตัวในภาวะกระทิงได้หรือไม่?",
       "title_en": "Gold Price Forecast: Can Nonfarm Payrolls confirm bullish reversal?",
       "summary_th": "ทองคำกำลังเห็นการกลับตัวเพื่อทำกำไรในเอเชียในวันศุกร์ โดยท้าทายระดับ 3,700 ดอลลาร์ หลังจากแตะระดับสูงสุดในรอบสองสัปดาห์ใกล้ 3,780 ดอลลาร์ในวันพฤหัสบดี ตอนนี้ผู้ค้าตั้งตารอรายงาน Nonfarm Payrolls (NFP) ของสหรัฐฯ ที่สำคัญสำหรับ...",
@@ -369,7 +369,7 @@
       "published_at": "2026-12-04T10:26:29+07:00"
     },
     {
-      "id": "3288694436",
+      "id": "3575540716",
       "title_th": "การคาดการณ์ราคาดอลลาร์ออสเตรเลีย: ใครๆ ก็ชอบเรื่องสั้น จนกว่าพวกเขาจะทำไม่ได้",
       "title_en": "Australian Dollar Price Forecast: Everyone loves a short. Until they don't.",
       "summary_th": "ดอลลาร์ออสเตรเลีย (AUD) ตกอยู่ภายใต้แรงกดดันขาลงครั้งใหม่ในวันพฤหัสบดี โดยกระตุ้นให้ AUD/USD ละทิ้งส่วนหนึ่งของการฟื้นตัวครั้งล่าสุด และกลับมามุ่งเน้นไปที่การทดสอบใหม่ที่อาจเกิดขึ้นของภูมิภาค 0.6600 แทน",
@@ -381,7 +381,7 @@
       "published_at": "2026-12-04T01:34:42+07:00"
     },
     {
-      "id": "6842143439",
+      "id": "4626002108",
       "title_th": "ทองคำเพิ่มขึ้นเป็นวันที่สอง แม้ว่าดอลลาร์สหรัฐจะแตะระดับสูงสุดในรอบ 21 เดือนก็ตาม",
       "title_en": "Gold rises for a second day even as the US Dollar hits a 21-month high",
       "summary_th": "ทองคำ (XAU/USD) ขยายการฟื้นตัวเป็นวันที่สองติดต่อกันในวันพฤหัสบดี โดยแตะระดับสูงสุดในรอบสองสัปดาห์ที่ $3,778 โลหะมีค่าท้าทายความแข็งแกร่งของเงินดอลลาร์สหรัฐ (USD) โดยได้ประโยชน์จากการหลีกเลี่ยงความเสี่ยงที่เกิดขึ้นใหม่ ระหว่างวัน...",
@@ -393,7 +393,7 @@
       "published_at": "2026-12-03T23:25:43+07:00"
     },
     {
-      "id": "6820053209",
+      "id": "3498207923",
       "title_th": "ยูโรร่วงลงสู่ระดับต่ำสุดนับตั้งแต่เดือนเมษายน 2568 โดยขาดทุนเป็นรายสัปดาห์ติดต่อกันเป็นครั้งที่ 6",
       "title_en": "Euro falls to its lowest since April 2025 on a sixth straight weekly loss",
       "summary_th": "EUR/USD ขยายการลดลงในวันพฤหัสบดี โดยแตะระดับต่ำสุดนับตั้งแต่เดือนเมษายน 2025 ราคาคู่นี้ร่วงลงเป็นวันที่หกติดต่อกันและอยู่ในแนวทางสำหรับการขาดทุนรายสัปดาห์ติดต่อกันเป็นครั้งที่หก",
@@ -405,7 +405,7 @@
       "published_at": "2026-12-03T19:35:25+07:00"
     },
     {
-      "id": "3768055265",
+      "id": "5534383560",
       "title_th": "การที่รูปีอินเดียอ่อนค่าลงจากระดับสูงสุดในรอบ 9 เดือน ขึ้นอยู่กับการตัดสินใจของ RBI ในวันศุกร์",
       "title_en": "Indian Rupee's slide from nine-month high now hinges on Friday's RBI decision",
       "summary_th": "เงินรูปีอินเดีย (INR) อ่อนตัวลงอย่างรวดเร็วหลังจากแตะระดับสูงสุดในรอบเก้าเดือนเมื่อเทียบกับดอลลาร์สหรัฐ (USD) เมื่อต้นสัปดาห์นี้ โดยตัดส่วนหนึ่งของการฟื้นตัวที่แข็งแกร่งในช่วงสองเดือนที่ผ่านมา",

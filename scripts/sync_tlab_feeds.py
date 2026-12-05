@@ -1589,6 +1589,7 @@ def fetch_thai_gold_brokers(spot_usd: float | None, usd_thb: float | None) -> di
 
 if __name__ == "__main__":
     from scripts.calendar_news_sync import build_calendar_with_actuals, build_news_wire, build_past_macro_analysis
+    from scripts.gold_orderflow_sync import fetch_gold_orderflow
 
     opt_snap = fetch_real_nasdaq_gld_options()
     morn_snap = build_morning_intel_snapshot()
@@ -1615,7 +1616,19 @@ if __name__ == "__main__":
         brokers_snap = fetch_thai_gold_brokers(spot_cur or None, fx_cur or None)
         if brokers_snap:
             state_snap["thai_gold_brokers"] = brokers_snap
+        flow_snap = fetch_gold_orderflow(spot_cur or None)
+        if flow_snap and not find_blocked_wording(flow_snap):
+            state_snap["gold_orderflow"] = flow_snap
         OUT_MARKET_STATE.write_text(json.dumps(state_snap, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     build_liquidity_and_smart_money_feeds()
+    try:
+        liq_path = PUBLIC_DIR / "liquidity_map.json"
+        if liq_path.exists() and isinstance(state_snap, dict) and state_snap.get("gold_orderflow"):
+            liq_d = json.loads(liq_path.read_text(encoding="utf-8-sig"))
+            liq_d["gold_orderflow"] = state_snap["gold_orderflow"]
+            if not find_blocked_wording(liq_d):
+                liq_path.write_text(json.dumps(liq_d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    except Exception as exc:
+        print(f"Warning: could not attach gold_orderflow to liquidity_map.json ({exc})")
     push_feeds_to_supabase()
