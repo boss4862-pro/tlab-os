@@ -677,3 +677,328 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     padding: 4px 8px;
   }
 }
+
+/* ---------- In-Site Thai News Reader Modal & Interactive NewsWire ---------- */
+.mh-feat-title:hover {
+  color: var(--gold);
+}
+.nw-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.16s var(--ease-out-expo);
+}
+.nw-link-btn:hover {
+  color: var(--gold);
+}
+.nw-link-ic {
+  flex: none;
+  opacity: 0.55;
+  color: var(--gold);
+}
+.nw-card--interactive {
+  cursor: pointer;
+  justify-content: space-between;
+}
+.nw-card--interactive:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.nw-card-title {
+  margin: 0;
+  color: var(--fg);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.nw-card--interactive:hover .nw-card-title {
+  color: var(--gold);
+}
+.nw-read-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.nw-card-sum {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.nw-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 6px;
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+}
+.nw-card-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gold);
+}
+
+.nr-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(6, 8, 13, 0.72);
+  backdrop-filter: blur(8px);
+  animation: nr-fade 0.18s var(--ease-out-expo);
+}
+@keyframes nr-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.nr-sheet {
+  width: 100%;
+  max-width: 720px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: nr-rise 0.22s var(--ease-out-expo);
+}
+@keyframes nr-rise {
+  from { opacity: 0; transform: translateY(14px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.nr-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.nr-head-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.nr-meta-txt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.nr-meta-sep {
+  color: var(--border-strong);
+}
+.nr-read-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--fg-2);
+}
+.nr-close {
+  flex: none;
+}
+
+.nr-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 22px 26px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overscroll-behavior: contain;
+}
+.nr-title-block h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.42;
+  color: var(--fg);
+  text-wrap: balance;
+}
+.nr-title-en {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.nr-sec-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--gold);
+  margin-bottom: 8px;
+}
+
+.nr-keypoints {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--gold);
+}
+.nr-keypoints ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.nr-keypoints li {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--fg);
+}
+
+.nr-prose {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.nr-prose .nr-sec-label {
+  color: var(--muted);
+  margin-bottom: 0;
+}
+.nr-prose p {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.85;
+  color: var(--fg-2);
+  text-wrap: pretty;
+}
+
+.nr-takeaway {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--gold-soft) 0%, var(--surface-2) 100%);
+  border: 1px solid var(--gold-line);
+}
+.nr-takeaway p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--fg);
+}
+
+.nr-attribution {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+.nr-attr-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nr-attr-row b {
+  color: var(--fg-2);
+  font-weight: 600;
+}
+.nr-orig-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--gold);
+  text-decoration: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.nr-orig-link:hover {
+  text-decoration: underline;
+}
+.nr-disclaimer {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+  opacity: 0.85;
+}
+
+.nr-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.nr-foot button:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.nr-counter {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+@media (max-width: 767px) {
+  .nr-backdrop {
+    padding: 0;
+    align-items: flex-end;
+  }
+  .nr-sheet {
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: 18px 18px 0 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+  }
+  .nr-head {
+    padding: 12px 14px;
+  }
+  .nr-body {
+    padding: 16px 16px 20px;
+    gap: 14px;
+  }
+  .nr-title-block h2 {
+    font-size: 18px;
+    line-height: 1.45;
+  }
+  .nr-prose p {
+    font-size: 15px;
+    line-height: 1.82;
+  }
+  .nr-foot {
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  }
+}

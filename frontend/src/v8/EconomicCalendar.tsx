@@ -5,6 +5,8 @@ import { buildEvents, CURRENCIES, goldRead, ictDayKey, parseNum, playbook, type 
 import { countdown, useNow } from './lib/market';
 import { NewsWire } from './NewsWire';
 import { PastMacroCard } from './PastMacroCard';
+import type { Persona } from '../v7/prefs';
+import type { ThaiGoldCtx } from './lib/thaiGold';
 import './calendar.css';
 
 type DayFilter = 'past' | 'today' | 'tomorrow' | 'week' | 'nextWeek' | string;
@@ -136,10 +138,18 @@ function EventRow({ e, now, open, onToggle }: { e: CalEvent; now: number; open: 
   );
 }
 
-export const EconomicCalendar: React.FC<{ isAdmin?: boolean; termData?: any; showNews?: boolean }> = ({
+export const EconomicCalendar: React.FC<{
+  isAdmin?: boolean;
+  termData?: any;
+  showNews?: boolean;
+  persona?: Persona;
+  thaiGoldCtx?: ThaiGoldCtx;
+}> = ({
   isAdmin = false,
   termData,
   showNews = true,
+  persona = 'thai',
+  thaiGoldCtx,
 }) => {
   const now = useNow(1000);
   const { raw, loading } = useCalendarRaw();
@@ -363,7 +373,7 @@ export const EconomicCalendar: React.FC<{ isAdmin?: boolean; termData?: any; sho
         ข้อมูลปฏิทิน: TradingView Economic Calendar{range ? ` · สัปดาห์ ${range}` : ''} · เวลาเป็นเวลาไทย · ตัวเลขจริงอัปเดตทุก 3 ชั่วโมง · กดที่แถวเพื่อดูแผนรับมือ
       </p>
 
-      {showNews && <NewsWire isAdmin={isAdmin} mode="compact" />}
+      {showNews && <NewsWire isAdmin={isAdmin} mode="compact" persona={persona} thaiGoldCtx={thaiGoldCtx} />}
     </div>
   );
 };

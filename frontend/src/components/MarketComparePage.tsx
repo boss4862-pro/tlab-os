@@ -3,9 +3,9 @@ import { Activity } from 'lucide-react';
 import { apiGet } from '../api';
 import { MAJOR_CENTRAL_BANKS, fetchGlobalMarketBoard, type GlobalBoardItem } from '../tlabAnalytics';
 import { TermHint } from './TermHint';
-import { ArrowRight, ExternalLink } from 'lucide-react';
+import { ArrowRight, BookOpen } from 'lucide-react';
 import { EconomicCalendar } from '../v8/EconomicCalendar';
-import { NewsWire, useNewsWire, agoTh } from '../v8/NewsWire';
+import { NewsReaderModal, NewsWire, useNewsWire, agoTh } from '../v8/NewsWire';
 import { PastMacroCard } from '../v8/PastMacroCard';
 import { EditorialTeam } from '../v8/EditorialTeam';
 import { sanitizeForMembers } from '../memberSafe';
@@ -758,6 +758,7 @@ const MarketOverviewTab: React.FC<{
   onSwitch: (t: MarketTab) => void;
 }> = ({ termData, isAdmin = false, persona = 'thai', thaiGoldCtx, onSwitch }) => {
   const { items, loading } = useNewsWire();
+  const [readerIdx, setReaderIdx] = useState<number | null>(null);
   const gm = termData?.global_macro;
   const spot = Number(termData?.market?.price ?? gm?.spot_xau) || null;
   const usdthb = Number(gm?.usdthb) || null;
@@ -767,7 +768,8 @@ const MarketOverviewTab: React.FC<{
   const vix = gm?.vix;
   const clean = (s: string) => (isAdmin ? s : sanitizeForMembers(s));
 
-  const featured = items.find((x) => x.category === 'ทองคำ') || items[0] || null;
+  const featuredIdx = Math.max(0, items.findIndex((x) => x.category === 'ทองคำ'));
+  const featured = items[featuredIdx] || items[0] || null;
   const movers = [
     { label: 'XAU/USD', val: spot ? spot.toFixed(2) : '—', sub: 'Spot Gold' },
     { label: 'ทองแท่ง 96.5%', val: thaiSell ? thaiSell.toLocaleString('en-US') : '—', sub: thaiGoldCtx?.anchorBuy ? `รับซื้อ ${fmtThb(thaiGoldCtx.anchorBuy)} · ค่ากลางโบรค` : 'บาท/บาททอง' },
@@ -784,14 +786,18 @@ const MarketOverviewTab: React.FC<{
           <div className="v8-row">
             <span className="v8-eyebrow">Featured Gold &amp; Macro Story</span>
             <span className="v8-badge gold">{featured.category}</span>
-            <span className="v8-muted v8-small">{featured.source} · {agoTh(featured.ts, Date.now())}</span>
+            <span className="v8-muted v8-small">
+              {featured.source} · {agoTh(featured.ts, Date.now())} · อ่าน ~{featured.read_minutes || 1} นาที
+            </span>
           </div>
-          <h2>{annotateThaiText(clean(featured.title_th), persona, thaiGoldCtx)}</h2>
+          <h2 className="mh-feat-title" onClick={() => setReaderIdx(featuredIdx)} style={{ cursor: 'pointer' }}>
+            {annotateThaiText(clean(featured.title_th), persona, thaiGoldCtx)}
+          </h2>
           {featured.summary_th && <p>{annotateThaiText(clean(featured.summary_th), persona, thaiGoldCtx)}</p>}
           <div className="v8-row">
-            <a className="v8-btn sm primary" href={featured.url} target="_blank" rel="noreferrer noopener" style={{ textDecoration: 'none' }}>
-              อ่านข่าวต้นฉบับ <ExternalLink size={13} />
-            </a>
+            <button type="button" className="v8-btn sm primary" onClick={() => setReaderIdx(featuredIdx)}>
+              <BookOpen size={13} /> อ่านสรุปภาษาไทย
+            </button>
             <button type="button" className="v8-btn sm" onClick={() => onSwitch('news')}>
               ดูข่าวตลาดทั้งหมด <ArrowRight size={13} />
             </button>
@@ -816,7 +822,19 @@ const MarketOverviewTab: React.FC<{
 
       <PastMacroCard termData={termData} limit={5} onOpenCalendar={() => onSwitch('calendar')} />
 
-      <NewsWire isAdmin={isAdmin} mode="compact" limit={5} />
+      <NewsWire isAdmin={isAdmin} mode="compact" limit={5} persona={persona} thaiGoldCtx={thaiGoldCtx} />
+
+      {readerIdx !== null && items[readerIdx] && (
+        <NewsReaderModal
+          items={items}
+          index={readerIdx}
+          onSelectIndex={setReaderIdx}
+          onClose={() => setReaderIdx(null)}
+          isAdmin={isAdmin}
+          persona={persona}
+          thaiGoldCtx={thaiGoldCtx}
+        />
+      )}
     </div>
   );
 };
@@ -875,7 +893,7 @@ const MarketInsightsTab: React.FC<{ termData?: any; isAdmin?: boolean; persona?:
       </section>
 
       <PastMacroCard termData={termData} compact />
-      <NewsWire isAdmin={isAdmin} mode="insights" />
+      <NewsWire isAdmin={isAdmin} mode="insights" persona={persona} thaiGoldCtx={thaiGoldCtx} />
     </div>
   );
 };
@@ -929,9 +947,9 @@ export const MarketComparePage: React.FC<Props & { initialTab?: MarketTab; perso
       </div>
 
       {tab === 'overview' && <MarketOverviewTab termData={termData} isAdmin={isAdmin} persona={persona} thaiGoldCtx={thaiGoldCtx} onSwitch={setTab} />}
-      {tab === 'news' && <NewsWire isAdmin={isAdmin} mode="full" />}
+      {tab === 'news' && <NewsWire isAdmin={isAdmin} mode="full" persona={persona} thaiGoldCtx={thaiGoldCtx} />}
       {tab === 'insights' && <MarketInsightsTab termData={termData} isAdmin={isAdmin} persona={persona} thaiGoldCtx={thaiGoldCtx} />}
-      {tab === 'calendar' && <EconomicCalendar isAdmin={isAdmin} termData={termData} showNews />}
+      {tab === 'calendar' && <EconomicCalendar isAdmin={isAdmin} termData={termData} showNews persona={persona} thaiGoldCtx={thaiGoldCtx} />}
       {tab === 'compare' && (
         <div className="v8-page">
           <MarketInsights symbol={symbol} termData={termData} isAdmin={isAdmin} view="compare" />

@@ -4,7 +4,7 @@
   "strategy_version": "TLAB Adaptive v4.0",
   "member_safe": true,
   "date_ict": "2026-12-05",
-  "updated_at_ict": "2026-12-05 18:50 น.",
+  "updated_at_ict": "2026-12-05 19:16 น.",
   "active_plan_chain": {
     "pipeline_version": "v4.9",
     "strategy_version": "TLAB Adaptive v4.2",
@@ -220,10 +220,10 @@
   "order_flow_intel": {
     "ok": true,
     "perp_venue": "Hyperliquid",
-    "perp_price": 3784.75,
-    "futures_active_value_usd": 233842352,
-    "funding_rate_8h_pct": 0.005,
-    "bid_ask_wall_ratio": 1.01,
+    "perp_price": 3782.75,
+    "futures_active_value_usd": 233603555,
+    "funding_rate_8h_pct": -0.0162,
+    "bid_ask_wall_ratio": 0.93,
     "bid_liquidity_walls": [
       {
         "price": 3770,
@@ -232,8 +232,13 @@
       },
       {
         "price": 3720.0,
-        "size_oz": 475.87,
-        "notional_usd": 1770235
+        "size_oz": 474.75,
+        "notional_usd": 1766077
+      },
+      {
+        "price": 3770,
+        "size_oz": 465.87,
+        "notional_usd": 1756334
       },
       {
         "price": 3630.0,
@@ -244,24 +249,24 @@
     "ask_liquidity_walls": [
       {
         "price": 3870.0,
-        "size_oz": 602.73,
-        "notional_usd": 2332572
+        "size_oz": 608.41,
+        "notional_usd": 2354537
       },
       {
-        "price": 3790,
-        "size_oz": 408.29,
-        "notional_usd": 1547435
+        "price": 3810.0,
+        "size_oz": 452.93,
+        "notional_usd": 1725669
       },
       {
-        "price": 3830.0,
-        "size_oz": 394.19,
-        "notional_usd": 1509759
+        "price": 3785,
+        "size_oz": 395.13,
+        "notional_usd": 1495549
       }
     ],
     "polymarket_fed": [
       {
         "title": "Fed Decision in December?",
-        "total_volume_usd": 107019028,
+        "total_volume_usd": 107073675,
         "dominant_action": "HIKE",
         "dominant_action_th": "ขึ้นดอกเบี้ย",
         "dominant_pct": 97.8,
@@ -288,7 +293,7 @@
         "total_volume_usd": 6784961,
         "dominant_action": "HIKE",
         "dominant_action_th": "ขึ้นดอกเบี้ย",
-        "dominant_pct": 54.9,
+        "dominant_pct": 54.95,
         "outcomes": [
           {
             "label": "25 bps increase",
@@ -401,7 +406,7 @@
     },
     {
       "date_ict": "2026-12-05",
-      "synced_at_ict": "2026-12-05 18:50 น.",
+      "synced_at_ict": "2026-12-05 19:16 น.",
       "spot_xau": 3794.59,
       "thai_bar_sell": 60950,
       "usdthb": 33.96,
@@ -427,7 +432,7 @@
     "TradingView Global Spot Scanner"
   ],
   "past_macro_analysis": {
-    "updated_at_ict": "2026-12-05T18:50:14+07:00",
+    "updated_at_ict": "2026-12-05T19:16:42+07:00",
     "released_count": 10,
     "bullish_count": 3,
     "bearish_count": 6,
@@ -557,11 +562,11 @@
     ]
   },
   "thai_gold_brokers": {
-    "updated_at_ict": "2026-12-05T18:50:16+07:00",
-    "broker_buy": 60775,
-    "broker_sell": 60945,
-    "broker_mid": 60860.0,
-    "broker_spread": 170,
+    "updated_at_ict": "2026-12-05T19:16:56+07:00",
+    "broker_buy": 60767,
+    "broker_sell": 60947,
+    "broker_mid": 60857.0,
+    "broker_spread": 180,
     "theoretical_fair_thb": 60812,
     "basis_thb": 133,
     "thb_per_usd": 16.0219,
@@ -585,7 +590,17 @@
         "buy": 60800,
         "sell": 60940,
         "spread": 140,
-        "updated_at": "2026-12-05 18:49:31",
+        "updated_at": "2026-12-05 19:16:38",
+        "source_type": "broker"
+      },
+      {
+        "id": "aurora",
+        "name": "ออโรร่า (Aurora 96.5%)",
+        "short": "Aurora",
+        "buy": 60750,
+        "sell": 60950,
+        "spread": 200,
+        "updated_at": "2026-12-05T19:16:56+07:00",
         "source_type": "broker"
       },
       {
@@ -605,43 +620,69 @@
     }
   },
   "gold_orderflow": {
-    "updated_at_ict": "2026-12-05T18:50:29+07:00",
+    "updated_at_ict": "2026-12-05T19:16:57+07:00",
     "member_safe": true,
     "venues": [
+      {
+        "id": "binance",
+        "name": "Binance Futures",
+        "symbol": "XAUUSDT",
+        "last": 3790.7,
+        "mark": 3790.69,
+        "index": 3791.15,
+        "change_24h_pct": 3.59,
+        "high_24h": 3814.83,
+        "low_24h": 3638.78,
+        "volume_24h_usd": 2590779553.9,
+        "funding_rate": 0.0,
+        "pos_usd": 394185048.55,
+        "pos_oz": 103987.4
+      },
       {
         "id": "gate",
         "name": "Gate.io Futures",
         "symbol": "XAU_USDT",
-        "last": 3790.24,
-        "mark": 3790.1,
-        "index": 3788.83,
-        "change_24h_pct": 3.45,
+        "last": 3790.06,
+        "mark": 3789.94,
+        "index": 3788.04,
+        "change_24h_pct": 3.64,
         "high_24h": 3816.08,
         "low_24h": 3639.02,
-        "volume_24h_usd": 503538152.0,
+        "volume_24h_usd": 493824941.0,
         "funding_rate": 0.0,
-        "pos_usd": 159048572.67,
-        "pos_oz": 41962.67
+        "pos_usd": 158923410.36,
+        "pos_oz": 41931.63
+      },
+      {
+        "id": "bybit",
+        "name": "Bybit Linear",
+        "symbol": "XAUUSDT",
+        "last": 3788.07,
+        "mark": 3788.07,
+        "index": 3790.44,
+        "change_24h_pct": 3.57,
+        "high_24h": 3813.09,
+        "low_24h": 3638.8,
+        "volume_24h_usd": 234715423.58,
+        "funding_rate": -6.123e-05,
+        "pos_usd": 101051233.38,
+        "pos_oz": 26676.18
       }
     ],
     "consensus": {
-      "price": 3790.24,
-      "change_24h_pct": 3.45,
+      "price": 3790.42,
+      "change_24h_pct": 3.6,
       "high_24h": 3816.08,
-      "low_24h": 3639.02,
-      "total_volume_24h_usd": 503538152.0,
-      "total_pos_usd": 159048572.67,
-      "total_pos_oz": 41962.67,
-      "pos_change_pct": 0.27,
-      "funding_rate_8h": 0.0,
-      "funding_annualized_pct": 0.0,
+      "low_24h": 3638.78,
+      "total_volume_24h_usd": 3319319918.48,
+      "total_pos_usd": 654159692.29,
+      "total_pos_oz": 172595.21,
+      "pos_change_pct": -1.5,
+      "funding_rate_8h": -4e-06,
+      "funding_annualized_pct": -0.47,
       "gap_vs_spot_usd": null
     },
     "pos_series": [
-      {
-        "ts": 1796428800000,
-        "usd": 158623134.48
-      },
       {
         "ts": 1796432400000,
         "usd": 159513455.89
@@ -684,23 +725,27 @@
       },
       {
         "ts": 1796468400000,
-        "usd": 159048572.67
+        "usd": 393489070.33
+      },
+      {
+        "ts": 1796472000000,
+        "usd": 393777644.07
       }
     ],
     "positioning": {
-      "whale_long_pct": 49.5,
-      "whale_short_pct": 50.5,
-      "whale_ratio": 0.98,
-      "retail_long_pct": 58.6,
-      "retail_short_pct": 41.4,
-      "retail_ratio": 1.42,
-      "divergence_th": "รายย่อยถือฝั่งซื้อนำรายใหญ่ +9.1% (ระวังกับดักไล่ซื้อของรายย่อย)"
+      "whale_long_pct": 57.1,
+      "whale_short_pct": 42.9,
+      "whale_ratio": 1.33,
+      "retail_long_pct": 61.8,
+      "retail_short_pct": 38.2,
+      "retail_ratio": 1.62,
+      "divergence_th": "สัดส่วนรายใหญ่และรายย่อยเคลื่อนไหวไปในทิศทางใกล้เคียงกัน"
     },
     "taker_flow": {
-      "latest_ratio": 2.551,
-      "buy_pct": 71.8,
-      "sell_pct": 28.2,
-      "net_delta_label_th": "แรงเคาะซื้อนำ (Aggressive Buyers)",
+      "latest_ratio": 0.914,
+      "buy_pct": 47.8,
+      "sell_pct": 52.2,
+      "net_delta_label_th": "แรงเคาะซื้อ–ขายสมดุล",
       "series": [
         {
           "ts": 1796428800000,
@@ -764,22 +809,22 @@
         },
         {
           "ts": 1796464800000,
-          "buy_vol": 18089078.0,
-          "sell_vol": 13082826.0,
-          "ratio": 1.383
+          "buy_vol": 6288.09,
+          "sell_vol": 6239.11,
+          "ratio": 1.008
         },
         {
           "ts": 1796468400000,
-          "buy_vol": 20535.0,
-          "sell_vol": 8051.0,
-          "ratio": 2.551
+          "buy_vol": 1993.38,
+          "sell_vol": 2181.51,
+          "ratio": 0.914
         }
       ]
     },
     "liquidations_24h": {
-      "long_usd": 312638.04,
+      "long_usd": 310768.75,
       "short_usd": 852189.82,
-      "total_usd": 1164827.86,
+      "total_usd": 1162958.57,
       "dominant_side": "short"
     },
     "flow_regime": {
@@ -791,6 +836,6 @@
       "level": "normal",
       "label_th": "ค่า Funding สมดุล (ตลาดไม่เอียงสุดขีด)"
     },
-    "verdict_th": "ทองคำ 24/7 เคลื่อนไหวในโหมดสะสมกำลังสมดุล (Balanced) (สัญญาคงค้างรวม $159.0M, เปลี่ยน +0.27%) โดยแรงเคาะซื้อนำ (Aggressive Buyers) (72%/28%) และฝั่งขายถูกบังคับปิดเด่นกว่า ($852K เทียบฝั่งซื้อ $313K) — ค่า Funding สมดุล (ตลาดไม่เอียงสุดขีด)"
+    "verdict_th": "ทองคำ 24/7 เคลื่อนไหวในโหมดฝั่งขายปิดหนี (Short Covering) (สัญญาคงค้างรวม $654.2M, เปลี่ยน -1.50%) โดยแรงเคาะซื้อ–ขายสมดุล (48%/52%) และฝั่งขายถูกบังคับปิดเด่นกว่า ($852K เทียบฝั่งซื้อ $311K) — ค่า Funding สมดุล (ตลาดไม่เอียงสุดขีด)"
   }
 }
