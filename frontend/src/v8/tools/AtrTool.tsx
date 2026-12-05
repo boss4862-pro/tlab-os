@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Field, Seg } from './ui';
+import type { Persona } from '../../v7/prefs';
+import { fmtThb, usdToThai, type ThaiGoldCtx } from '../lib/thaiGold';
 import { OZ_PER_BAHT, POINT, fin, fmt, num, thb, usd, usePersisted, type LiveCtx } from './util';
 
 type AtrMode = 'H1' | 'D1' | 'custom';
@@ -13,7 +15,8 @@ const ROWS: { kind: 'sl' | 'be' | 'trail'; m: number; label: string }[] = [
   { kind: 'trail', m: 0.5, label: 'ระยะเลื่อน SL ตาม' },
 ];
 
-export function AtrTool({ live }: { live: LiveCtx }) {
+export function AtrTool({ live, persona = 'thai', thaiGoldCtx }: { live: LiveCtx; persona?: Persona; thaiGoldCtx?: ThaiGoldCtx }) {
+  const showThb = persona === 'thai' && Boolean(thaiGoldCtx?.ready);
   const [mode, setMode] = usePersisted<AtrMode>('tlab_v8_tool_atr_mode', 'H1');
   const [customAtr, setCustomAtr] = usePersisted('tlab_v8_tool_atr_custom', '');
   const [entryIn, setEntryIn] = useState('');
@@ -99,8 +102,22 @@ export function AtrTool({ live }: { live: LiveCtx }) {
                     <td className="num">{r.m.toFixed(1)}</td>
                     <td className="num">{usd(d)}</td>
                     <td className="num">{fin(d) ? fmt(d / POINT, 0) : '—'}</td>
-                    <td className={`num ${r.kind === 'sl' ? 'tl-red' : r.kind === 'be' ? 'tl-green' : ''}`}>{r.kind === 'trail' ? 'ทีละระยะ' : fmt(buy)}</td>
-                    <td className={`num ${r.kind === 'sl' ? 'tl-red' : r.kind === 'be' ? 'tl-green' : ''}`}>{r.kind === 'trail' ? 'ทีละระยะ' : fmt(sell)}</td>
+                    <td className={`num ${r.kind === 'sl' ? 'tl-red' : r.kind === 'be' ? 'tl-green' : ''}`}>
+                      {r.kind === 'trail' ? 'ทีละระยะ' : (
+                        <>
+                          <span>{showThb && thaiGoldCtx && fin(buy) ? `${fmtThb(usdToThai(buy, thaiGoldCtx, 10))} ฿` : fmt(buy)}</span>
+                          {showThb && fin(buy) && <small className="price-sub">${fmt(buy)}</small>}
+                        </>
+                      )}
+                    </td>
+                    <td className={`num ${r.kind === 'sl' ? 'tl-red' : r.kind === 'be' ? 'tl-green' : ''}`}>
+                      {r.kind === 'trail' ? 'ทีละระยะ' : (
+                        <>
+                          <span>{showThb && thaiGoldCtx && fin(sell) ? `${fmtThb(usdToThai(sell, thaiGoldCtx, 10))} ฿` : fmt(sell)}</span>
+                          {showThb && fin(sell) && <small className="price-sub">${fmt(sell)}</small>}
+                        </>
+                      )}
+                    </td>
                     <td className="num">{fin(d) && bahtPerUsdMove ? thb(d * bahtPerUsdMove) : '—'}</td>
                   </tr>
                 );

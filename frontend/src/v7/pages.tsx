@@ -11,12 +11,15 @@ import { ShockSimulator } from './components/ShockSimulator';
 import { TrapTrainer } from './components/TrapTrainer';
 import { BiasMeter, LineCta, NextNews, PriceHeadline } from './components/Cards';
 import { PastMacroCard } from '../v8/PastMacroCard';
+import { ThaiBrokerBoard } from '../v8/ThaiBrokerBoard';
+import { annotateThaiText, fmtThb, type ThaiGoldCtx } from '../v8/lib/thaiGold';
 
 interface PageProps {
   persona: Persona;
   termData: any;
   quote?: any;
   onNavigate: (p: PageKey) => void;
+  thaiGoldCtx?: ThaiGoldCtx;
 }
 
 function useMarket(termData: any, quote?: any) {
@@ -51,14 +54,15 @@ const QuickLink: React.FC<{ label: string; sub: string; onClick: () => void }> =
   </button>
 );
 
-export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavigate }) => {
+export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavigate, thaiGoldCtx }) => {
   const m = useMarket(termData, quote);
   if (persona === 'thai') {
     return (
       <div className="v7-page stack">
         <ThaiFairValue spot={m.price} usdthb={m.usdthb} thaiGold={m.thaiGold} variant="hero" />
+        {thaiGoldCtx && <ThaiBrokerBoard ctx={thaiGoldCtx} variant="compact" />}
         <div className="grid-2-v7">
-          <PlanRadar intel={m.intel} price={m.price} persona="thai" compact only="swing" />
+          <PlanRadar intel={m.intel} price={m.price} persona="thai" thaiGoldCtx={thaiGoldCtx} compact only="swing" />
           <div className="stack">
             <BiasMeter intel={m.intel} plain />
             <NextNews event={m.nextNews} plain />
@@ -79,7 +83,7 @@ export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavi
         <div className="hero-price">
           <PriceHeadline price={m.price} change={m.change} staleAsOf={m.staleAsOf} />
         </div>
-        <PlanRadar intel={m.intel} price={m.price} persona="xau" compact only="short" />
+        <PlanRadar intel={m.intel} price={m.price} persona="xau" thaiGoldCtx={thaiGoldCtx} compact only="short" />
       </div>
       <div className="grid-2-v7">
         <LiquidityMap livePrice={m.price} mini />
@@ -99,7 +103,7 @@ export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavi
   );
 };
 
-export const PlanPage: React.FC<PageProps> = ({ persona, termData, quote, onNavigate }) => {
+export const PlanPage: React.FC<PageProps> = ({ persona, termData, quote, onNavigate, thaiGoldCtx }) => {
   const m = useMarket(termData, quote);
   const plain = persona === 'thai';
   return (
@@ -109,7 +113,52 @@ export const PlanPage: React.FC<PageProps> = ({ persona, termData, quote, onNavi
         title={plain ? 'แผนถือรอบและแผนเทรดสั้น' : 'แผนเทรดมีชีวิต'}
         sub={plain ? 'ดูว่าราคาอยู่ตรงไหนของแผน และแผนยังใช้ได้อยู่หรือเปล่า อัปเดตตามราคาสดทุกวินาที' : 'แยกแผนสั้น Intraday H1/M15 และแผนถือรอบ Swing H4/D1 พร้อมสถานะอัตโนมัติและจุดยกเลิกแผน'}
       />
-      <PlanRadar intel={m.intel} price={m.price} persona={persona} />
+      {plain && thaiGoldCtx?.ready && (
+        <div className="thb-banner" role="status">
+          <span className="v8-badge gold">โหมดราคาทองไทย</span>
+          <span>
+            อ้างอิงค่ากลางโบรคทองไทย ({thaiGoldCtx.brokers.filter((b) => b.source_type === 'broker').map((b) => b.short).join(' · ') || 'สมาคมฯ'}){' '}
+            <b className="v8-num">{fmtThb(thaiGoldCtx.anchorBuy)} / {fmtThb(thaiGoldCtx.anchorSell)} บาท</b> (คำนวณสดตามราคาตลาด)
+          </span>
+        </div>
+      )}
+      <PlanRadar intel={m.intel} price={m.price} persona={persona} thaiGoldCtx={thaiGoldCtx} />
+      {(() => {
+        const sessions = termData?.active_plan_chain?.sessions || m.intel?.plan_chain?.sessions || {};
+        const rounds = [
+          { k: 'morning', label: 'รอบเช้า · Asia / Thai Open' },
+          { k: 'london', label: 'รอบลอนดอน · London Open' },
+          { k: 'postnews', label: 'รอบหลังข่าว · New York' },
+        ].filter((r) => sessions?.[r.k]);
+        if (!rounds.length) return null;
+        return (
+          <section className="v8-card">
+            <div className="v8-card-head">
+              <div>
+                <span className="v8-eyebrow">3-Round Daily Briefings</span>
+                <h3>สรุปแผน 3 รอบประจำวัน{plain ? ' (แปลงเป็นบาททองไทย)' : ''}</h3>
+              </div>
+            </div>
+            <div className="ins-rounds">
+              {rounds.map((r) => {
+                const node = sessions[r.k];
+                const txt = String(node?.headline_hook || node?.headline || node?.summary_th || '');
+                const note = String(node?.action_note || node?.trader_trap || '');
+                return (
+                  <article key={r.k} className="ins-round">
+                    <div className="ins-round-head">
+                      <h4>{r.label}</h4>
+                      {node?.bias && <span className="v8-badge gold">{String(node.bias)}</span>}
+                    </div>
+                    {txt && <p style={{ color: 'var(--fg)', fontWeight: 500 }}>{annotateThaiText(txt, persona, thaiGoldCtx)}</p>}
+                    {note && <p>{annotateThaiText(note, persona, thaiGoldCtx)}</p>}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
       <div className="grid-2-v7">
         <BiasMeter intel={m.intel} plain={plain} />
         <section className="v7-card">
@@ -128,11 +177,12 @@ export const PlanPage: React.FC<PageProps> = ({ persona, termData, quote, onNavi
   );
 };
 
-export const ThaiPage: React.FC<PageProps> = ({ termData, quote }) => {
+export const ThaiPage: React.FC<PageProps> = ({ termData, quote, thaiGoldCtx }) => {
   const m = useMarket(termData, quote);
   return (
     <div className="v7-page stack">
       <SectionHead eyebrow="Thai Gold Fair-Value & Association Predictor" title="ทองแท่ง 96.5% แพงหรือถูกเกินไปไหม" sub="เทียบราคาแฟร์ที่คำนวณสดกับราคาประกาศสมาคมฯ พร้อมบอกโอกาสประกาศรอบหน้า" />
+      {thaiGoldCtx && <ThaiBrokerBoard ctx={thaiGoldCtx} variant="full" />}
       <ThaiFairValue spot={m.price} usdthb={m.usdthb} thaiGold={m.thaiGold} variant="full" />
       <ShockSimulator spot={m.price} usdthb={m.usdthb} thaiGold={m.thaiGold} />
       <NextNews event={m.nextNews} plain />

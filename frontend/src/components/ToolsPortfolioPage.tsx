@@ -10,6 +10,8 @@ import { GoldUnitsTool } from '../v8/tools/GoldUnitsTool';
 import { PivotTool } from '../v8/tools/PivotTool';
 import { ChecklistTool } from '../v8/tools/ChecklistTool';
 import { PwaTool } from '../v8/tools/PwaTool';
+import type { Persona } from '../v7/prefs';
+import type { ThaiGoldCtx } from '../v8/lib/thaiGold';
 
 interface Props {
   symbol: string;
@@ -19,6 +21,8 @@ interface Props {
   onOpenVoice: () => void;
   /** quotes.XAUUSD: price, bid, ask, usdthb, thai_gold, spot_atr_h1, dir, stale, as_of */
   liveQuote?: any;
+  persona?: Persona;
+  thaiGoldCtx?: ThaiGoldCtx;
 }
 
 type ToolId = 'lot' | 'atr' | 'clock' | 'prop' | 'units' | 'pivot' | 'check' | 'pwa';
@@ -44,7 +48,7 @@ const readTool = (): ToolId => {
   }
 };
 
-export const ToolsPortfolioPage: React.FC<Props> = ({ symbol, livePrice, termData, onFirewallUpdated, onOpenVoice, liveQuote }) => {
+export const ToolsPortfolioPage: React.FC<Props> = ({ symbol, livePrice, termData, onFirewallUpdated, onOpenVoice, liveQuote, persona = 'thai', thaiGoldCtx }) => {
   const [tool, setTool] = useState<ToolId>(readTool);
   const [checkSub, setCheckSub] = useState<'check' | 'journal'>('check');
   useEffect(() => {
@@ -135,11 +139,11 @@ export const ToolsPortfolioPage: React.FC<Props> = ({ symbol, livePrice, termDat
           <p>{active.desc}</p>
         </div>
         {tool === 'lot' && <LotRiskTool live={live} symbol={symbol} onOpenVoice={onOpenVoice} onOpenFirewall={openJournal} />}
-        {tool === 'atr' && <AtrTool live={live} />}
+        {tool === 'atr' && <AtrTool live={live} persona={persona} thaiGoldCtx={thaiGoldCtx} />}
         {tool === 'clock' && <SessionClockTool termData={termData} />}
         {tool === 'prop' && <PropGuardTool />}
         {tool === 'units' && <GoldUnitsTool live={live} />}
-        {tool === 'pivot' && <PivotTool live={live} termData={termData} />}
+        {tool === 'pivot' && <PivotTool live={live} termData={termData} persona={persona} thaiGoldCtx={thaiGoldCtx} />}
         {tool === 'check' && <ChecklistTool livePrice={livePrice} onFirewallUpdated={onFirewallUpdated} sub={checkSub} onSub={setCheckSub} />}
         {tool === 'pwa' && <PwaTool />}
       </div>

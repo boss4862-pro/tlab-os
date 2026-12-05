@@ -4,7 +4,7 @@
   "strategy_version": "TLAB Adaptive v4.0",
   "member_safe": true,
   "date_ict": "2026-12-05",
-  "updated_at_ict": "2026-12-05 15:56 น.",
+  "updated_at_ict": "2026-12-05 16:40 น.",
   "active_plan_chain": {
     "pipeline_version": "v4.9",
     "strategy_version": "TLAB Adaptive v4.2",
@@ -160,15 +160,15 @@
   "order_flow_intel": {
     "ok": true,
     "perp_venue": "Hyperliquid",
-    "perp_price": 3786.75,
-    "futures_active_value_usd": 233861447,
+    "perp_price": 3787.55,
+    "futures_active_value_usd": 233876900,
     "funding_rate_8h_pct": 0.005,
-    "bid_ask_wall_ratio": 1.03,
+    "bid_ask_wall_ratio": 1.02,
     "bid_liquidity_walls": [
       {
         "price": 3720.0,
-        "size_oz": 517.18,
-        "notional_usd": 1923914
+        "size_oz": 490.51,
+        "notional_usd": 1824681
       },
       {
         "price": 3630.0,
@@ -176,35 +176,35 @@
         "notional_usd": 1668810
       },
       {
-        "price": 3700.0,
-        "size_oz": 363.29,
-        "notional_usd": 1344169
+        "price": 3760.0,
+        "size_oz": 432.26,
+        "notional_usd": 1625288
       }
     ],
     "ask_liquidity_walls": [
       {
         "price": 3870.0,
-        "size_oz": 602.3,
-        "notional_usd": 2330897
+        "size_oz": 601.43,
+        "notional_usd": 2327532
+      },
+      {
+        "price": 3790,
+        "size_oz": 366.89,
+        "notional_usd": 1390518
       },
       {
         "price": 3830.0,
-        "size_oz": 360.96,
-        "notional_usd": 1382460
-      },
-      {
-        "price": 3840.0,
-        "size_oz": 280.18,
-        "notional_usd": 1075895
+        "size_oz": 345.18,
+        "notional_usd": 1322028
       }
     ],
     "polymarket_fed": [
       {
         "title": "Fed Decision in December?",
-        "total_volume_usd": 106637528,
+        "total_volume_usd": 106684117,
         "dominant_action": "HIKE",
         "dominant_action_th": "ขึ้นดอกเบี้ย",
-        "dominant_pct": 98.0,
+        "dominant_pct": 97.9,
         "outcomes": [
           {
             "label": "25 bps increase",
@@ -219,13 +219,13 @@
           {
             "label": "50+ bps increase",
             "action": "HIKE",
-            "last_traded_pct": 1.35
+            "last_traded_pct": 1.25
           }
         ]
       },
       {
         "title": "Fed Decision in January?",
-        "total_volume_usd": 6783370,
+        "total_volume_usd": 6783753,
         "dominant_action": "HIKE",
         "dominant_action_th": "ขึ้นดอกเบี้ย",
         "dominant_pct": 54.85,
@@ -341,7 +341,7 @@
     },
     {
       "date_ict": "2026-12-05",
-      "synced_at_ict": "2026-12-05 15:56 น.",
+      "synced_at_ict": "2026-12-05 16:40 น.",
       "spot_xau": 3794.59,
       "thai_bar_sell": 60950,
       "usdthb": 33.96,
@@ -367,7 +367,7 @@
     "TradingView Global Spot Scanner"
   ],
   "past_macro_analysis": {
-    "updated_at_ict": "2026-12-05T15:59:16+07:00",
+    "updated_at_ict": "2026-12-05T16:40:16+07:00",
     "released_count": 10,
     "bullish_count": 3,
     "bearish_count": 6,
@@ -495,5 +495,63 @@
         "gold_note_th": "จริง 55.7 สูงกว่าคาด 53 → ดอลลาร์แข็ง กดดันทองคำ"
       }
     ]
+  },
+  "thai_gold_brokers": {
+    "updated_at_ict": "2026-12-05T16:40:19+07:00",
+    "broker_buy": 60767,
+    "broker_sell": 60947,
+    "broker_mid": 60857.0,
+    "broker_spread": 180,
+    "theoretical_fair_thb": 60812,
+    "basis_thb": 135,
+    "thb_per_usd": 16.0219,
+    "spot_ref": 3795.56,
+    "usd_thb_ref": 33.88,
+    "brokers": [
+      {
+        "id": "hsh",
+        "name": "ฮั่วเซ่งเฮง (HSH 96.5%)",
+        "short": "HSH",
+        "buy": 60750,
+        "sell": 60950,
+        "spread": 200,
+        "updated_at": "2026-12-05T09:14:47",
+        "source_type": "broker"
+      },
+      {
+        "id": "ylg",
+        "name": "YLG Bullion (96.5%)",
+        "short": "YLG",
+        "buy": 60800,
+        "sell": 60940,
+        "spread": 140,
+        "updated_at": "2026-12-05 16:39:31",
+        "source_type": "broker"
+      },
+      {
+        "id": "aurora",
+        "name": "ออโรร่า (Aurora 96.5%)",
+        "short": "Aurora",
+        "buy": 60750,
+        "sell": 60950,
+        "spread": 200,
+        "updated_at": "2026-12-05T16:40:19+07:00",
+        "source_type": "broker"
+      },
+      {
+        "id": "gta",
+        "name": "สมาคมค้าทองคำ (GTA 96.5%)",
+        "short": "สมาคมฯ",
+        "buy": 60750,
+        "sell": 60950,
+        "spread": 200,
+        "updated_at": "เวลา 09:10 น. (ครั้งที่ 1)",
+        "source_type": "association"
+      }
+    ],
+    "ylg_9999": {
+      "buy": 63000,
+      "sell": 63155
+    }
   }
 }

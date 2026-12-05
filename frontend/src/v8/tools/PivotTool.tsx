@@ -2,6 +2,8 @@ import { useEffect, useMemo } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { Field, Seg } from './ui';
 import { POINT, completeDays, dailyBars, fin, fmt, num, pos, usePersisted, type LiveCtx } from './util';
+import type { Persona } from '../../v7/prefs';
+import { fmtThb, usdToThai, type ThaiGoldCtx } from '../lib/thaiGold';
 
 type Method = 'classic' | 'fib' | 'cam';
 interface Hlc {
@@ -48,7 +50,8 @@ function levels(method: Method, H: number, L: number, C: number): { k: string; v
 
 const s2 = (v: number | null) => (v && fin(v) ? v.toFixed(2) : '');
 
-export function PivotTool({ live, termData }: { live: LiveCtx; termData: any }) {
+export function PivotTool({ live, termData, persona = 'thai', thaiGoldCtx }: { live: LiveCtx; termData: any; persona?: Persona; thaiGoldCtx?: ThaiGoldCtx }) {
+  const showThb = persona === 'thai' && Boolean(thaiGoldCtx?.ready);
   const [method, setMethod] = usePersisted<Method>('tlab_v8_tool_pivot_m', 'classic');
   const [form, setForm] = usePersisted('tlab_v8_tool_pivot', { h: '', l: '', c: '', dirty: false });
   const auto = useMemo(() => autoHlc(termData), [termData]);
@@ -132,7 +135,8 @@ export function PivotTool({ live, termData }: { live: LiveCtx; termData: any }) 
               <thead>
                 <tr>
                   <th>ระดับ</th>
-                  <th className="num">ราคา</th>
+                  <th className="num">ราคา (USD)</th>
+                    {showThb && <th className="num">ทองไทย 96.5%</th>}
                   <th className="num">ห่าง $</th>
                   <th className="num">จุด</th>
                 </tr>
@@ -146,6 +150,7 @@ export function PivotTool({ live, termData }: { live: LiveCtx; termData: any }) 
                         <b className={x.k[0] === 'R' ? 'tl-red' : x.k[0] === 'S' ? 'tl-green' : 'v8-gold'}>{x.k}</b>
                       </td>
                       <td className="num">{fmt(x.v)}</td>
+                      {showThb && thaiGoldCtx && <td className="num v8-gold"><b>{fmtThb(usdToThai(x.v, thaiGoldCtx, 10))} บาท</b></td>}
                       <td className="num">{fin(dist) ? `${dist > 0 ? '+' : ''}${fmt(dist)}` : '—'}</td>
                       <td className="num">{fin(dist) ? `${dist > 0 ? '+' : ''}${fmt(dist / POINT, 0)}` : '—'}</td>
                     </tr>

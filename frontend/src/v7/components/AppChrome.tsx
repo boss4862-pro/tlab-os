@@ -5,6 +5,7 @@ import { navFor, type NavDef, type PageKey } from '../nav';
 import { fmt2 } from '../lib/format';
 import { computeMacroBias } from '../lib/macroBias';
 import { currentSession, goldMarketState, ictClock, ictHm, useNow } from '../../v8/lib/market';
+import type { ThaiGoldCtx } from '../../v8/lib/thaiGold';
 
 interface TopBarProps {
   page: PageKey;
@@ -19,6 +20,7 @@ interface TopBarProps {
   connMode: 'live' | 'edge' | 'connecting';
   /** Epoch ms of the last XAU/USD price change, for the honest "last price" label. */
   lastTickAt?: number | null;
+  thaiGoldCtx?: ThaiGoldCtx;
 }
 
 export const PersonaSwitch: React.FC = () => {
@@ -146,6 +148,7 @@ interface TickerProps {
   termData?: any;
   showKillzone?: boolean;
   lastTickAt?: number | null;
+  thaiGoldCtx?: ThaiGoldCtx;
 }
 
 const num = (v: unknown): number | null => {
@@ -156,7 +159,7 @@ const num = (v: unknown): number | null => {
 const Chg: React.FC<{ v?: number | null }> = ({ v }) =>
   typeof v === 'number' && Number.isFinite(v) ? <small className={v >= 0 ? 'up' : 'down'}>{v >= 0 ? '+' : ''}{v.toFixed(2)}%</small> : null;
 
-export const Ticker: React.FC<TickerProps> = ({ quote, termData, lastTickAt }) => {
+export const Ticker: React.FC<TickerProps> = ({ quote, termData, lastTickAt, thaiGoldCtx }) => {
   const now = useNow(1000);
   const gm = termData?.global_macro;
   const price = num(quote?.price ?? termData?.market?.price);
@@ -165,7 +168,10 @@ export const Ticker: React.FC<TickerProps> = ({ quote, termData, lastTickAt }) =
   const vix = quote?.vix ?? gm?.vix;
   const silver = quote?.silver ?? gm?.silver;
   const usdthb = num(quote?.usdthb ?? gm?.usdthb);
-  const thaiSell = num((quote?.thai_gold ?? gm?.thai_gold)?.bar_sell);
+  const thaiSell = num(thaiGoldCtx?.anchorSell || (quote?.thai_gold ?? gm?.thai_gold)?.bar_sell);
+  const thaiTip = thaiGoldCtx?.brokers?.length
+    ? `ค่ากลางโบรคไทย (${thaiGoldCtx.brokers.map((b) => b.short).join(' · ')}): รับซื้อ ${thaiGoldCtx.anchorBuy.toLocaleString('en-US')} / ขายออก ${thaiGoldCtx.anchorSell.toLocaleString('en-US')} บาท`
+    : 'ทองแท่งไทย 96.5%';
   const macro = dxy || us10y ? computeMacroBias(dxy, us10y, vix, silver) : null;
   const session = currentSession(now);
 
@@ -193,7 +199,7 @@ export const Ticker: React.FC<TickerProps> = ({ quote, termData, lastTickAt }) =
         </span>
         <span className="v8-tk-sep" />
         {usdthb !== null && <span className="v8-tk"><em>USD/THB</em><b>{usdthb.toFixed(2)}</b></span>}
-        {thaiSell !== null && <span className="v8-tk"><em>ทองแท่ง 96.5%</em><b>{thaiSell.toLocaleString('en-US')}</b></span>}
+        {thaiSell !== null && <span className="v8-tk" title={thaiTip}><em>ทองแท่ง 96.5%</em><b>{thaiSell.toLocaleString('en-US')}</b></span>}
         {dxy?.price != null && <span className="v8-tk"><em>DXY</em><b>{fmt2(dxy.price)}</b><Chg v={dxy.change_pct} /></span>}
         {us10y?.price != null && <span className="v8-tk"><em>US10Y</em><b>{fmt2(us10y.price)}%</b></span>}
         {vix?.price != null && <span className="v8-tk"><em>VIX</em><b>{fmt2(vix.price)}</b></span>}

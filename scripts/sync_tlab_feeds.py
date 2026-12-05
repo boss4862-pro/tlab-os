@@ -1396,6 +1396,197 @@ def push_feeds_to_supabase() -> bool:
     return ok
 
 
+
+
+def _parse_baht(val: Any) -> float | None:
+    if val is None or val == "":
+        return None
+    s = str(val).replace(",", "").strip()
+    try:
+        v = float(s)
+        return v if 40000.0 <= v <= 120000.0 else None
+    except ValueError:
+        return None
+
+
+def fetch_thai_gold_brokers(spot_usd: float | None, usd_thb: float | None) -> dict[str, Any]:
+    """Fetch live Thai 96.5% gold bar quotes from HSH, YLG, Aurora, and GTA and compute broker benchmark."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    now_ict = datetime.now(THAI_TZ).isoformat(timespec="seconds")
+    req_headers = {"User-Agent": HEADERS["User-Agent"], "Accept": "application/json, text/html, */*"}
+
+    def get_hsh() -> dict[str, Any] | None:
+        try:
+            r = httpx.get("https://apicheckpricev3.huasengheng.com/api/values/getprice/", headers=req_headers, timeout=10.0)
+            r.raise_for_status()
+            rows = r.json()
+            if not isinstance(rows, list):
+                return None
+            row = next((x for x in rows if isinstance(x, dict) and str(x.get("GoldType", "")).upper() == "HSH" and "96.5" in str(x.get("GoldCode", ""))), None)
+            if not row:
+                return None
+            buy, sell = _parse_baht(row.get("Buy")), _parse_baht(row.get("Sell"))
+            if not (buy and sell and sell >= buy):
+                return None
+            return {
+                "id": "hsh",
+                "name": "ฮั่วเซ่งเฮง (HSH 96.5%)",
+                "short": "HSH",
+                "buy": round(buy),
+                "sell": round(sell),
+                "spread": round(sell - buy),
+                "updated_at": str(row.get("TimeUpdate") or row.get("StrTimeUpdate") or now_ict),
+                "source_type": "broker",
+            }
+        except Exception as exc:
+            print(f"Warning: HSH broker fetch failed ({type(exc).__name__})")
+            return None
+
+    def get_ylg() -> tuple[dict[str, Any] | None, dict[str, int] | None, float | None, float | None]:
+        try:
+            r = httpx.get("https://register.ylgbullion.co.th/api/price/gold", headers=req_headers, timeout=10.0)
+            r.raise_for_status()
+            d = r.json()
+            if not isinstance(d, dict):
+                return (None, None, None, None)
+            b96 = d.get("bar96") or {}
+            buy, sell = _parse_baht(b96.get("tin")), _parse_baht(b96.get("tout"))
+            broker = None
+            if buy and sell and sell >= buy:
+                broker = {
+                    "id": "ylg",
+                    "name": "YLG Bullion (96.5%)",
+                    "short": "YLG",
+                    "buy": round(buy),
+                    "sell": round(sell),
+                    "spread": round(sell - buy),
+                    "updated_at": str(d.get("update_date") or now_ict),
+                    "source_type": "broker",
+                }
+            b99 = d.get("bar99") or {}
+            b99_buy, b99_sell = _parse_baht(b99.get("tin")), _parse_baht(b99.get("tout"))
+            ylg_9999 = {"buy": round(b99_buy), "sell": round(b99_sell)} if (b99_buy and b99_sell and b99_sell >= b99_buy) else None
+            spot_obj = d.get("spot") or {}
+            ylg_spot = _parse_num(spot_obj.get("tout")) or _parse_num(spot_obj.get("tin")) or None
+            ylg_fx = _parse_num(d.get("exchange_sale")) or _parse_num(d.get("exchange_buy")) or None
+            return (broker, ylg_9999, ylg_spot if ylg_spot and ylg_spot > 500 else None, ylg_fx if ylg_fx and 20 < ylg_fx < 60 else None)
+        except Exception as exc:
+            print(f"Warning: YLG broker fetch failed ({type(exc).__name__})")
+            return (None, None, None, None)
+
+    def get_aurora() -> dict[str, Any] | None:
+        try:
+            r = httpx.get("https://www.aurora.co.th/price/gold_pricelist", headers=req_headers, timeout=12.0, follow_redirects=True)
+            r.raise_for_status()
+            txt = r.text
+            buy = sell = None
+            m = re.search(r"ทองคำแท่งขายออก\s*([\d,]+(?:\.\d+)?)\s*รับซื้อ\s*([\d,]+(?:\.\d+)?)", txt)
+            if m:
+                sell, buy = _parse_baht(m.group(1)), _parse_baht(m.group(2))
+            else:
+                m2 = re.search(r"ทองคำแท่ง[^0-9]{0,40}รับซื้อ\s*([\d,]+(?:\.\d+)?)[^0-9]{0,40}ขายออก\s*([\d,]+(?:\.\d+)?)", txt)
+                if m2:
+                    buy, sell = _parse_baht(m2.group(1)), _parse_baht(m2.group(2))
+            if not (buy and sell and sell >= buy):
+                return None
+            return {
+                "id": "aurora",
+                "name": "ออโรร่า (Aurora 96.5%)",
+                "short": "Aurora",
+                "buy": round(buy),
+                "sell": round(sell),
+                "spread": round(sell - buy),
+                "updated_at": now_ict,
+                "source_type": "broker",
+            }
+        except Exception as exc:
+            print(f"Warning: Aurora broker fetch failed ({type(exc).__name__})")
+            return None
+
+    def get_gta() -> dict[str, Any] | None:
+        try:
+            r = httpx.get("https://api.chnwt.dev/thai-gold-api/latest", headers=req_headers, timeout=10.0)
+            r.raise_for_status()
+            resp = (r.json() or {}).get("response") or {}
+            bar = (resp.get("price") or {}).get("gold_bar") or {}
+            buy, sell = _parse_baht(bar.get("buy")), _parse_baht(bar.get("sell"))
+            if not (buy and sell and sell >= buy):
+                return None
+            upd = " ".join(x for x in [str(resp.get("date") or "").strip(), str(resp.get("update_time") or "").strip()] if x) or now_ict
+            return {
+                "id": "gta",
+                "name": "สมาคมค้าทองคำ (GTA 96.5%)",
+                "short": "สมาคมฯ",
+                "buy": round(buy),
+                "sell": round(sell),
+                "spread": round(sell - buy),
+                "updated_at": upd,
+                "source_type": "association",
+            }
+        except Exception as exc:
+            print(f"Warning: GTA fetch failed ({type(exc).__name__})")
+            return None
+
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        f_hsh = ex.submit(get_hsh)
+        f_ylg = ex.submit(get_ylg)
+        f_aur = ex.submit(get_aurora)
+        f_gta = ex.submit(get_gta)
+        hsh = f_hsh.result()
+        ylg, ylg_9999, ylg_spot, ylg_fx = f_ylg.result()
+        aur = f_aur.result()
+        gta = f_gta.result()
+
+    # Sanity filter: every quote must be within +/-5% of anchor (GTA or HSH or YLG)
+    ref_sell = (gta or hsh or ylg or aur or {}).get("sell")
+    brokers: list[dict[str, Any]] = []
+    for item in (hsh, ylg, aur, gta):
+        if not item:
+            continue
+        if ref_sell and abs(item["sell"] - ref_sell) / ref_sell > 0.05:
+            print(f"Warning: Dropping outlier Thai gold quote {item['id']} sell={item['sell']} vs ref={ref_sell}")
+            continue
+        brokers.append(item)
+
+    active_brokers = [b for b in brokers if b["source_type"] == "broker"]
+    bench_pool = active_brokers if active_brokers else brokers
+    if not bench_pool:
+        return {}
+
+    broker_buy = round(sum(b["buy"] for b in bench_pool) / len(bench_pool))
+    broker_sell = round(sum(b["sell"] for b in bench_pool) / len(bench_pool))
+    broker_mid = round((broker_buy + broker_sell) / 2, 1)
+    broker_spread = broker_sell - broker_buy
+
+    eff_spot = float(spot_usd) if (spot_usd and spot_usd > 500) else (ylg_spot or 0.0)
+    eff_fx = float(usd_thb) if (usd_thb and 20 < usd_thb < 60) else (ylg_fx or 0.0)
+    thb_per_usd = round(eff_fx * 0.4729, 4) if eff_fx else None
+    theoretical_fair_thb = round(eff_spot * eff_fx * 0.4729) if (eff_spot and eff_fx) else None
+    basis_thb = round(broker_sell - theoretical_fair_thb) if theoretical_fair_thb is not None else None
+
+    result: dict[str, Any] = {
+        "updated_at_ict": now_ict,
+        "broker_buy": broker_buy,
+        "broker_sell": broker_sell,
+        "broker_mid": broker_mid,
+        "broker_spread": broker_spread,
+        "theoretical_fair_thb": theoretical_fair_thb,
+        "basis_thb": basis_thb,
+        "thb_per_usd": thb_per_usd,
+        "spot_ref": round(eff_spot, 2) if eff_spot else None,
+        "usd_thb_ref": round(eff_fx, 4) if eff_fx else None,
+        "brokers": brokers,
+    }
+    if ylg_9999:
+        result["ylg_9999"] = ylg_9999
+    print(
+        f"Thai Gold Brokers ({len(brokers)} sources): "
+        f"Benchmark {broker_buy:,}/{broker_sell:,} (spread {broker_spread}) | Fair={theoretical_fair_thb} | Basis={basis_thb}"
+    )
+    return result
+
+
 if __name__ == "__main__":
     from scripts.calendar_news_sync import build_calendar_with_actuals, build_news_wire, build_past_macro_analysis
 
@@ -1419,6 +1610,11 @@ if __name__ == "__main__":
     state_snap = build_unified_market_state(mac_snap, morn_snap, opt_snap)
     if isinstance(state_snap, dict):
         state_snap["past_macro_analysis"] = past_macro
+        spot_cur = _parse_num((state_snap.get("market") or {}).get("price") or (state_snap.get("global_macro") or {}).get("spot_xau"))
+        fx_cur = _parse_num((state_snap.get("global_macro") or {}).get("usdthb"))
+        brokers_snap = fetch_thai_gold_brokers(spot_cur or None, fx_cur or None)
+        if brokers_snap:
+            state_snap["thai_gold_brokers"] = brokers_snap
         OUT_MARKET_STATE.write_text(json.dumps(state_snap, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     build_liquidity_and_smart_money_feeds()

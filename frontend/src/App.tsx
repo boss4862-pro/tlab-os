@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiGet, connectLiveQuotes, subscribeConnectionMode, type ConnectionMode } from './api';
 import { subscribeFeedChanges } from './lib/feeds';
+import { useThaiGoldBenchmark } from './v8/lib/thaiGold';
 import { useAuth } from './auth';
 import { getActiveFirewallConfig, getBrokerOffset } from './cloudFallback';
 import { ChartZonesPage } from './components/ChartZonesPage';
@@ -134,7 +135,8 @@ function Shell() {
   };
 
   const xau = quotes.XAUUSD;
-  const pageProps = { persona, termData, quote: xau, onNavigate: navigate };
+  const thaiGoldCtx = useThaiGoldBenchmark(termData, xau?.price, xau?.usdthb ?? termData?.global_macro?.usdthb);
+  const pageProps = { persona, termData, quote: xau, onNavigate: navigate, thaiGoldCtx };
 
   return (
     <div className="v7-shell">
@@ -151,7 +153,7 @@ function Shell() {
         connMode={connMode}
         lastTickAt={lastTickAt}
       />
-      <Ticker quote={xau} termData={termData} lastTickAt={lastTickAt} />
+      <Ticker quote={xau} termData={termData} lastTickAt={lastTickAt} thaiGoldCtx={thaiGoldCtx} />
 
       <main className="v7-main">
         <PageErrorBoundary key={`${page}-${persona}`} onReset={() => loadTerminal()}>
@@ -178,7 +180,7 @@ function Shell() {
 
           {page === 'market' && (
             <div className="legacy-page">
-              <MarketComparePage symbol={symbol} termData={termData} isAdmin={isAdmin} initialTab={marketTab} />
+              <MarketComparePage symbol={symbol} termData={termData} isAdmin={isAdmin} initialTab={marketTab} persona={persona} thaiGoldCtx={thaiGoldCtx} />
             </div>
           )}
 
@@ -193,6 +195,8 @@ function Shell() {
                 termData={termData}
                 onFirewallUpdated={() => loadTerminal(symbol, timeframe, true)}
                 onOpenVoice={() => setVoiceOpenSignal((v) => v + 1)}
+                persona={persona}
+                thaiGoldCtx={thaiGoldCtx}
               />
             </div>
           )}

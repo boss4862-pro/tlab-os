@@ -9,6 +9,8 @@ import { NewsWire, useNewsWire, agoTh } from '../v8/NewsWire';
 import { PastMacroCard } from '../v8/PastMacroCard';
 import { EditorialTeam } from '../v8/EditorialTeam';
 import { sanitizeForMembers } from '../memberSafe';
+import type { Persona } from '../v7/prefs';
+import { annotateThaiText, fmtThb, type ThaiGoldCtx } from '../v8/lib/thaiGold';
 
 function formatCountdownTh(mins?: number | null): string {
   if (mins === undefined || mins === null || !Number.isFinite(mins)) return '—';
@@ -751,13 +753,15 @@ export type MarketTab = 'overview' | 'news' | 'insights' | 'calendar' | 'compare
 const MarketOverviewTab: React.FC<{
   termData?: any;
   isAdmin?: boolean;
+  persona?: Persona;
+  thaiGoldCtx?: ThaiGoldCtx;
   onSwitch: (t: MarketTab) => void;
-}> = ({ termData, isAdmin = false, onSwitch }) => {
+}> = ({ termData, isAdmin = false, persona = 'thai', thaiGoldCtx, onSwitch }) => {
   const { items, loading } = useNewsWire();
   const gm = termData?.global_macro;
   const spot = Number(termData?.market?.price ?? gm?.spot_xau) || null;
   const usdthb = Number(gm?.usdthb) || null;
-  const thaiSell = Number(gm?.thai_gold?.bar_sell) || null;
+  const thaiSell = Number(thaiGoldCtx?.anchorSell || gm?.thai_gold?.bar_sell) || null;
   const dxy = gm?.dxy;
   const us10y = gm?.us10y;
   const vix = gm?.vix;
@@ -766,7 +770,7 @@ const MarketOverviewTab: React.FC<{
   const featured = items.find((x) => x.category === 'ทองคำ') || items[0] || null;
   const movers = [
     { label: 'XAU/USD', val: spot ? spot.toFixed(2) : '—', sub: 'Spot Gold' },
-    { label: 'ทองแท่ง 96.5%', val: thaiSell ? thaiSell.toLocaleString('en-US') : '—', sub: 'บาท/บาททอง' },
+    { label: 'ทองแท่ง 96.5%', val: thaiSell ? thaiSell.toLocaleString('en-US') : '—', sub: thaiGoldCtx?.anchorBuy ? `รับซื้อ ${fmtThb(thaiGoldCtx.anchorBuy)} · ค่ากลางโบรค` : 'บาท/บาททอง' },
     { label: 'USD/THB', val: usdthb ? usdthb.toFixed(2) : '—', sub: 'อัตราแลกเปลี่ยน' },
     { label: 'DXY', val: dxy?.price != null ? Number(dxy.price).toFixed(2) : '—', sub: dxy?.change_pct != null ? `${dxy.change_pct >= 0 ? '+' : ''}${Number(dxy.change_pct).toFixed(2)}%` : 'Dollar Index' },
     { label: 'US10Y', val: us10y?.price != null ? `${Number(us10y.price).toFixed(2)}%` : '—', sub: 'บอนด์ 10 ปีสหรัฐฯ' },
@@ -782,8 +786,8 @@ const MarketOverviewTab: React.FC<{
             <span className="v8-badge gold">{featured.category}</span>
             <span className="v8-muted v8-small">{featured.source} · {agoTh(featured.ts, Date.now())}</span>
           </div>
-          <h2>{clean(featured.title_th)}</h2>
-          {featured.summary_th && <p>{clean(featured.summary_th)}</p>}
+          <h2>{annotateThaiText(clean(featured.title_th), persona, thaiGoldCtx)}</h2>
+          {featured.summary_th && <p>{annotateThaiText(clean(featured.summary_th), persona, thaiGoldCtx)}</p>}
           <div className="v8-row">
             <a className="v8-btn sm primary" href={featured.url} target="_blank" rel="noreferrer noopener" style={{ textDecoration: 'none' }}>
               อ่านข่าวต้นฉบับ <ExternalLink size={13} />
@@ -817,7 +821,7 @@ const MarketOverviewTab: React.FC<{
   );
 };
 
-const MarketInsightsTab: React.FC<{ termData?: any; isAdmin?: boolean }> = ({ termData, isAdmin = false }) => {
+const MarketInsightsTab: React.FC<{ termData?: any; isAdmin?: boolean; persona?: Persona; thaiGoldCtx?: ThaiGoldCtx }> = ({ termData, isAdmin = false, persona = 'thai', thaiGoldCtx }) => {
   const intel = termData?.morning_intel;
   const sessions = termData?.active_plan_chain?.sessions || intel?.plan_chain?.sessions || {};
   const clean = (s: string) => (isAdmin ? s : sanitizeForMembers(s));
@@ -837,7 +841,12 @@ const MarketInsightsTab: React.FC<{ termData?: any; isAdmin?: boolean }> = ({ te
             <h3>บทวิเคราะห์เจาะลึกทองคำ 3 รอบประจำวัน</h3>
             <p>สรุปมุมมองโครงสร้างราคา มหภาค และจุดเปลี่ยนหน้าเล่นจากทีม Trade Like a Boss</p>
           </div>
-          {intel?.date_ict && <span className="v8-badge gold">อัปเดต {intel.date_ict}</span>}
+          <div className="v8-row">
+            {persona === 'thai' && thaiGoldCtx?.ready && (
+              <span className="v8-badge">ราคาทองไทยอ้างอิงโบรค {fmtThb(thaiGoldCtx.anchorBuy)}/{fmtThb(thaiGoldCtx.anchorSell)}</span>
+            )}
+            {intel?.date_ict && <span className="v8-badge gold">อัปเดต {intel.date_ict}</span>}
+          </div>
         </div>
         <div className="ins-rounds">
           {roundDefs.map((rd) => {
@@ -853,8 +862,8 @@ const MarketInsightsTab: React.FC<{ termData?: any; isAdmin?: boolean }> = ({ te
                 </div>
                 {headline ? (
                   <>
-                    <p style={{ color: 'var(--fg)', fontWeight: 500 }}>{clean(String(headline))}</p>
-                    {planNote && <p>{clean(String(planNote))}</p>}
+                    <p style={{ color: 'var(--fg)', fontWeight: 500 }}>{annotateThaiText(clean(String(headline)), persona, thaiGoldCtx)}</p>
+                    {planNote && <p>{annotateThaiText(clean(String(planNote)), persona, thaiGoldCtx)}</p>}
                   </>
                 ) : (
                   <p className="v8-muted">รอรอบวิเคราะห์อัปเดตเมื่อถึงช่วงเวลานี้ (อัปเดตอัตโนมัติผ่าน Supabase Realtime)</p>
@@ -871,11 +880,13 @@ const MarketInsightsTab: React.FC<{ termData?: any; isAdmin?: boolean }> = ({ te
   );
 };
 
-export const MarketComparePage: React.FC<Props & { initialTab?: MarketTab }> = ({
+export const MarketComparePage: React.FC<Props & { initialTab?: MarketTab; persona?: Persona; thaiGoldCtx?: ThaiGoldCtx }> = ({
   symbol,
   termData,
   isAdmin = false,
   initialTab,
+  persona = 'thai',
+  thaiGoldCtx,
 }) => {
   const [tab, setTab] = useState<MarketTab>(initialTab || 'calendar');
 
@@ -917,9 +928,9 @@ export const MarketComparePage: React.FC<Props & { initialTab?: MarketTab }> = (
         ))}
       </div>
 
-      {tab === 'overview' && <MarketOverviewTab termData={termData} isAdmin={isAdmin} onSwitch={setTab} />}
+      {tab === 'overview' && <MarketOverviewTab termData={termData} isAdmin={isAdmin} persona={persona} thaiGoldCtx={thaiGoldCtx} onSwitch={setTab} />}
       {tab === 'news' && <NewsWire isAdmin={isAdmin} mode="full" />}
-      {tab === 'insights' && <MarketInsightsTab termData={termData} isAdmin={isAdmin} />}
+      {tab === 'insights' && <MarketInsightsTab termData={termData} isAdmin={isAdmin} persona={persona} thaiGoldCtx={thaiGoldCtx} />}
       {tab === 'calendar' && <EconomicCalendar isAdmin={isAdmin} termData={termData} showNews />}
       {tab === 'compare' && (
         <div className="v8-page">

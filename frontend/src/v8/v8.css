@@ -366,3 +366,53 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .v7-tabs::-webkit-scrollbar { display: none; }
   .v7-tab.on::after { display: none; }
 }
+
+/* ---------- Thai Bullion Broker Benchmark Board & Calibrated Price Pairs ---------- */
+.price-sub { display: block; font-size: 11px; font-weight: 400; color: var(--muted); font-family: var(--font-mono); margin-top: 2px; }
+.thb-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-line);
+  font-size: 13px;
+  color: var(--fg);
+}
+.tb-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.tb-compact-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.tb-bench-nums { font-size: 13.5px; color: var(--fg-2); display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tb-bench-nums b { color: var(--fg); font-weight: 600; }
+.tb-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tb-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.tb-chip.asso { border-color: var(--gold-line); }
+.tb-chip span { font-size: 11px; color: var(--muted); font-weight: 500; }
+.tb-chip b { font-size: 13px; font-weight: 600; color: var(--fg); }
+.tb-chip small { font-size: 10.5px; color: var(--muted); }
+.tb-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tb-full .v8-stat { padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+@media (max-width: 1020px) {
+  .tb-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .tb-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tb-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
