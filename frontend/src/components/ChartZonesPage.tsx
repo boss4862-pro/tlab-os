@@ -37,6 +37,8 @@ interface Props {
   onTimeframeChange: (tf: string) => void;
 }
 
+const getIsMobile = () => (typeof window !== 'undefined' ? window.innerWidth < 768 : false);
+
 export const ChartZonesPage: React.FC<Props> = ({
   termData,
   livePrice,
@@ -48,21 +50,34 @@ export const ChartZonesPage: React.FC<Props> = ({
   onTimeframeChange,
 }) => {
   const { isAdmin } = useAuth();
+  const [isMobile, setIsMobile] = useState<boolean>(() => getIsMobile());
   const [view, setView] = useState<'live' | 'structure'>('live');
   const [expanded, setExpanded] = useState(false);
   const [pivotMode, setPivotMode] = useState<'classic' | 'fibonacci' | 'camarilla'>('classic');
   const [chartEngine, setChartEngine] = useState<'tlab' | 'tradingview'>('tlab');
-  const [overlays, setOverlays] = useState({
-    ema: true,
-    obFvg: true,
-    bslSsl: true,
-    bos: true,
-    orderFlow: true,
-    atrEnvelope: true,
-    session: true,
-    weekly: false,
-    channel: true,
+  const [overlays, setOverlays] = useState(() => {
+    const mob = getIsMobile();
+    return {
+      ema: true,
+      obFvg: true,
+      bslSsl: true,
+      bos: !mob,
+      orderFlow: true,
+      atrEnvelope: !mob,
+      session: !mob,
+      weekly: false,
+      channel: true,
+    };
   });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => setIsMobile(getIsMobile());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const mainChartHeight = isMobile ? (expanded ? 480 : 360) : (expanded ? 560 : 410);
 
   // Price alerts state
   const [showAlerts, setShowAlerts] = useState(false);
@@ -128,17 +143,18 @@ export const ChartZonesPage: React.FC<Props> = ({
     if (!el || !elRsi || !elMacd) return;
 
     const isDark = theme === 'dark';
-    const bg = isDark ? '#111724' : '#ffffff';
+    const bg = isDark ? '#0d1016' : '#ffffff';
     const text = isDark ? '#94a3b8' : '#64748b';
     const grid = isDark ? 'rgba(148,163,184,0.08)' : 'rgba(15,23,42,0.05)';
-    const border = isDark ? '#232d42' : '#e6ebf2';
+    const border = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(24,22,18,0.10)';
+    const showMinorAxis = !isMobile;
 
     const chart = createChart(el, {
-      width: el.clientWidth,
-      height: expanded ? 560 : 410,
-      layout: { background: { type: ColorType.Solid, color: bg }, textColor: text, fontFamily: "'JetBrains Mono', monospace", fontSize: 11 },
+      width: Math.max(260, el.clientWidth),
+      height: mainChartHeight,
+      layout: { background: { type: ColorType.Solid, color: bg }, textColor: text, fontFamily: "'JetBrains Mono', monospace", fontSize: isMobile ? 10 : 11 },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
-      rightPriceScale: { borderColor: border },
+      rightPriceScale: { borderColor: border, minimumWidth: isMobile ? 54 : 68 },
       timeScale: { borderColor: border, timeVisible: true },
     });
     mainChartApiRef.current = chart;
@@ -162,12 +178,12 @@ export const ChartZonesPage: React.FC<Props> = ({
     mainLastBarRef.current = { ...formatted[formatted.length - 1] };
 
     if (overlays.ema && termData.smc?.series) {
-      const e20 = chart.addSeries(LineSeries, { color: '#d99b00', lineWidth: 1, title: 'EMA20' });
+      const e20 = chart.addSeries(LineSeries, { color: '#d99b00', lineWidth: 1, title: 'EMA20', lastValueVisible: showMinorAxis, priceLineVisible: false });
       e20.setData(termData.smc.series.ema20.map((d: any) => ({ time: d.time as UTCTimestamp, value: d.value })));
-      const e50 = chart.addSeries(LineSeries, { color: '#6366f1', lineWidth: 1, title: 'EMA50' });
+      const e50 = chart.addSeries(LineSeries, { color: '#6366f1', lineWidth: 1, title: 'EMA50', lastValueVisible: showMinorAxis, priceLineVisible: false });
       e50.setData(termData.smc.series.ema50.map((d: any) => ({ time: d.time as UTCTimestamp, value: d.value })));
       if (termData.smc.series.ema200) {
-        const e200 = chart.addSeries(LineSeries, { color: '#0ea5e9', lineWidth: 1, title: 'EMA200' });
+        const e200 = chart.addSeries(LineSeries, { color: '#0ea5e9', lineWidth: 1, title: 'EMA200', lastValueVisible: showMinorAxis, priceLineVisible: false });
         e200.setData(termData.smc.series.ema200.map((d: any) => ({ time: d.time as UTCTimestamp, value: d.value })));
       }
     }
@@ -185,22 +201,22 @@ export const ChartZonesPage: React.FC<Props> = ({
     }
 
     if (overlays.orderFlow && volProfile) {
-      cs.createPriceLine({ price: volProfile.poc, color: '#e5a400', lineWidth: 2, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: 'Order Flow POC' });
-      cs.createPriceLine({ price: volProfile.vah, color: '#f97316', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'VAH (70%)' });
-      cs.createPriceLine({ price: volProfile.val, color: '#f97316', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'VAL (70%)' });
+      cs.createPriceLine({ price: volProfile.poc, color: '#e5a400', lineWidth: 2, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: isMobile ? 'POC' : 'Order Flow POC' });
+      cs.createPriceLine({ price: volProfile.vah, color: '#f97316', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: showMinorAxis, title: isMobile ? 'VAH' : 'VAH (70%)' });
+      cs.createPriceLine({ price: volProfile.val, color: '#f97316', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: showMinorAxis, title: isMobile ? 'VAL' : 'VAL (70%)' });
     }
 
     if (overlays.atrEnvelope && termData.smc?.vwap && Number(termData.adr?.adr_usd) > 0) {
       const meanDay = Number(termData.smc.vwap);
       const sd = Number(termData.adr.adr_usd) * 0.45;
-      cs.createPriceLine({ price: +(meanDay + sd).toFixed(2), color: '#94a3b8', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: '+1SD กรอบวัน' });
-      cs.createPriceLine({ price: meanDay, color: '#64748b', lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true, title: 'VWAP ค่าเฉลี่ยวัน' });
-      cs.createPriceLine({ price: +(meanDay - sd).toFixed(2), color: '#94a3b8', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: '-1SD กรอบวัน' });
+      cs.createPriceLine({ price: +(meanDay + sd).toFixed(2), color: '#94a3b8', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: showMinorAxis, title: '+1SD กรอบวัน' });
+      cs.createPriceLine({ price: meanDay, color: '#64748b', lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: showMinorAxis, title: 'VWAP ค่าเฉลี่ยวัน' });
+      cs.createPriceLine({ price: +(meanDay - sd).toFixed(2), color: '#94a3b8', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: showMinorAxis, title: '-1SD กรอบวัน' });
     }
 
     if (overlays.bslSsl && termData.smc?.smc) {
-      cs.createPriceLine({ price: termData.smc.smc.bsl, color: '#e11d48', lineWidth: 2, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: 'โซนต้าน BSL' });
-      cs.createPriceLine({ price: termData.smc.smc.ssl, color: '#059669', lineWidth: 2, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: 'โซนรับ SSL' });
+      cs.createPriceLine({ price: termData.smc.smc.bsl, color: '#e11d48', lineWidth: 2, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: isMobile ? 'BSL' : 'โซนต้าน BSL' });
+      cs.createPriceLine({ price: termData.smc.smc.ssl, color: '#059669', lineWidth: 2, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: isMobile ? 'SSL' : 'โซนรับ SSL' });
     }
 
     if (overlays.obFvg && termData.smc?.smc?.fvgs) {
@@ -210,21 +226,21 @@ export const ChartZonesPage: React.FC<Props> = ({
           color: f.side === 'BULLISH' ? '#059669' : '#e11d48',
           lineWidth: 1,
           lineStyle: LineStyle.Dashed,
-          axisLabelVisible: true,
+          axisLabelVisible: showMinorAxis,
           title: f.side === 'BULLISH' ? 'FVG แนวรับ' : 'FVG แนวต้าน',
         });
       });
     }
 
     if (overlays.session && termData.asia_range?.high && termData.asia_range?.low) {
-      cs.createPriceLine({ price: termData.asia_range.high, color: '#8b5cf6', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'Asia H' });
-      cs.createPriceLine({ price: termData.asia_range.low, color: '#8b5cf6', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'Asia L' });
+      cs.createPriceLine({ price: termData.asia_range.high, color: '#8b5cf6', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: showMinorAxis, title: 'Asia H' });
+      cs.createPriceLine({ price: termData.asia_range.low, color: '#8b5cf6', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: showMinorAxis, title: 'Asia L' });
     }
 
     if (overlays.weekly && structureOverlay.weeklyOpen) {
-      cs.createPriceLine({ price: structureOverlay.weeklyOpen, color: '#64748b', lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true, title: 'เปิดสัปดาห์' });
-      if (structureOverlay.prevWeekHigh) cs.createPriceLine({ price: structureOverlay.prevWeekHigh, color: '#475569', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'High ก่อนหน้า' });
-      if (structureOverlay.prevWeekLow) cs.createPriceLine({ price: structureOverlay.prevWeekLow, color: '#475569', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'Low ก่อนหน้า' });
+      cs.createPriceLine({ price: structureOverlay.weeklyOpen, color: '#64748b', lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: showMinorAxis, title: 'เปิดสัปดาห์' });
+      if (structureOverlay.prevWeekHigh) cs.createPriceLine({ price: structureOverlay.prevWeekHigh, color: '#475569', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: showMinorAxis, title: 'High ก่อนหน้า' });
+      if (structureOverlay.prevWeekLow) cs.createPriceLine({ price: structureOverlay.prevWeekLow, color: '#475569', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: showMinorAxis, title: 'Low ก่อนหน้า' });
     }
 
     if (overlays.channel && structureOverlay.diagonalUpper.length >= 2) {
@@ -279,22 +295,29 @@ export const ChartZonesPage: React.FC<Props> = ({
       }
     });
 
-    const ro = new ResizeObserver(() => {
-      chart.applyOptions({ width: el.clientWidth });
-      rsiChart.applyOptions({ width: elRsi.clientWidth });
-      macdChart.applyOptions({ width: elMacd.clientWidth });
-    });
+    const syncWidths = () => {
+      if (el.clientWidth > 0) chart.applyOptions({ width: el.clientWidth });
+      if (elRsi.clientWidth > 0) rsiChart.applyOptions({ width: elRsi.clientWidth });
+      if (elMacd.clientWidth > 0) macdChart.applyOptions({ width: elMacd.clientWidth });
+    };
+    const ro = new ResizeObserver(syncWidths);
     ro.observe(el);
+    ro.observe(elRsi);
+    ro.observe(elMacd);
+    window.addEventListener('resize', syncWidths);
+    const rafId = window.requestAnimationFrame(syncWidths);
 
     return () => {
       mainChartApiRef.current = null;
       mainSeriesRef.current = null;
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', syncWidths);
       ro.disconnect();
       chart.remove();
       rsiChart.remove();
       macdChart.remove();
     };
-  }, [view, chartEngine, termData, theme, overlays, volProfile, structureOverlay, techIndicators, alerts, expanded]);
+  }, [view, chartEngine, termData, theme, overlays, volProfile, structureOverlay, techIndicators, alerts, expanded, isMobile, mainChartHeight]);
 
   // Live tick update
   useEffect(() => {
@@ -422,7 +445,7 @@ export const ChartZonesPage: React.FC<Props> = ({
       {/* ========================================================= */}
       {view === 'live' && (
         <div className="stack-md">
-          <div className="card stack-sm" style={{ padding: 16 }}>
+          <div className="card stack-sm tlab-chart-card">
             <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
               <div className="wrap" style={{ gap: 8 }}>
                 <strong style={{ fontSize: 17 }}>{symbol} · {symbol === 'XAUUSD' ? 'ทองคำโลก' : symbol}</strong>
@@ -514,7 +537,7 @@ export const ChartZonesPage: React.FC<Props> = ({
 
             {/* Colored Overlay Toggle Pills */}
             {chartEngine === 'tlab' && (
-              <div className="wrap" style={{ gap: 6 }}>
+              <div className="tlab-overlay-chips" role="toolbar" aria-label="ตัวกรองเลเยอร์กราฟ">
                 {[
                   { key: 'orderFlow', label: 'Order Flow POC/VA', col: '#e5a400' },
                   { key: 'bslSsl', label: 'BSL/SSL · กวาด ⚡', col: '#2563eb' },
@@ -530,7 +553,7 @@ export const ChartZonesPage: React.FC<Props> = ({
                   return (
                     <button
                       key={o.key}
-                      className="pill"
+                      className={`pill ${active ? 'is-on' : ''}`}
                       style={active ? { borderColor: o.col, background: 'var(--surface-2)', color: 'var(--fg)' } : undefined}
                       onClick={() => setOverlays({ ...overlays, [o.key]: !active })}
                     >
@@ -542,90 +565,66 @@ export const ChartZonesPage: React.FC<Props> = ({
               </div>
             )}
 
-            {/* Main Chart + Right-Attached Live Order Flow Volume Profile Ladder (100% Legal & Real!) */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: chartEngine === 'tlab' ? 'minmax(0, 1fr) 256px' : '1fr',
-                border: '1px solid var(--border)',
-                borderRadius: 14,
-                overflow: 'hidden',
-                background: 'var(--chart-bg)',
-              }}
-            >
+            {/* Main Chart + Responsive Order Flow Volume Profile Ladder (side-by-side >= 1024px, stacked below < 1024px) */}
+            <div className={`tlab-chart-grid ${chartEngine === 'tlab' && volProfile ? 'tlab-chart-grid--split' : ''}`}>
               {chartEngine === 'tlab' ? (
-                <div style={{ position: 'relative' }}>
-                  {overlays.channel && structureOverlay.patternLabelTh && (
-                    <div
-                      className="mono"
-                      style={{
-                        position: 'absolute',
-                        top: 10,
-                        left: 12,
-                        zIndex: 6,
-                        background: 'var(--red-soft)',
-                        border: '1px solid rgba(225,29,72,0.3)',
-                        color: 'var(--red)',
-                        borderRadius: 999,
-                        padding: '3px 10px',
-                        fontSize: 11,
-                        fontWeight: 700,
-                        pointerEvents: 'none',
-                      }}
-                    >
-                      {structureOverlay.patternLabelTh}
+                <div className="tlab-chart-canvas-wrap">
+                  <div className="tlab-chart-topbar">
+                    <div className="tlab-chart-topbar-left">
+                      {overlays.channel && structureOverlay.patternLabelTh ? (
+                        <span className="mono tlab-pattern-badge" title={structureOverlay.patternLabelTh}>
+                          {structureOverlay.patternLabelTh}
+                        </span>
+                      ) : (
+                        <span className="mono text-muted" style={{ fontSize: 11 }}>
+                          {symbol} · {timeframe}
+                        </span>
+                      )}
                     </div>
-                  )}
-                  <div style={{ position: 'absolute', top: 10, right: 68, zIndex: 6, display: 'flex', gap: 4 }}>
-                    <button
-                      className="pill"
-                      style={{ padding: '2px 8px', fontSize: 12 }}
-                      onClick={() => {
-                        const ts = mainChartApiRef.current?.timeScale();
-                        const r = ts?.getVisibleLogicalRange();
-                        if (ts && r) ts.setVisibleLogicalRange({ from: r.from - 18, to: r.to + 4 });
-                      }}
-                    >
-                      −
-                    </button>
-                    <button
-                      className="pill"
-                      style={{ padding: '2px 8px', fontSize: 12 }}
-                      onClick={() => {
-                        const ts = mainChartApiRef.current?.timeScale();
-                        const r = ts?.getVisibleLogicalRange();
-                        if (ts && r && r.to - r.from > 24) ts.setVisibleLogicalRange({ from: r.from + 18, to: r.to });
-                      }}
-                    >
-                      +
-                    </button>
-                    <button className="pill" style={{ padding: '2px 9px', fontSize: 11 }} onClick={() => mainChartApiRef.current?.timeScale().fitContent()}>
-                      ล่าสุด
-                    </button>
+                    <div className="tlab-zoom-btns">
+                      <button
+                        className="pill"
+                        style={{ padding: '2px 8px', fontSize: 12 }}
+                        onClick={() => {
+                          const ts = mainChartApiRef.current?.timeScale();
+                          const r = ts?.getVisibleLogicalRange();
+                          if (ts && r) ts.setVisibleLogicalRange({ from: r.from - 18, to: r.to + 4 });
+                        }}
+                        aria-label="ซูมออก"
+                      >
+                        −
+                      </button>
+                      <button
+                        className="pill"
+                        style={{ padding: '2px 8px', fontSize: 12 }}
+                        onClick={() => {
+                          const ts = mainChartApiRef.current?.timeScale();
+                          const r = ts?.getVisibleLogicalRange();
+                          if (ts && r && r.to - r.from > 24) ts.setVisibleLogicalRange({ from: r.from + 18, to: r.to });
+                        }}
+                        aria-label="ซูมเข้า"
+                      >
+                        +
+                      </button>
+                      <button className="pill" style={{ padding: '2px 9px', fontSize: 11 }} onClick={() => mainChartApiRef.current?.timeScale().fitContent()}>
+                        ล่าสุด
+                      </button>
+                    </div>
                   </div>
-                  <div ref={mainChartRef} style={{ width: '100%', height: expanded ? 560 : 410 }} />
+                  <div ref={mainChartRef} className="tlab-main-chart" style={{ width: '100%', height: mainChartHeight }} />
                 </div>
               ) : (
                 <TvSuperchartWidget
                   symbol={symbol === 'XAUUSD' ? 'OANDA:XAUUSD' : symbol === 'BTCUSD' ? 'BINANCE:BTCUSDT' : `FX:${symbol}`}
                   interval={timeframe === 'M5' ? '5' : timeframe === 'H1' ? '60' : timeframe === 'H4' ? '240' : '15'}
                   theme={theme}
-                  height={480}
+                  height={isMobile ? 400 : 480}
                 />
               )}
 
-              {/* Right-Side Order Flow Volume Profile Ladder (Buy vs Sell Volume + POC ★ + VAH/VAL) */}
+              {/* Order Flow Volume Profile Ladder (Right sidebar >= 1024px, stacked cleanly below chart < 1024px) */}
               {chartEngine === 'tlab' && volProfile && (
-                <div
-                  style={{
-                    borderLeft: '1px solid var(--border)',
-                    padding: '10px 10px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    background: 'var(--surface)',
-                  }}
-                >
+                <div className="tlab-of-ladder">
                   <div className="row-between mono" style={{ fontSize: 10.5, color: 'var(--muted)', paddingBottom: 6, borderBottom: '1px solid var(--border)' }}>
                     <TermHint label="Order Flow (Buy/Sell)" term="POC" size={11} />
                     <span>Spot</span>
@@ -671,13 +670,13 @@ export const ChartZonesPage: React.FC<Props> = ({
 
             {/* Synced RSI(14) & MACD Histogram Sub-panes */}
             {chartEngine === 'tlab' && (
-              <div style={{ border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden' }}>
-                <div style={{ padding: '3px 10px', fontSize: 10.5, color: 'var(--muted)', background: 'var(--surface-2)' }} className="mono row-between">
+              <div className="tlab-subpanes">
+                <div className="mono tlab-subpane-head">
                   <span>RSI (14) · ล่าสุด <strong style={{ color: 'var(--fg)' }}>{techIndicators.rsiNow.toFixed(1)}</strong></span>
                   <span>ADX(14): {techIndicators.adxNow} · Stoch %K: {techIndicators.stochKNow}</span>
                 </div>
                 <div ref={rsiChartRef} style={{ width: '100%', height: 82 }} />
-                <div style={{ borderTop: '1px solid var(--border)', padding: '3px 10px', fontSize: 10.5, color: 'var(--muted)', background: 'var(--surface-2)' }} className="mono row-between">
+                <div className="mono tlab-subpane-head tlab-subpane-head--sep">
                   <span>MACD Histogram · ล่าสุด <strong className={techIndicators.macdNow >= 0 ? 'text-green' : 'text-red'}>{techIndicators.macdNow >= 0 ? `+${techIndicators.macdNow}` : techIndicators.macdNow}</strong></span>
                   <span>โหวตแท่งปัจจุบัน: {techIndicators.vote.bull}/{techIndicators.vote.total} ขาขึ้น</span>
                 </div>
