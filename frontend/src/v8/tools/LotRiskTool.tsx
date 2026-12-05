@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Mic, ShieldCheck, Sparkles } from 'lucide-react';
 import { getActiveFirewallConfig } from '../../cloudFallback';
 import { Field, Stat } from './ui';
@@ -92,7 +92,7 @@ function monteCarlo(balance: number, winRate: number, rr: number, riskPct: numbe
 export function LotRiskTool({ live, symbol, onOpenVoice, onOpenFirewall }: Props) {
   const [fw, setFw] = useState(firewallDefaults);
   const [f, setF] = usePersisted<LotForm>('tlab_v8_tool_lot', {
-    balance: fw.balance ? String(fw.balance) : '',
+    balance: fw.balance ? String(fw.balance) : '10000',
     risk: fw.risk ? String(fw.risk) : '1',
     entry: '',
     sl: '',
@@ -103,7 +103,12 @@ export function LotRiskTool({ live, symbol, onOpenVoice, onOpenFirewall }: Props
     wr: '50',
     avgR: '2',
   });
-  const set = (k: keyof LotForm) => (v: string) => setF((p) => ({ ...p, [k]: v }));
+  const userEdited = useRef(false);
+  const seeded = useRef(false);
+  const set = (k: keyof LotForm) => (v: string) => {
+    userEdited.current = true;
+    setF((p) => ({ ...p, [k]: v }));
+  };
 
   const calc = useMemo(() => {
     const balance = num(f.balance);
@@ -169,6 +174,41 @@ export function LotRiskTool({ live, symbol, onOpenVoice, onOpenFirewall }: Props
   }, [mcInputsOk, calc.balance, wr, avgR, riskPct]);
 
   const atr = live.atrH1;
+  // Auto-seed Entry/SL/TP1/TP2 once with live ATR → BUY defaults if blank and unedited.
+  useEffect(() => {
+    if (seeded.current || userEdited.current) return;
+    if (f.entry || f.sl || f.tp1 || f.tp2) {
+      seeded.current = true;
+      return;
+    }
+    const spot = live.price;
+    if (!spot) return;
+    const applySeed = (dist: number) => {
+      seeded.current = true;
+      setF((p) => {
+        if (p.entry || p.sl || p.tp1 || p.tp2) return p;
+        return {
+          ...p,
+          balance: p.balance || (fw.balance ? String(fw.balance) : '10000'),
+          entry: spot.toFixed(2),
+          sl: (spot - dist).toFixed(2),
+          tp1: (spot + dist).toFixed(2),
+          tp2: (spot + 2 * dist).toFixed(2),
+        };
+      });
+    };
+    if (atr && atr > 0) {
+      applySeed(atr * 1.5);
+      return;
+    }
+    const fallbackTimer = window.setTimeout(() => {
+      if (!seeded.current && !userEdited.current) {
+        applySeed(Math.max(5, Math.round(spot * 0.004 * 100) / 100));
+      }
+    }, 500);
+    return () => window.clearTimeout(fallbackTimer);
+  }, [live.price, atr, f.entry, f.sl, f.tp1, f.tp2, fw.balance, setF]);
+
   const fillAtr = (side: 'BUY' | 'SELL') => {
     const e = num(f.entry) > 0 ? num(f.entry) : live.price;
     if (!atr || !e) return;

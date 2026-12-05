@@ -26,7 +26,7 @@
 
 .ec-table { --ec-cols: 64px 4px 48px minmax(0, 1fr) 84px 84px 84px 150px 18px; }
 .ec-head, .ec-line { display: grid; grid-template-columns: var(--ec-cols); align-items: center; gap: 12px; }
-.ec-head { padding: 11px 18px; font-size: 11px; color: var(--muted); letter-spacing: 0.04em; border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 60px; z-index: 2; }
+.ec-head { padding: 11px 18px; font-size: 11px; color: var(--muted); letter-spacing: 0.04em; border-bottom: 1px solid var(--border); background: var(--surface-2); position: static; }
 .ec-head .r { text-align: right; }
 .ec-day { display: flex; align-items: center; gap: 10px; padding: 14px 18px 8px; font-size: 13px; border-top: 1px solid var(--border); }
 .ec-group:first-of-type .ec-day { border-top: 0; }

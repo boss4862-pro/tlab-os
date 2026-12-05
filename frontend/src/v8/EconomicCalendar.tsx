@@ -23,6 +23,10 @@ function dayLabel(key: string) {
 function shiftKey(key: string, days: number) {
   return ictDayKey(keyToDate(key).getTime() - 7 * 3600000 + days * 86400000 + 12 * 3600000);
 }
+function weekMonday(key: string) {
+  const d = keyToDate(key);
+  return shiftKey(key, d.getUTCDay() === 0 ? -6 : 1 - d.getUTCDay());
+}
 
 function useCalendarRaw() {
   const [raw, setRaw] = useState<any[] | null>(null);
@@ -135,17 +139,26 @@ export const EconomicCalendar: React.FC<{ isAdmin?: boolean }> = ({ isAdmin = fa
   const tomorrowKey = shiftKey(todayKey, 1);
 
   const weekDays = useMemo(() => {
-    const keys = Array.from(new Set(events.map((e) => e.dayKey))).sort();
-    if (!keys.length) return [];
-    const first = keyToDate(keys[0]);
-    const monday = shiftKey(keys[0], first.getUTCDay() === 0 ? -6 : 1 - first.getUTCDay());
+    const counts = new Map<string, number>();
+    for (const e of events) {
+      const mon = weekMonday(e.dayKey);
+      counts.set(mon, (counts.get(mon) || 0) + 1);
+    }
+    let monday = weekMonday(todayKey);
+    let bestCount = -1;
+    for (const [mon, cnt] of counts.entries()) {
+      if (cnt > bestCount || (cnt === bestCount && mon > monday)) {
+        bestCount = cnt;
+        monday = mon;
+      }
+    }
     return Array.from({ length: 7 }, (_, i) => {
       const key = shiftKey(monday, i);
       const d = keyToDate(key);
       const dayEvents = events.filter((e) => e.dayKey === key);
       return { key, short: DAY_SHORT[d.getUTCDay()], num: d.getUTCDate(), high: dayEvents.some((e) => e.impact === 'High'), count: dayEvents.length };
     });
-  }, [events]);
+  }, [events, todayKey]);
 
   const nextHigh = useMemo(() => {
     const upcoming = events.filter((e) => e.impact === 'High' && e.ts > now - 60_000);
@@ -173,7 +186,15 @@ export const EconomicCalendar: React.FC<{ isAdmin?: boolean }> = ({ isAdmin = fa
     return [...m.entries()].map(([key, list]) => ({ key, list, high: events.filter((e) => e.dayKey === key && e.impact === 'High').length }));
   }, [filtered, events]);
 
-  const range = weekDays.length ? `${weekDays[0].num} – ${weekDays[6].num} ${MONTH_TH[keyToDate(weekDays[6].key).getUTCMonth()]}` : '';
+  const range = weekDays.length
+    ? (() => {
+        const m0 = keyToDate(weekDays[0].key).getUTCMonth();
+        const m6 = keyToDate(weekDays[6].key).getUTCMonth();
+        return m0 === m6
+          ? `${weekDays[0].num} – ${weekDays[6].num} ${MONTH_TH[m6]}`
+          : `${weekDays[0].num} ${MONTH_TH[m0]} – ${weekDays[6].num} ${MONTH_TH[m6]}`;
+      })()
+    : '';
   const nh = nextHigh;
   const nhRead = nh ? goldRead(nh) : null;
 

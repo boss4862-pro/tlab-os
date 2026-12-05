@@ -143,7 +143,7 @@ function Shell() {
         connMode={connMode}
         lastTickAt={lastTickAt}
       />
-      <Ticker quote={xau} termData={termData} />
+      <Ticker quote={xau} termData={termData} lastTickAt={lastTickAt} />
 
       <main className="v7-main">
         <PageErrorBoundary key={`${page}-${persona}`} onReset={() => loadTerminal()}>

@@ -61,14 +61,14 @@ export const LiveStatus: React.FC<{ connMode: TopBarProps['connMode']; lastTickA
   const state = goldMarketState(now);
   const last = lastTickAt ? ` · ราคาล่าสุด ${ictHm(lastTickAt)}` : '';
   if (state === 'weekend') {
-    return <span className="v8-status closed" title="ตลาดทองปิดเสาร์–อาทิตย์ ราคาที่เห็นคือราคาปิดล่าสุด"><i />ตลาดปิดสุดสัปดาห์{last}</span>;
+    return <span className="v8-status closed" title={`ตลาดทองปิดเสาร์–อาทิตย์${last}`}><i />ตลาดปิด</span>;
   }
   if (state === 'daily-break') {
-    return <span className="v8-status closed" title="ตลาดทองพักวันละ 1 ชั่วโมง"><i />ตลาดพักชั่วคราว{last}</span>;
+    return <span className="v8-status closed" title={`ตลาดทองพักวันละ 1 ชั่วโมง${last}`}><i />พักตลาด</span>;
   }
   if (connMode === 'live') return <span className="v8-status live" title="กำลังรับราคาสด"><i />LIVE</span>;
-  if (connMode === 'connecting') return <span className="v8-status"><i />กำลังเชื่อมต่อ</span>;
-  return <span className="v8-status stale" title="ยังไม่ได้รับราคาสด แสดงข้อมูลล่าสุดพร้อมเวลา"><i />{lastTickAt ? `ราคาล่าสุด ${ictHm(lastTickAt)}` : 'ไม่มีราคาสด'}</span>;
+  if (connMode === 'connecting') return <span className="v8-status" title="กำลังเชื่อมต่อราคาสด"><i />เชื่อมต่อ…</span>;
+  return <span className="v8-status stale" title={`ยังไม่ได้รับราคาสด${last || ' · แสดงข้อมูลล่าสุด'}`}><i />ข้อมูลล่าสุด</span>;
 };
 
 export const TopBar: React.FC<TopBarProps> = ({ page, onNavigate, isAdmin, user, onLogin, onLogout, onAccount, onRefresh, loading, connMode, lastTickAt }) => {
@@ -145,6 +145,7 @@ interface TickerProps {
   quote?: any;
   termData?: any;
   showKillzone?: boolean;
+  lastTickAt?: number | null;
 }
 
 const num = (v: unknown): number | null => {
@@ -155,7 +156,7 @@ const num = (v: unknown): number | null => {
 const Chg: React.FC<{ v?: number | null }> = ({ v }) =>
   typeof v === 'number' && Number.isFinite(v) ? <small className={v >= 0 ? 'up' : 'down'}>{v >= 0 ? '+' : ''}{v.toFixed(2)}%</small> : null;
 
-export const Ticker: React.FC<TickerProps> = ({ quote, termData }) => {
+export const Ticker: React.FC<TickerProps> = ({ quote, termData, lastTickAt }) => {
   const now = useNow(1000);
   const gm = termData?.global_macro;
   const price = num(quote?.price ?? termData?.market?.price);
@@ -202,7 +203,7 @@ export const Ticker: React.FC<TickerProps> = ({ quote, termData }) => {
           </span>
         )}
         <span className="v8-tk-clock">
-          <span className={`v8-session ${session.hot ? 'hot' : session.open.length ? '' : 'closed'}`}>{session.label}</span>
+          <span className={`v8-session ${session.hot ? 'hot' : session.open.length ? '' : 'closed'}`}>{!session.open.length && lastTickAt ? `${session.label} · ราคาล่าสุด ${ictHm(lastTickAt)}` : session.label}</span>
           <em className="v8-muted">เวลาไทย</em>
           <b>{ictClock(now)}</b>
         </span>
