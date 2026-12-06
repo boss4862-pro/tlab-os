@@ -1,6 +1,6 @@
 {
   "source": "FRED Official Public CSV",
-  "updated_at": "2026-12-07 03:25 น.",
+  "updated_at": "2026-12-07 06:37 น.",
   "series": {
     "fed_rate": {
       "series_id": "DFF",
@@ -94,7 +94,7 @@
     }
   },
   "past_macro_analysis": {
-    "updated_at_ict": "2026-12-07T03:25:21+07:00",
+    "updated_at_ict": "2026-12-07T06:37:56+07:00",
     "released_count": 10,
     "bullish_count": 3,
     "bearish_count": 6,
@@ -224,7 +224,7 @@
     ]
   },
   "news_wire": {
-    "updated_at_ict": "2026-12-07T03:25:24+07:00",
+    "updated_at_ict": "2026-12-07T06:37:59+07:00",
     "count": 24,
     "items": [
       {
