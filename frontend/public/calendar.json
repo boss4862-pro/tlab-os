@@ -4814,5 +4814,105 @@
     "previous": "470",
     "actual": "",
     "source": "TradingView"
+  },
+  {
+    "title": "Tankan Large All Industry Capex",
+    "country": "JPY",
+    "date": "2026-12-14T06:50:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "11.3%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Tankan Large Manufacturers Index",
+    "country": "JPY",
+    "date": "2026-12-14T06:50:00+07:00",
+    "impact": "High",
+    "forecast": "",
+    "previous": "24",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Tankan Large Manufacturing Outlook",
+    "country": "JPY",
+    "date": "2026-12-14T06:50:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "21",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Tankan Large Non-Manufacturing Index",
+    "country": "JPY",
+    "date": "2026-12-14T06:50:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "35",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Tankan Non-Manufacturing Outlook",
+    "country": "JPY",
+    "date": "2026-12-14T06:50:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "30",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Tankan Small All Industry Capex",
+    "country": "JPY",
+    "date": "2026-12-14T06:50:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "-4.7%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Tankan Small Manufacturers Index",
+    "country": "JPY",
+    "date": "2026-12-14T06:50:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "14",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Tankan Small Manufacturing Outlook",
+    "country": "JPY",
+    "date": "2026-12-14T06:50:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "12",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Tankan Small Non-Manufacturers Index",
+    "country": "JPY",
+    "date": "2026-12-14T06:50:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "15",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Tankan Small Non-Manufacturing Outlook",
+    "country": "JPY",
+    "date": "2026-12-14T06:50:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "10",
+    "actual": "",
+    "source": "TradingView"
   }
 ]
