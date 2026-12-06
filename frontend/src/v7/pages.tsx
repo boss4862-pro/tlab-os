@@ -19,6 +19,7 @@ import { annotateThaiText, fmtThb, type ThaiGoldCtx } from '../v8/lib/thaiGold';
 interface PageProps {
   persona: Persona;
   termData: any;
+  loading?: boolean;
   quote?: any;
   onNavigate: (p: PageKey) => void;
   thaiGoldCtx?: ThaiGoldCtx;
@@ -57,7 +58,7 @@ const QuickLink: React.FC<{ label: string; sub: string; onClick: () => void }> =
   </button>
 );
 
-export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavigate, thaiGoldCtx, goldFlow }) => {
+export const HomePage: React.FC<PageProps> = ({ persona, termData, loading, quote, onNavigate, thaiGoldCtx, goldFlow }) => {
   const m = useMarket(termData, quote);
   if (persona === 'thai') {
     return (
@@ -65,9 +66,9 @@ export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavi
         <ThaiFairValue spot={m.price} usdthb={m.usdthb} thaiGold={m.thaiGold} variant="hero" />
         {thaiGoldCtx && <ThaiBrokerBoard ctx={thaiGoldCtx} variant="compact" />}
         <div className="grid-2-v7">
-          <PlanRadar intel={m.intel} price={m.price} persona="thai" thaiGoldCtx={thaiGoldCtx} compact only="swing" />
+          <PlanRadar intel={m.intel} price={m.price} persona="thai" thaiGoldCtx={thaiGoldCtx} loading={loading} compact only="swing" />
           <div className="stack">
-            <BiasMeter intel={m.intel} plain />
+            <BiasMeter intel={m.intel} loading={loading} plain />
             <NextNews event={m.nextNews} plain />
           </div>
         </div>
@@ -87,12 +88,12 @@ export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavi
         <div className="hero-price">
           <PriceHeadline price={m.price} change={m.change} staleAsOf={m.staleAsOf} />
         </div>
-        <PlanRadar intel={m.intel} price={m.price} persona="xau" thaiGoldCtx={thaiGoldCtx} compact only="short" />
+        <PlanRadar intel={m.intel} price={m.price} persona="xau" thaiGoldCtx={thaiGoldCtx} loading={loading} compact only="short" />
       </div>
       <div className="grid-2-v7">
         <LiquidityMap livePrice={m.price} mini />
         <div className="stack">
-          <BiasMeter intel={m.intel} />
+          <BiasMeter intel={m.intel} loading={loading} />
           <NextNews event={m.nextNews} />
         </div>
       </div>
@@ -108,7 +109,7 @@ export const HomePage: React.FC<PageProps> = ({ persona, termData, quote, onNavi
   );
 };
 
-export const PlanPage: React.FC<PageProps> = ({ persona, termData, quote, onNavigate, thaiGoldCtx, goldFlow }) => {
+export const PlanPage: React.FC<PageProps> = ({ persona, termData, loading, quote, onNavigate, thaiGoldCtx, goldFlow }) => {
   const m = useMarket(termData, quote);
   const plain = persona === 'thai';
   return (
@@ -127,7 +128,7 @@ export const PlanPage: React.FC<PageProps> = ({ persona, termData, quote, onNavi
           </span>
         </div>
       )}
-      <PlanRadar intel={m.intel} price={m.price} persona={persona} thaiGoldCtx={thaiGoldCtx} />
+      <PlanRadar intel={m.intel} price={m.price} persona={persona} thaiGoldCtx={thaiGoldCtx} loading={loading} />
       {(() => {
         const sessions = termData?.active_plan_chain?.sessions || m.intel?.plan_chain?.sessions || {};
         const rounds = [

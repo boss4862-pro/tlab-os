@@ -424,7 +424,7 @@ body {
 }
 
 @media (max-width: 768px) {
-  .v7-main { padding: 14px 14px 120px; }
+  .v7-main { padding: 14px 14px 136px; }
   .v7-tabs { display: none; }
   .v7-top-inner { flex-wrap: wrap; padding: 9px 14px; gap: 8px 10px; }
   .v7-actions { width: 100%; justify-content: space-between; order: 3; gap: 6px; }
@@ -450,7 +450,8 @@ body {
   .v7-bottom button.on svg { color: var(--gold); }
   :root[data-visual='terminal'] .v7-bottom button { border-radius: 2px; }
 
-  .v7-fab { bottom: 84px !important; right: 14px !important; height: 46px; padding: 0 14px; }
+  .v7-fab { bottom: 76px !important; right: 12px !important; width: 42px !important; height: 42px; padding: 0; justify-content: center; opacity: 0.92; }
+  .v7-fab svg { width: 19px; height: 19px; }
   .v7-fab .fab-label { display: none; }
   .ask-panel { right: 8px; left: 8px; width: auto; bottom: 78px; max-height: calc(100vh - 150px); }
 

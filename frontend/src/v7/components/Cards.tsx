@@ -6,7 +6,17 @@ import { sanitizeForMembers } from '../../memberSafe';
 
 export const LINE_URL = 'https://lin.ee/S8m3XSx';
 
-export const BiasMeter: React.FC<{ intel: any; plain?: boolean }> = ({ intel, plain }) => {
+export const BiasMeter: React.FC<{ intel: any; plain?: boolean; loading?: boolean }> = ({ intel, plain, loading }) => {
+  if (loading && !intel) {
+    return (
+      <section className="v7-card bias" aria-busy="true">
+        <div className="eyebrow">{plain ? 'น้ำหนักทิศทางวันนี้' : 'Daily Bias'}</div>
+        <div className="v8-skeleton" style={{ height: 28, borderRadius: 999, margin: '8px 0' }} />
+        <div className="v8-skeleton" style={{ height: 16, width: '72%', marginBottom: 6 }} />
+        <div className="basis">กำลังโหลดรอบวิเคราะห์ล่าสุด...</div>
+      </section>
+    );
+  }
   const b = resolveBias(intel);
   const lean = b.down > b.up ? 'ลง' : b.up > b.down ? 'ขึ้น' : 'สูสี';
   return (

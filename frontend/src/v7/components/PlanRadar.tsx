@@ -18,6 +18,7 @@ interface Props {
   price?: number;
   persona: 'thai' | 'xau';
   thaiGoldCtx?: ThaiGoldCtx;
+  loading?: boolean;
   /** Compact = hero strip (one plan, no metrics). */
   compact?: boolean;
   only?: 'short' | 'swing';
@@ -179,9 +180,24 @@ function PlanCard({
   );
 }
 
-export const PlanRadar: React.FC<Props> = ({ intel, price, persona, thaiGoldCtx, compact, only }) => {
+export const PlanRadar: React.FC<Props> = ({ intel, price, persona, thaiGoldCtx, loading, compact, only }) => {
   const plans = useMemo(() => buildPlans(intel, price), [intel, price]);
   const order: ('short' | 'swing')[] = only ? [only] : persona === 'thai' ? ['swing', 'short'] : ['short', 'swing'];
+  if (loading && !intel) {
+    return (
+      <div className={`plan-radar ${compact ? 'is-compact' : ''}`}>
+        {order.map((k) => (
+          <section key={k} className="v7-card plan-card" aria-busy="true">
+            <div className="eyebrow">{k === 'swing' ? 'Swing H4/D1' : 'Intraday H1/M15'}</div>
+            <div className="v8-skeleton" style={{ height: 22, width: '48%', margin: '6px 0 12px' }} />
+            <div className="v8-skeleton" style={{ height: 34, borderRadius: 10, marginBottom: 10 }} />
+            <div className="v8-skeleton" style={{ height: 14, width: '80%' }} />
+            <div className="basis" style={{ marginTop: 10 }}>กำลังโหลดแผนเทรดล่าสุด...</div>
+          </section>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className={`plan-radar ${compact ? 'is-compact' : ''}`}>
       {order.map((k) => (

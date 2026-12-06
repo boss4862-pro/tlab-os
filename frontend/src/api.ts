@@ -1,5 +1,6 @@
 import {
   fetchRealSpotXauDetailed,
+  fetchUsdJpyTickerBrowser,
   getCachedXauBasis,
   handleCloudFallback,
   parseMt5FileBrowser,
@@ -28,8 +29,9 @@ function setConnMode(m: ConnectionMode) {
   connListeners.forEach((fn) => fn(m));
 }
 
-// Lightweight in-memory GET cache for heavy multi-source routes like /api/macro
+// Lightweight in-memory GET cache + in-flight deduplication for heavy multi-source routes like /api/macro
 const GET_CACHE = new Map<string, { ts: number; data: any }>();
+const IN_FLIGHT = new Map<string, Promise<any>>();
 const MACRO_CACHE_MS = 45_000;
 
 export async function apiGet<T = any>(path: string, bypassCache = false): Promise<T> {
@@ -39,10 +41,19 @@ export async function apiGet<T = any>(path: string, bypassCache = false): Promis
     if (hit && Date.now() - hit.ts < MACRO_CACHE_MS) {
       return hit.data as T;
     }
+    const pending = IN_FLIGHT.get(path);
+    if (pending) return (await pending) as T;
   }
-  const data = await handleCloudFallback('GET', path);
-  if (isCacheable) GET_CACHE.set(path, { ts: Date.now(), data });
-  return data;
+  const promise = handleCloudFallback('GET', path)
+    .then((data) => {
+      if (isCacheable) GET_CACHE.set(path, { ts: Date.now(), data });
+      return data;
+    })
+    .finally(() => {
+      if (isCacheable) IN_FLIGHT.delete(path);
+    });
+  if (isCacheable) IN_FLIGHT.set(path, promise);
+  return (await promise) as T;
 }
 
 export async function apiPost<T = any>(path: string, body?: any): Promise<T> {
@@ -101,16 +112,12 @@ export function connectLiveQuotes(onQuotes: (quotes: Record<string, any>) => voi
 
   const syncSpotAnchor = async () => {
     if (closed) return;
-    const [spot, jpyRes] = await Promise.all([
+    const [spot, jpyPx] = await Promise.all([
       fetchRealSpotXauDetailed(1000).catch(() => null),
-      fetch('https://api.kraken.com/0/public/Ticker?pair=USDJPY').then((r) => r.json()).catch(() => null),
+      fetchUsdJpyTickerBrowser().catch(() => null),
     ]);
     if (closed) return;
-    if (jpyRes?.result) {
-      const k = Object.keys(jpyRes.result)[0];
-      const px = k ? Number(jpyRes.result[k]?.c?.[0]) : 0;
-      if (px > 0) latest.USDJPY = { price: +px.toFixed(3), ts: Date.now() };
-    }
+    if (jpyPx && jpyPx > 0) latest.USDJPY = { price: jpyPx, ts: Date.now() };
     if (spot) {
       // Only a live spot may anchor the sub-second feed; a stale value is shown as it is.
       spotAnchorPrice = spot.stale ? 0 : spot.price;

@@ -138,7 +138,7 @@ function Shell() {
   const xau = quotes.XAUUSD;
   const thaiGoldCtx = useThaiGoldBenchmark(termData, xau?.price, xau?.usdthb ?? termData?.global_macro?.usdthb);
   const goldFlow = useGoldOrderFlow(termData, xau?.price ?? termData?.market?.price, thaiGoldCtx);
-  const pageProps = { persona, termData, quote: xau, onNavigate: navigate, thaiGoldCtx, goldFlow };
+  const pageProps = { persona, termData, loading: loading && !termData, quote: xau, onNavigate: navigate, thaiGoldCtx, goldFlow };
 
   return (
     <div className="v7-shell">
