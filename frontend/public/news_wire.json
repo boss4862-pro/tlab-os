@@ -1,15 +1,41 @@
 {
-  "updated_at_ict": "2026-12-06T18:46:41+07:00",
+  "updated_at_ict": "2026-12-07T03:25:24+07:00",
   "member_safe": true,
   "summary_version": 2,
   "sources": [
+    "CNBC Economy",
     "InfoQuest",
     "ประชาชาติธุรกิจ",
-    "CNBC Economy",
     "ForexLive"
   ],
   "count": 24,
   "items": [
+    {
+      "id": "5683151c8f76",
+      "title_th": "AI is changing the labor market — even if it’s not killing jobs",
+      "title_en": "AI is changing the labor market — even if it’s not killing jobs",
+      "summary_th": "AI hasn't caused widespread U.S. job losses over the past four years. AI can now do 49% of the average U.S. worker's job, according to Evercore ISI, a Wall Street research firm. In 2023, when chatbots were less advanced and workers…",
+      "key_points_th": [
+        "AI hasn't caused widespread U.S. job losses over the past four years.",
+        "AI can now do 49% of the average U.S. worker's job, according to Evercore ISI, a Wall Street research firm. In 2023, when chatbots were less advanced and…",
+        "But just because AI can do that much doesn't mean it actually does. With AI implementation lagging in corporate America, the actual amount of work being…"
+      ],
+      "body_th": [
+        "AI hasn't caused widespread U.S. job losses over the past four years.",
+        "AI can now do 49% of the average U.S. worker's job, according to Evercore ISI, a Wall Street research firm. In 2023, when chatbots were less advanced and workers were still familiarizing themselves with the technology, that number sat at 32%.",
+        "But just because AI can do that much doesn't mean it actually does. With AI implementation lagging in corporate America, the actual amount of work being completed by AI is still much closer to 32% than 49%, according to Evercore's analysis.",
+        "Employers in the past four years have gained a better understanding of what AI can do well in the workplace, said Nela Richardson, chief economist at payroll processor ADP. As a result, Richardson said, they are placing more value on the tasks and skills that it doesn't."
+      ],
+      "gold_takeaway_th": "ข่าวนี้ส่งผลต่อความคาดหวังตลาดมหภาคและทิศทางดอลลาร์ในระยะสั้น — จับตาปฏิกิริยาบอนด์ยีลด์สหรัฐฯ (US10Y) และดัชนีดอลลาร์ (DXY) หลังข่าว เพื่อยืนยันทิศทาง XAU/USD และแรงส่งต่อทองแท่งไทย 96.5%",
+      "read_minutes": 2,
+      "summary_version": 2,
+      "category": "เศรษฐกิจ",
+      "kind": "news",
+      "gold_impact": "watch",
+      "source": "CNBC Economy",
+      "url": "https://www.cnbc.com/2026/12/05/ai-job-market-hiring-workplace-changes.html",
+      "published_at": "2026-12-05T20:00:01+07:00"
+    },
     {
       "id": "d6c18c77bca2",
       "title_th": "ทริสฯปรับขึ้น Outlook ของ BCP เป็น Positive คงอันดับเครดิต A+ สะท้อนผลประกอบการแข็งแกร่งคาดเร่งลดภาระหนี้ได้เร็ว",
@@ -83,30 +109,6 @@
       "source": "ประชาชาติธุรกิจ",
       "url": "https://www.prachachat.net/finance/news-2107114",
       "published_at": "2026-12-06T16:00:44+07:00"
-    },
-    {
-      "id": "9fed45a168aa",
-      "title_th": "วงในเผย BOJ จ่อขึ้นดอกเบี้ยสู่ระดับ 1.5% ในการประชุม 17-18 ธ.ค.นี้ หวั่นน้ำมันพุ่ง-เยนอ่อนดันเงินเฟ้อ",
-      "title_en": "",
-      "summary_th": "ธนาคารกลางญี่ปุ่น (BOJ) เตรียมขยับขึ้นอัตราดอกเบี้ยนโยบายจาก 1.25% เป็น 1.5% ในการประชุมวันที่ 17-18 ธ.ค.นี้ ตามรายงานของสำนักข่าวเกียวโดที่อ้างอิงแหล่งข่าวในวันนี้ (6 ธ.ค.) โดยหากเกิดขึ้นจริง",
-      "key_points_th": [
-        "ธนาคารกลางญี่ปุ่น (BOJ) เตรียมขยับขึ้นอัตราดอกเบี้ยนโยบายจาก 1.25% เป็น 1.5% ในการประชุมวันที่ 17-18 ธ.ค.นี้…",
-        "ภาพรวมจากแหล่งข่าว InfoQuest สะท้อนจังหวะการปรับมุมมองของตลาดในหมวดเศรษฐกิจ ซึ่งเทรดเดอร์ควรนำข้อมูลนี้ไปเทียบกับโซนแนวรับ–ต้านและตัวเลขเศรษฐกิจสหรัฐฯ…",
-        "โทนข่าวเอียงกดดันทองคำ (XAU/USD) จากแรงหนุนดอลลาร์/บอนด์ยีลด์หรือแรงขายทำกำไร — จับตาปฏิกิริยาบอนด์ยีลด์สหรัฐฯ (US10Y) และดัชนีดอลลาร์ (DXY) หลังข่าว…"
-      ],
-      "body_th": [
-        "ธนาคารกลางญี่ปุ่น (BOJ) เตรียมขยับขึ้นอัตราดอกเบี้ยนโยบายจาก 1.25% เป็น 1.5% ในการประชุมวันที่ 17-18 ธ.ค.นี้ ตามรายงานของสำนักข่าวเกียวโดที่อ้างอิงแหล่งข่าวในวันนี้ (6 ธ.ค.) โดยหากเกิดขึ้นจริง",
-        "ภาพรวมจากแหล่งข่าว InfoQuest สะท้อนจังหวะการปรับมุมมองของตลาดในหมวดเศรษฐกิจ ซึ่งเทรดเดอร์ควรนำข้อมูลนี้ไปเทียบกับโซนแนวรับ–ต้านและตัวเลขเศรษฐกิจสหรัฐฯ ก่อนตัดสินใจ"
-      ],
-      "gold_takeaway_th": "โทนข่าวเอียงกดดันทองคำ (XAU/USD) จากแรงหนุนดอลลาร์/บอนด์ยีลด์หรือแรงขายทำกำไร — จับตาปฏิกิริยาบอนด์ยีลด์สหรัฐฯ (US10Y) และดัชนีดอลลาร์ (DXY) หลังข่าว เพื่อยืนยันทิศทาง XAU/USD และแรงส่งต่อทองแท่งไทย 96.5%",
-      "read_minutes": 1,
-      "summary_version": 2,
-      "category": "เศรษฐกิจ",
-      "kind": "news",
-      "gold_impact": "bearish",
-      "source": "InfoQuest",
-      "url": "https://www.infoquest.co.th/2026/690467",
-      "published_at": "2026-12-06T14:19:27+07:00"
     },
     {
       "id": "62165661570f",
@@ -184,32 +186,6 @@
       "source": "ประชาชาติธุรกิจ",
       "url": "https://www.prachachat.net/finance/news-2107652",
       "published_at": "2026-12-06T09:44:54+07:00"
-    },
-    {
-      "id": "5683151c8f76",
-      "title_th": "AI is changing the labor market — even if it’s not killing jobs",
-      "title_en": "AI is changing the labor market — even if it’s not killing jobs",
-      "summary_th": "AI hasn't caused widespread U.S. job losses over the past four years. AI can now do 49% of the average U.S. worker's job, according to Evercore ISI, a Wall Street research firm. In 2023, when chatbots were less advanced and workers…",
-      "key_points_th": [
-        "AI hasn't caused widespread U.S. job losses over the past four years.",
-        "AI can now do 49% of the average U.S. worker's job, according to Evercore ISI, a Wall Street research firm. In 2023, when chatbots were less advanced and…",
-        "But just because AI can do that much doesn't mean it actually does. With AI implementation lagging in corporate America, the actual amount of work being…"
-      ],
-      "body_th": [
-        "AI hasn't caused widespread U.S. job losses over the past four years.",
-        "AI can now do 49% of the average U.S. worker's job, according to Evercore ISI, a Wall Street research firm. In 2023, when chatbots were less advanced and workers were still familiarizing themselves with the technology, that number sat at 32%.",
-        "But just because AI can do that much doesn't mean it actually does. With AI implementation lagging in corporate America, the actual amount of work being completed by AI is still much closer to 32% than 49%, according to Evercore's analysis.",
-        "Employers in the past four years have gained a better understanding of what AI can do well in the workplace, said Nela Richardson, chief economist at payroll processor ADP. As a result, Richardson said, they are placing more value on the tasks and skills that it doesn't."
-      ],
-      "gold_takeaway_th": "ข่าวนี้ส่งผลต่อความคาดหวังตลาดมหภาคและทิศทางดอลลาร์ในระยะสั้น — จับตาปฏิกิริยาบอนด์ยีลด์สหรัฐฯ (US10Y) และดัชนีดอลลาร์ (DXY) หลังข่าว เพื่อยืนยันทิศทาง XAU/USD และแรงส่งต่อทองแท่งไทย 96.5%",
-      "read_minutes": 2,
-      "summary_version": 2,
-      "category": "เศรษฐกิจ",
-      "kind": "news",
-      "gold_impact": "watch",
-      "source": "CNBC Economy",
-      "url": "https://www.cnbc.com/2026/12/05/ai-job-market-hiring-workplace-changes.html",
-      "published_at": "2026-12-05T20:00:01+07:00"
     },
     {
       "id": "f04293d712d5",
@@ -574,6 +550,32 @@
       "source": "ประชาชาติธุรกิจ",
       "url": "https://www.prachachat.net/finance/news-2107168",
       "published_at": "2026-12-04T17:42:46+07:00"
+    },
+    {
+      "id": "435e8440751e",
+      "title_th": "ราคาทองวันนี้ (4 ธ.ค. 69) ปิดตลาด ลดลง 700 บาท ทองรูปพรรณขายออก 59,650 บาท",
+      "title_en": "",
+      "summary_th": "ราคาทองวันนี้ (4 ธ.ค. 69) ปิดตลาดร่วง 700 บาท ทองรูปพรรณขายออก 59,650 บาท สำหรับราคาทองคำแท่ง 96.5% ในประเทศ รับซื้ออยู่ที่บาทละ 58,650 บาท ขายออกที่ราคาบาทละ 58,850 บาท",
+      "key_points_th": [
+        "ราคาทองวันนี้ (4 ธ.ค. 69) ปิดตลาดร่วง 700 บาท ทองรูปพรรณขายออก 59,650 บาท",
+        "สำหรับราคาทองคำแท่ง 96.5% ในประเทศ รับซื้ออยู่ที่บาทละ 58,650 บาท ขายออกที่ราคาบาทละ 58,850 บาท",
+        "ขณะที่ทองรูปพรรณ 96.5% รับซื้ออยู่ที่บาทละ 57,471.56 บาท ขายออกที่ราคา 59,650 บาท ส่วนราคาทองคำโลก (Gold Spot) อยู่ที่ระดับ 3,644 ดอลลาร์ต่อออนซ์…"
+      ],
+      "body_th": [
+        "ราคาทองวันนี้ (4 ธ.ค. 69) ปิดตลาดร่วง 700 บาท ทองรูปพรรณขายออก 59,650 บาท",
+        "สำหรับราคาทองคำแท่ง 96.5% ในประเทศ รับซื้ออยู่ที่บาทละ 58,650 บาท ขายออกที่ราคาบาทละ 58,850 บาท",
+        "ขณะที่ทองรูปพรรณ 96.5% รับซื้ออยู่ที่บาทละ 57,471.56 บาท ขายออกที่ราคา 59,650 บาท ส่วนราคาทองคำโลก (Gold Spot) อยู่ที่ระดับ 3,644 ดอลลาร์ต่อออนซ์ และค่าเงินบาทอยู่ที่ระดับ 34.08 บาทต่อดอลลาร์",
+        "ราคาทองคำโลก (Gold Spot): 3,644.00 ดอลลาร์/ออนซ์ (ค่าเงินบาท 34.08 บาท/ดอลลาร์)"
+      ],
+      "gold_takeaway_th": "โทนข่าวเอียงหนุนทองคำ (XAU/USD) จากแรงกดดันดอลลาร์หรือความต้องการสินทรัพย์ปลอดภัย — จับตาค่าเงินบาท USD/THB ควบคู่ราคาทองโลก XAU/USD เพราะหากบาทอ่อนจะช่วยพยุงราคาทองแท่งไทย 96.5% เพิ่มขึ้นอีกชั้น",
+      "read_minutes": 1,
+      "summary_version": 2,
+      "category": "ทองคำ",
+      "kind": "news",
+      "gold_impact": "bearish",
+      "source": "ประชาชาติธุรกิจ",
+      "url": "https://www.prachachat.net/finance/news-2106730",
+      "published_at": "2026-12-04T17:27:23+07:00"
     },
     {
       "id": "fb4cd7bba115",
