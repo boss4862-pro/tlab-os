@@ -1,4 +1,4 @@
-﻿import { buildCalendarEvents, pickNextHigh } from './v7/lib/newsPriority';
+import { buildCalendarEvents, pickNextHigh } from './v7/lib/newsPriority';
 import { computeMacroBias } from './v7/lib/macroBias';
 import { loadPublicFeed } from './lib/feeds';
 import { addTrades, clearTrades, deleteTrade, loadTrades } from './lib/journalStore';
@@ -482,6 +482,50 @@ export async function fetchLiveCandlesBrowser(symbol: string, tf: string, limit 
       }
     } catch {
       // failover
+    }
+  }
+
+  // Layer 1b: USDJPY live candles via Binance Vision cross-rate (BTCJPY / BTCUSDT, ACAO: *)
+  if (sym === 'USDJPY') {
+    try {
+      const [rJpy, rUsd] = await Promise.all([
+        fetch(`https://data-api.binance.vision/api/v3/klines?symbol=BTCJPY&interval=${binanceInt}&limit=${limit}`),
+        fetch(`https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=${binanceInt}&limit=${limit}`),
+      ]);
+      if (rJpy.ok && rUsd.ok) {
+        const [rawJpy, rawUsd] = await Promise.all([rJpy.json(), rUsd.json()]);
+        if (Array.isArray(rawJpy) && Array.isArray(rawUsd) && rawJpy.length > 20 && rawUsd.length > 20) {
+          const usdByTime = new Map<number, any>();
+          rawUsd.forEach((row: any) => usdByTime.set(Number(row[0]), row));
+          const candles: any[] = [];
+          for (const jRow of rawJpy) {
+            const uRow = usdByTime.get(Number(jRow[0]));
+            if (!uRow) continue;
+            const uo = Number(uRow[1]), uh = Number(uRow[2]), ul = Number(uRow[3]), uc = Number(uRow[4]);
+            if (!(uo > 0 && uh > 0 && ul > 0 && uc > 0)) continue;
+            const o = Number(jRow[1]) / uo;
+            const c = Number(jRow[4]) / uc;
+            const rHi = Number(jRow[2]) / uh;
+            const rLo = Number(jRow[3]) / ul;
+            const hi = Math.max(o, c, rHi, rLo);
+            const lo = Math.min(o, c, rHi, rLo);
+            if (!(o > 50 && c > 50 && hi < 500 && lo > 50)) continue;
+            candles.push({
+              time: Math.floor(Number(jRow[0]) / 1000),
+              open: +o.toFixed(digits),
+              high: +hi.toFixed(digits),
+              low: +lo.toFixed(digits),
+              close: +c.toFixed(digits),
+              volume: Number(jRow[5]),
+            });
+          }
+          if (candles.length > 20) {
+            return { candles, source: 'Binance Vision Live (USDJPY Cross)' };
+          }
+        }
+      }
+    } catch {
+      // failover to Kraken
     }
   }
 
@@ -972,19 +1016,84 @@ async function fetchRealCalendarBrowser() {
   return { source: 'ไม่มีข้อมูลปฏิทินข่าวล่าสุด', total_events: 0, high_impact_count: 0, next_high_impact: null, in_news_blackout: false, events: [], playbooks: PLAYBOOKS };
 }
 
+export async function fetchUsdJpyTickerBrowser(): Promise<number | null> {
+  try {
+    const r = await fetch('https://data-api.binance.vision/api/v3/ticker/price?symbols=%5B%22BTCUSDT%22,%22BTCJPY%22%5D');
+    if (r.ok) {
+      const rows = await r.json();
+      if (Array.isArray(rows)) {
+        const bySym: Record<string, number> = {};
+        rows.forEach((x: any) => {
+          if (x?.symbol) bySym[x.symbol] = Number(x.price);
+        });
+        if (bySym.BTCJPY > 0 && bySym.BTCUSDT > 0) {
+          const px = bySym.BTCJPY / bySym.BTCUSDT;
+          if (px > 50 && px < 500) return +px.toFixed(3);
+        }
+      }
+    }
+  } catch {
+    // failover
+  }
+  try {
+    const k = await fetch('https://api.kraken.com/0/public/Ticker?pair=USDJPY').then((r) => r.json());
+    const key = k?.result ? Object.keys(k.result)[0] : null;
+    const px = key ? Number(k.result[key]?.c?.[0]) : 0;
+    if (px > 50 && px < 500) return +px.toFixed(3);
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+async function fetchGoldCotFromSmartMoney() {
+  try {
+    const sm = await loadPublicFeed<any>('smart_money.json', (d) => Array.isArray(d?.series) && d.series.length >= 2);
+    if (!sm || !Array.isArray(sm.series) || sm.series.length < 2) return null;
+    const nets: number[] = sm.series.map((r: any) => Number(r.funds_net || 0));
+    const curr = Number(sm.summary?.funds_net ?? nets[nets.length - 1]);
+    const prev1 = nets[nets.length - 2] ?? curr;
+    const prev4 = nets[Math.max(0, nets.length - 5)] ?? curr;
+    const d1w = Math.round(Number(sm.summary?.funds_week_change ?? curr - prev1));
+    const d4w = Math.round(Number(sm.summary?.funds_4w_change ?? curr - prev4));
+    const mn = Math.min(...nets);
+    const mx = Math.max(...nets);
+    const idx = +(((curr - mn) / Math.max(1, mx - mn)) * 100).toFixed(1);
+    const reportDate = String(sm.summary?.latest_date || sm.series[sm.series.length - 1]?.date || '').slice(0, 10);
+    const dir4w = d4w >= 0 ? 'เพิ่มสถานะฝั่งซื้อ' : 'ลดสถานะฝั่งซื้อ';
+    return {
+      symbol: 'XAUUSD' as const,
+      label: 'ทองคำ (Gold COMEX)' as const,
+      report_date: reportDate,
+      net_contracts: Math.round(curr),
+      delta_1w: d1w,
+      delta_4w: d4w,
+      summary_4w_th: sm.summary?.funds_trend_th
+        ? `${sm.summary.funds_trend_th} (${d4w >= 0 ? '+' : ''}${d4w.toLocaleString()} สัญญา ใน 4 สัปดาห์)`
+        : `เจ้า (COT) ${dir4w} XAUUSD ในรอบ 4 สัปดาห์ (${d4w >= 0 ? '+' : ''}${d4w.toLocaleString()} สัญญา)`,
+      cot_index_52w: idx,
+      smart_money_bias: curr >= 0 ? 'เจ้า ถือซื้อ' : 'เจ้า ถือขาย',
+      divergence_signal: curr > 0 && idx < 35 ? 'เจ้าเริ่มสะสมใกล้โซนต่ำ' : curr > 0 ? 'เจ้าถือซื้อสุทธิ' : 'เจ้าถือขายสุทธิ',
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function fetchLiveCftcCotBrowser() {
   const assets = [
-    ['XAUUSD', 'ทองคำ (Gold COMEX)', '088'],
-    ['EURUSD', 'ยูโร (Euro FX)', '099'],
-    ['USDJPY', 'เยนญี่ปุ่น (JPY)', '097'],
-    ['BTCUSD', 'บิตคอยน์ (Bitcoin)', '133'],
+    ['XAUUSD', 'ทองคำ (Gold COMEX)', '088691'],
+    ['EURUSD', 'ยูโร (Euro FX)', '099741'],
+    ['USDJPY', 'เยนญี่ปุ่น (JPY)', '097741'],
+    ['BTCUSD', 'บิตคอยน์ (Bitcoin)', '133741'],
   ] as const;
 
   const items = await Promise.all(
     assets.map(async ([sym, label, code]) => {
       try {
         const r = await fetch(
-          `https://publicreporting.cftc.gov/resource/6dca-aqww.json?$where=cftc_commodity_code='${code}'&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=52`
+          `https://publicreporting.cftc.gov/resource/6dca-aqww.json?$where=cftc_contract_market_code='${code}'&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=52`,
+          { signal: AbortSignal.timeout(5000) }
         );
         if (r.ok) {
           const rows = await r.json();
@@ -999,12 +1108,16 @@ async function fetchLiveCftcCotBrowser() {
             const mx = Math.max(...nets);
             const idx = +(((curr - mn) / Math.max(1, mx - mn)) * 100).toFixed(1);
             const dir4w = d4w >= 0 ? `เพิ่มสถานะฝั่งซื้อ` : `ลดสถานะฝั่งซื้อ`;
+            const bias =
+              sym === 'USDJPY'
+                ? curr >= 0 ? 'เจ้า ซื้อเยน (กด USDJPY)' : 'เจ้า ขายเยน (หนุน USDJPY)'
+                : curr >= 0 ? 'เจ้า ถือซื้อ' : 'เจ้า ถือขาย';
             return {
               symbol: sym, label, report_date: String(rows[0].report_date_as_yyyy_mm_dd || '').slice(0, 10),
               net_contracts: Math.round(curr), delta_1w: d1w, delta_4w: d4w,
               summary_4w_th: `เจ้า (COT) ${dir4w} ${sym} ในรอบ 4 สัปดาห์ (${d4w >= 0 ? '+' : ''}${d4w.toLocaleString()} สัญญา)`,
               cot_index_52w: idx,
-              smart_money_bias: curr >= 0 ? 'เจ้า ถือซื้อ' : 'เจ้า ถือขาย',
+              smart_money_bias: bias,
               divergence_signal: curr > 0 && idx < 35 ? 'เจ้าเริ่มสะสมใกล้โซนต่ำ (52W)' : curr > 0 ? 'เจ้าถือซื้อสุทธิ' : 'เจ้าถือขายสุทธิ',
             };
           }
@@ -1015,8 +1128,22 @@ async function fetchLiveCftcCotBrowser() {
       return null;
     })
   );
-  const ok = items.filter((x) => x !== null);
-  return { source: ok.length ? 'CFTC Official Socrata API (Live)' : 'ไม่มีข้อมูล CFTC COT ล่าสุด', items: ok };
+  const ok = items.filter((x): x is NonNullable<typeof x> => x !== null);
+  let usedSyncedFallback = false;
+  if (!ok.some((x) => x.symbol === 'XAUUSD')) {
+    const syncedGold = await fetchGoldCotFromSmartMoney();
+    if (syncedGold) {
+      ok.unshift(syncedGold);
+      usedSyncedFallback = true;
+    }
+  }
+  const source =
+    ok.length === 0
+      ? 'ไม่มีข้อมูล CFTC COT ล่าสุด'
+      : usedSyncedFallback && ok.length === 1
+        ? 'CFTC COT รายสัปดาห์ (ข้อมูลซิงก์ล่าสุด)'
+        : 'CFTC Official Socrata API (Live)';
+  return { source, items: ok };
 }
 
 // =========================================================
@@ -1155,11 +1282,11 @@ export async function handleCloudFallback(method: string, path: string, body?: a
   const q = url.searchParams;
 
   if (p === '/api/quotes') {
-    const [spot, btcTick, eurTick, jpyK] = await Promise.all([
+    const [spot, btcTick, eurTick, jpyPx] = await Promise.all([
       fetchRealSpotXauDetailed(1000),
       fetch('https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT').then((r) => r.json()).catch(() => null),
       fetch('https://data-api.binance.vision/api/v3/ticker/price?symbol=EURUSDT').then((r) => r.json()).catch(() => null),
-      fetch('https://api.kraken.com/0/public/Ticker?pair=USDJPY').then((r) => r.json()).catch(() => null),
+      fetchUsdJpyTickerBrowser(),
     ]);
     // A market with no answer is left out; the UI shows that there is no current data.
     const out: Record<string, any> = {};
@@ -1187,9 +1314,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
       };
     }
     if (Number(eurTick?.price) > 0) out.EURUSD = { price: +Number(eurTick.price).toFixed(5) };
-    const jpyKey = jpyK?.result ? Object.keys(jpyK.result)[0] : null;
-    const jpyPx = jpyKey ? Number(jpyK.result[jpyKey]?.c?.[0]) : 0;
-    if (jpyPx > 0) out.USDJPY = { price: +jpyPx.toFixed(3) };
+    if (jpyPx && jpyPx > 0) out.USDJPY = { price: jpyPx };
     if (Number(btcTick?.price) > 0) out.BTCUSD = { price: +Number(btcTick.price).toFixed(2) };
     return out;
   }
@@ -1520,9 +1645,13 @@ export async function handleCloudFallback(method: string, path: string, body?: a
         const b0 = sl[0]?.close || 1;
         out[s] = sl.map((c) => +(((c.close - b0) / Math.max(1e-6, b0)) * 100).toFixed(2));
       });
-      // USD proxy curve from EURUSD & USDJPY
-      const len = Math.min(out.EURUSD.length, out.USDJPY.length);
-      out.USD = Array.from({ length: len }, (_, i) => +(-0.65 * out.EURUSD[i] + 0.35 * out.USDJPY[i]).toFixed(2));
+      // USD proxy curve from EURUSD & USDJPY (fallback to -EURUSD if JPY is unavailable)
+      const len = out.USDJPY.length > 0 ? Math.min(out.EURUSD.length, out.USDJPY.length) : out.EURUSD.length;
+      out.USD = Array.from({ length: len }, (_, i) =>
+        out.USDJPY.length > 0
+          ? +(-0.65 * out.EURUSD[i] + 0.35 * out.USDJPY[i]).toFixed(2)
+          : +(-out.EURUSD[i]).toFixed(2)
+      );
       return out;
     };
     const curvesByWindow = {
@@ -1531,9 +1660,10 @@ export async function handleCloudFallback(method: string, path: string, body?: a
       '10d': buildWindowCurves(180),
     };
 
-    // Real Pearson correlations vs Gold
-    const pearson = (a: number[], b: number[]) => {
-      const len = Math.min(a.length, b.length, 48);
+    // Real Pearson correlations (configurable window)
+    const pearsonWin = (a: number[], b: number[], window = 48) => {
+      const len = Math.min(a.length, b.length, window);
+      if (len < 5) return 0;
       const xa = a.slice(-len), xb = b.slice(-len);
       const ma = xa.reduce((s, v) => s + v, 0) / len;
       const mb = xb.reduce((s, v) => s + v, 0) / len;
@@ -1545,6 +1675,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
       }
       return +(num / Math.max(1e-9, Math.sqrt(da * db))).toFixed(2);
     };
+    const pearson = (a: number[], b: number[]) => pearsonWin(a, b, 48);
 
     // Real Thai-time hourly volatility profile for ALL 4 assets + current hour range vs average
     const curHrTh = (new Date().getUTCHours() + 7) % 24;
@@ -1585,6 +1716,62 @@ export async function handleCloudFallback(method: string, path: string, body?: a
       if (has('XAUUSD') && has(s)) correlations[s] = pearson(seriesMap.XAUUSD.map((c) => c.close), seriesMap[s].map((c) => c.close));
     });
 
+    // Build full NxN correlation matrix (48h & 120h) including USD proxy + SMT Divergence alert
+    const closeSeries: Record<string, number[]> = {
+      XAUUSD: seriesMap.XAUUSD.map((c) => c.close),
+      EURUSD: seriesMap.EURUSD.map((c) => c.close),
+      USDJPY: seriesMap.USDJPY.map((c) => c.close),
+      BTCUSD: seriesMap.BTCUSD.map((c) => c.close),
+    };
+    const eurS = closeSeries.EURUSD;
+    const jpyS = closeSeries.USDJPY;
+    const lnU = jpyS.length >= 5 ? Math.min(eurS.length, jpyS.length) : eurS.length;
+    const e0 = lnU > 0 ? eurS[eurS.length - lnU] : 1;
+    const j0 = jpyS.length >= 5 && lnU > 0 ? jpyS[jpyS.length - lnU] : 1;
+    closeSeries.USD = Array.from({ length: lnU }, (_, i) => {
+      const eRet = (eurS[eurS.length - lnU + i] - e0) / Math.max(1e-6, e0);
+      if (jpyS.length >= 5) {
+        const jRet = (jpyS[jpyS.length - lnU + i] - j0) / Math.max(1e-6, j0);
+        return +(100 + (-0.65 * eRet + 0.35 * jRet) * 100).toFixed(4);
+      }
+      return +(100 - eRet * 100).toFixed(4);
+    });
+    const matSyms = ['XAUUSD', 'USD', 'EURUSD', 'USDJPY', 'BTCUSD'].filter((s) => (closeSeries[s]?.length || 0) >= 5);
+    const buildCorrMat = (window: number) => {
+      const m: Record<string, Record<string, number>> = {};
+      for (const s1 of matSyms) {
+        m[s1] = {};
+        for (const s2 of matSyms) {
+          m[s1][s2] = s1 === s2 ? 1.0 : pearsonWin(closeSeries[s1], closeSeries[s2], window);
+        }
+      }
+      return m;
+    };
+    const w48 = matSyms.length >= 2 ? buildCorrMat(48) : null;
+    const w120 = matSyms.length >= 2 ? buildCorrMat(120) : null;
+    const goldUsdCorr = w48?.XAUUSD?.USD;
+    if (goldUsdCorr !== undefined) correlations.USD = goldUsdCorr;
+    const smtAlert =
+      goldUsdCorr === undefined
+        ? null
+        : goldUsdCorr >= 0.35
+          ? {
+              status: 'DIVERGENCE_SAFE_HAVEN',
+              label_th: 'ทองวิ่งตามดอลลาร์ (Safe-Haven / SMT Divergence)',
+              detail_th: `ปกติทองวิ่งสวนดอลลาร์ แต่รอบ 48 ชม. ค่าสหสัมพันธ์พลิกเป็น +${goldUsdCorr.toFixed(2)} สะท้อนแรงซื้อทองหนีความเสี่ยงหรือแรงซื้อจากเอเชีย/ธนาคารกลาง`,
+            }
+          : goldUsdCorr <= -0.55
+            ? {
+                status: 'CLASSIC_INVERSE',
+                label_th: 'ความสัมพันธ์ปกติ (ทองวิ่งสวนดอลลาร์ชัด)',
+                detail_th: `ค่าสหสัมพันธ์ทองกับดอลลาร์ ${goldUsdCorr.toFixed(2)} (ตรงตำรา) — ใช้ DXY ยืนยันทิศทางเข้าเทรดทองได้แม่นยำ`,
+              }
+            : {
+                status: 'DECOUPLED',
+                label_th: 'ทองเริ่มแยกตัวจากดอลลาร์ (รอปัจจัยใหม่)',
+                detail_th: `ค่าสหสัมพันธ์ทอง-ดอลลาร์ ${goldUsdCorr >= 0 ? '+' : ''}${goldUsdCorr.toFixed(2)} (เบาบาง) — โฟกัสโซนสภาพคล่องและข่าวแรงสหรัฐฯ เป็นหลัก`,
+              };
+
     return {
       fred_macro: fredSnap,
       morning_intel: morningIntel,
@@ -1609,6 +1796,7 @@ export async function handleCloudFallback(method: string, path: string, body?: a
         dxy_proxy_change_24h_pct: dxyChg,
         dxy_pressure_on_gold: dxyChg === null ? 'ไม่มีข้อมูล' : dxyChg > 0.1 ? 'กดดันทองคำ (DXY แข็ง)' : dxyChg < -0.1 ? 'หนุนทองคำ (DXY อ่อน)' : 'เป็นกลาง',
         correlations_vs_gold: correlations,
+        correlation_matrix: w48 ? { symbols: matSyms, w48, w120, smt_alert: smtAlert } : null,
         strength_table: strengthTable,
         base100,
         base100_times: base100Times,
@@ -1646,9 +1834,8 @@ export async function handleCloudFallback(method: string, path: string, body?: a
   if (p === '/api/calc/position') {
     const b = body || {};
     if (String(b.symbol || '').toUpperCase() !== 'USDJPY') return calcPosition(b);
-    const k = await fetch('https://api.kraken.com/0/public/Ticker?pair=USDJPY').then((r) => r.json()).catch(() => null);
-    const key = k?.result ? Object.keys(k.result)[0] : null;
-    return calcPosition({ ...b, usdjpy: key ? Number(k.result[key]?.c?.[0]) : undefined });
+    const jpyPx = await fetchUsdJpyTickerBrowser();
+    return calcPosition({ ...b, usdjpy: jpyPx ?? undefined });
   }
   if (p === '/api/calc/kelly') {
     const wr = Number(body?.win_rate_pct || 58) / 100;

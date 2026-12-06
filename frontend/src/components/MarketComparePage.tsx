@@ -27,7 +27,13 @@ interface Props {
   isAdmin?: boolean;
 }
 
-const MarketInsights: React.FC<Props & { view: 'compare' | 'macro' }> = ({ symbol, termData, view }) => {
+const MACRO_DIV_LABEL: Record<string, string> = {
+  STRUCTURAL_DIVERGENCE: 'แรงซื้อเชิงโครงสร้าง',
+  MACRO_TAILWIND: 'มหภาคหนุนทอง',
+  MACRO_HEADWIND: 'มหภาคกดดันทอง',
+};
+
+const MarketInsights: React.FC<Props & { view: 'compare' | 'macro' | 'both' }> = ({ symbol, termData, view }) => {
   const [data, setData] = useState<any>(null);
   const [globalBoard, setGlobalBoard] = useState<GlobalBoardItem[]>([]);
   const [boardCat, setBoardCat] = useState<'all' | 'metals_energy' | 'forex' | 'indices' | 'crypto'>('all');
@@ -125,7 +131,7 @@ const MarketInsights: React.FC<Props & { view: 'compare' | 'macro' }> = ({ symbo
       {/* ========================================================= */}
       {/* VIEW 2: 4-ASSET MARKET COMPARISON & OFFICIAL CFTC COT     */}
       {/* ========================================================= */}
-      {view === 'compare' && (
+      {(view === 'compare' || view === 'both') && (
         <div className="stack-md">
           {/* Base-100 Weekly Multi-Asset Chart with Red/Yellow News Pins */}
           <div className="card stack-sm">
@@ -137,10 +143,10 @@ const MarketInsights: React.FC<Props & { view: 'compare' | 'macro' }> = ({ symbo
                 </div>
               </div>
               <div className="wrap mono" style={{ fontSize: 11.5 }}>
-                <span className="pill"><span className="dot" style={{ background: '#d99b00' }} /> ทอง {b100.XAUUSD?.slice(-1)[0]}</span>
-                <span className="pill"><span className="dot" style={{ background: '#059669' }} /> EUR {b100.EURUSD?.slice(-1)[0]}</span>
-                <span className="pill"><span className="dot" style={{ background: '#e11d48' }} /> JPY {b100.USDJPY?.slice(-1)[0]}</span>
-                <span className="pill"><span className="dot" style={{ background: '#6366f1' }} /> BTC {b100.BTCUSD?.slice(-1)[0]}</span>
+                <span className="pill"><span className="dot" style={{ background: '#d99b00' }} /> ทอง {b100.XAUUSD?.slice(-1)[0] ?? '—'}</span>
+                <span className="pill"><span className="dot" style={{ background: '#059669' }} /> EUR {b100.EURUSD?.slice(-1)[0] ?? '—'}</span>
+                <span className="pill"><span className="dot" style={{ background: '#e11d48' }} /> JPY {b100.USDJPY?.slice(-1)[0] ?? '—'}</span>
+                <span className="pill"><span className="dot" style={{ background: '#6366f1' }} /> BTC {b100.BTCUSD?.slice(-1)[0] ?? '—'}</span>
               </div>
             </div>
 
@@ -177,20 +183,31 @@ const MarketInsights: React.FC<Props & { view: 'compare' | 'macro' }> = ({ symbo
                         <circle cx={px} cy={24} r={4.5} fill="#e11d48" />
                       </g>
                     ))}
-                    {seriesDefs.map((s) => {
-                      const arr = b100[s.k] || [];
-                      if (arr.length < 2) return null;
-                      const lastV = arr[arr.length - 1];
-                      const ly = H - 22 - ((lastV - minB) / Math.max(0.1, maxB - minB)) * (H - 44);
-                      return (
+                    {(() => {
+                      const active = seriesDefs
+                        .map((s) => {
+                          const arr = b100[s.k] || [];
+                          if (arr.length < 2) return null;
+                          const lastV = arr[arr.length - 1];
+                          const rawY = H - 22 - ((lastV - minB) / Math.max(0.1, maxB - minB)) * (H - 44);
+                          return { ...s, arr, lastV, y: Math.max(16, Math.min(H - 10, rawY + 4)) };
+                        })
+                        .filter((x): x is NonNullable<typeof x> => x !== null)
+                        .sort((a, b) => a.y - b.y);
+                      for (let i = 1; i < active.length; i++) {
+                        if (active[i].y - active[i - 1].y < 13) {
+                          active[i].y = Math.min(H - 8, active[i - 1].y + 13);
+                        }
+                      }
+                      return active.map((s) => (
                         <g key={s.k}>
-                          <polyline fill="none" stroke={s.col} strokeWidth={s.w} points={toPolyRange(arr, W, H, minB, maxB, 112)} />
-                          <text x={plotW + 8} y={Math.max(16, Math.min(H - 10, ly + 4))} fill={s.col} fontSize="10.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-                            {s.label} {lastV}
+                          <polyline fill="none" stroke={s.col} strokeWidth={s.w} points={toPolyRange(s.arr, W, H, minB, maxB, 112)} />
+                          <text x={plotW + 8} y={s.y} fill={s.col} fontSize="10.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+                            {s.label} {s.lastV}
                           </text>
                         </g>
-                      );
-                    })}
+                      ));
+                    })()}
                   </>
                 );
               })()}
@@ -547,7 +564,7 @@ const MarketInsights: React.FC<Props & { view: 'compare' | 'macro' }> = ({ symbo
       {/* ========================================================= */}
       {/* VIEW 3: CENTRAL BANKS (8) + REAL MACRO SENTIMENT + 14 ASSETS */}
       {/* ========================================================= */}
-      {view === 'macro' && (
+      {(view === 'macro' || view === 'both') && (
         <div className="stack-md">
           {/* Real Macro Sentiment Composite Gauge (ZERO Options PCR!) */}
           <div className="card-tint stack-md">
@@ -644,7 +661,7 @@ const MarketInsights: React.FC<Props & { view: 'compare' | 'macro' }> = ({ symbo
                   <div className="card-soft stack-sm" style={{ gap: 4 }}>
                     <div className="row-between" style={{ flexWrap: 'wrap', gap: 6 }}>
                       <strong style={{ fontSize: 14 }}>{div.title_th}</strong>
-                      <span className="tag tag-blue mono">{div.status}</span>
+                      <span className="tag tag-blue">{MACRO_DIV_LABEL[div.status] || div.status}</span>
                     </div>
                     <div className="text-muted" style={{ fontSize: 12.5, lineHeight: 1.55 }}>{div.description_th}</div>
                   </div>
@@ -952,8 +969,7 @@ export const MarketComparePage: React.FC<Props & { initialTab?: MarketTab; perso
       {tab === 'calendar' && <EconomicCalendar isAdmin={isAdmin} termData={termData} showNews persona={persona} thaiGoldCtx={thaiGoldCtx} />}
       {tab === 'compare' && (
         <div className="v8-page">
-          <MarketInsights symbol={symbol} termData={termData} isAdmin={isAdmin} view="compare" />
-          <MarketInsights symbol={symbol} termData={termData} isAdmin={isAdmin} view="macro" />
+          <MarketInsights symbol={symbol} termData={termData} isAdmin={isAdmin} view="both" />
         </div>
       )}
       {tab === 'editorial' && <EditorialTeam />}

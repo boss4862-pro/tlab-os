@@ -451,10 +451,10 @@ async def fetch_cftc_cot() -> dict[str, Any]:
         return cached
 
     assets = [
-        ("XAUUSD", "ทองคำ (Gold COMEX)", "088", 38),
-        ("EURUSD", "ยูโร (Euro FX)", "099", 68),
-        ("USDJPY", "เยนญี่ปุ่น (JPY)", "097", 62),
-        ("BTCUSD", "บิตคอยน์ (Bitcoin)", "133", 74),
+        ("XAUUSD", "ทองคำ (Gold COMEX)", "088691", 38),
+        ("EURUSD", "ยูโร (Euro FX)", "099741", 68),
+        ("USDJPY", "เยนญี่ปุ่น (JPY)", "097741", 62),
+        ("BTCUSD", "บิตคอยน์ (Bitcoin)", "133741", 74),
     ]
     results = []
     source = "CFTC Official Socrata API (Live)"
@@ -463,7 +463,7 @@ async def fetch_cftc_cot() -> dict[str, Any]:
         try:
             url = (
                 "https://publicreporting.cftc.gov/resource/6dca-aqww.json"
-                f"?$where=cftc_commodity_code='{code}'"
+                f"?$where=cftc_contract_market_code='{code}'"
                 "&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=52"
             )
             r = await client.get(url)
