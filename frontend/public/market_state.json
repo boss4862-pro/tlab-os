@@ -4,7 +4,7 @@
   "strategy_version": "TLAB Adaptive v4.0",
   "member_safe": true,
   "date_ict": "2026-12-06",
-  "updated_at_ict": "2026-12-06 09:18 น.",
+  "updated_at_ict": "2026-12-06 18:46 น.",
   "active_plan_chain": {
     "pipeline_version": "v4.9",
     "strategy_version": "TLAB Adaptive v4.2",
@@ -220,61 +220,61 @@
   "order_flow_intel": {
     "ok": true,
     "perp_venue": "Hyperliquid",
-    "perp_price": 3788.65,
-    "futures_active_value_usd": 235794384,
+    "perp_price": 3792.65,
+    "futures_active_value_usd": 237090537,
     "funding_rate_8h_pct": 0.005,
-    "bid_ask_wall_ratio": 1.04,
+    "bid_ask_wall_ratio": 0.99,
     "bid_liquidity_walls": [
       {
         "price": 3730.0,
-        "size_oz": 456.87,
-        "notional_usd": 1704116
+        "size_oz": 465.03,
+        "notional_usd": 1734558
       },
       {
         "price": 3630.0,
-        "size_oz": 467.46,
-        "notional_usd": 1696878
+        "size_oz": 464.4,
+        "notional_usd": 1685755
       },
       {
-        "price": 3780,
-        "size_oz": 404.85,
-        "notional_usd": 1530323
+        "price": 3785,
+        "size_oz": 326.71,
+        "notional_usd": 1236595
       }
     ],
     "ask_liquidity_walls": [
       {
-        "price": 3870.0,
-        "size_oz": 456.3,
-        "notional_usd": 1765871
+        "price": 3880.0,
+        "size_oz": 430.84,
+        "notional_usd": 1671645
       },
       {
-        "price": 3800,
-        "size_oz": 410.51,
-        "notional_usd": 1559943
+        "price": 3820.0,
+        "size_oz": 401.28,
+        "notional_usd": 1532891
       },
       {
-        "price": 3790,
-        "size_oz": 375.79,
-        "notional_usd": 1424237
+        "price": 3795,
+        "size_oz": 389.13,
+        "notional_usd": 1476761
       }
     ],
     "polymarket_fed": [
       {
         "title": "Fed Decision in December?",
-        "total_volume_usd": 108624558,
+        "total_volume_usd": 109350469,
         "dominant_action": "HIKE",
         "dominant_action_th": "ขึ้นดอกเบี้ย",
-        "dominant_pct": 97.8,
+        "dominant_pct": 98.05,
         "outcomes": [
           {
             "label": "25 bps increase",
             "action": "HIKE",
-            "last_traded_pct": 96.65
+            "last_traded_pct": 96.9
           },
           {
             "label": "No change",
             "action": "HOLD",
-            "last_traded_pct": 1.5
+            "last_traded_pct": 1.6
           },
           {
             "label": "50+ bps increase",
@@ -285,7 +285,7 @@
       },
       {
         "title": "Fed Decision in January?",
-        "total_volume_usd": 6800865,
+        "total_volume_usd": 6808280,
         "dominant_action": "HIKE",
         "dominant_action_th": "ขึ้นดอกเบี้ย",
         "dominant_pct": 54.9,
@@ -419,7 +419,7 @@
     },
     {
       "date_ict": "2026-12-06",
-      "synced_at_ict": "2026-12-06 09:18 น.",
+      "synced_at_ict": "2026-12-06 18:46 น.",
       "spot_xau": 3794.59,
       "thai_bar_sell": 60950,
       "usdthb": 33.96,
@@ -445,7 +445,7 @@
     "TradingView Global Spot Scanner"
   ],
   "past_macro_analysis": {
-    "updated_at_ict": "2026-12-06T09:18:33+07:00",
+    "updated_at_ict": "2026-12-06T18:46:37+07:00",
     "released_count": 10,
     "bullish_count": 3,
     "bearish_count": 6,
@@ -575,7 +575,7 @@
     ]
   },
   "thai_gold_brokers": {
-    "updated_at_ict": "2026-12-06T09:18:37+07:00",
+    "updated_at_ict": "2026-12-06T18:46:43+07:00",
     "broker_buy": 60775,
     "broker_sell": 60945,
     "broker_mid": 60860.0,
@@ -603,7 +603,7 @@
         "buy": 60800,
         "sell": 60940,
         "spread": 140,
-        "updated_at": "2026-12-06 09:18:32",
+        "updated_at": "2026-12-06 18:46:39",
         "source_type": "broker"
       },
       {
@@ -623,75 +623,39 @@
     }
   },
   "gold_orderflow": {
-    "updated_at_ict": "2026-12-06T09:18:50+07:00",
+    "updated_at_ict": "2026-12-06T18:46:56+07:00",
     "member_safe": true,
     "venues": [
       {
         "id": "gate",
         "name": "Gate.io Futures",
         "symbol": "XAU_USDT",
-        "last": 3792.95,
-        "mark": 3792.85,
-        "index": 3792.24,
-        "change_24h_pct": -0.1,
-        "high_24h": 3799.67,
-        "low_24h": 3785.58,
-        "volume_24h_usd": 108135862.0,
+        "last": 3796.71,
+        "mark": 3796.7,
+        "index": 3796.1,
+        "change_24h_pct": 0.08,
+        "high_24h": 3802.19,
+        "low_24h": 3787.36,
+        "volume_24h_usd": 69198773.0,
         "funding_rate": 0.0,
-        "pos_usd": 158994669.11,
-        "pos_oz": 41918.47
+        "pos_usd": 155535375.2,
+        "pos_oz": 40965.83
       }
     ],
     "consensus": {
-      "price": 3792.95,
-      "change_24h_pct": -0.1,
-      "high_24h": 3799.67,
-      "low_24h": 3785.58,
-      "total_volume_24h_usd": 108135862.0,
-      "total_pos_usd": 158994669.11,
-      "total_pos_oz": 41918.47,
-      "pos_change_pct": 2.95,
+      "price": 3796.71,
+      "change_24h_pct": 0.08,
+      "high_24h": 3802.19,
+      "low_24h": 3787.36,
+      "total_volume_24h_usd": 69198773.0,
+      "total_pos_usd": 155535375.2,
+      "total_pos_oz": 40965.83,
+      "pos_change_pct": -1.8,
       "funding_rate_8h": 0.0,
       "funding_annualized_pct": 0.0,
       "gap_vs_spot_usd": null
     },
     "pos_series": [
-      {
-        "ts": 1796482800000,
-        "usd": 154442068.42
-      },
-      {
-        "ts": 1796486400000,
-        "usd": 155912861.63
-      },
-      {
-        "ts": 1796490000000,
-        "usd": 155589101.52
-      },
-      {
-        "ts": 1796493600000,
-        "usd": 155041179.98
-      },
-      {
-        "ts": 1796497200000,
-        "usd": 155408094.77
-      },
-      {
-        "ts": 1796500800000,
-        "usd": 155755736.04
-      },
-      {
-        "ts": 1796504400000,
-        "usd": 156743256.06
-      },
-      {
-        "ts": 1796508000000,
-        "usd": 157530985.6
-      },
-      {
-        "ts": 1796511600000,
-        "usd": 158210664.86
-      },
       {
         "ts": 1796515200000,
         "usd": 158382073.83
@@ -702,78 +666,60 @@
       },
       {
         "ts": 1796522400000,
-        "usd": 158994669.11
+        "usd": 159350604.95
+      },
+      {
+        "ts": 1796526000000,
+        "usd": 158691055.85
+      },
+      {
+        "ts": 1796529600000,
+        "usd": 158594550.41
+      },
+      {
+        "ts": 1796533200000,
+        "usd": 158926146.86
+      },
+      {
+        "ts": 1796536800000,
+        "usd": 158129290.78
+      },
+      {
+        "ts": 1796540400000,
+        "usd": 158027426.17
+      },
+      {
+        "ts": 1796544000000,
+        "usd": 157745923.76
+      },
+      {
+        "ts": 1796547600000,
+        "usd": 157309025.71
+      },
+      {
+        "ts": 1796551200000,
+        "usd": 155515611.5
+      },
+      {
+        "ts": 1796554800000,
+        "usd": 155535375.2
       }
     ],
     "positioning": {
-      "whale_long_pct": 49.4,
-      "whale_short_pct": 50.6,
+      "whale_long_pct": 49.5,
+      "whale_short_pct": 50.5,
       "whale_ratio": 0.98,
-      "retail_long_pct": 59.3,
-      "retail_short_pct": 40.7,
-      "retail_ratio": 1.46,
-      "divergence_th": "รายย่อยถือฝั่งซื้อนำรายใหญ่ +9.9% (ระวังกับดักไล่ซื้อของรายย่อย)"
+      "retail_long_pct": 59.1,
+      "retail_short_pct": 40.9,
+      "retail_ratio": 1.44,
+      "divergence_th": "รายย่อยถือฝั่งซื้อนำรายใหญ่ +9.6% (ระวังกับดักไล่ซื้อของรายย่อย)"
     },
     "taker_flow": {
-      "latest_ratio": 0.0,
-      "buy_pct": 50.0,
-      "sell_pct": 50.0,
-      "net_delta_label_th": "แรงเคาะซื้อ–ขายสมดุล",
+      "latest_ratio": 1.434,
+      "buy_pct": 58.9,
+      "sell_pct": 41.1,
+      "net_delta_label_th": "แรงเคาะซื้อนำ (Aggressive Buyers)",
       "series": [
-        {
-          "ts": 1796482800000,
-          "buy_vol": 8987197.0,
-          "sell_vol": 5029086.0,
-          "ratio": 1.787
-        },
-        {
-          "ts": 1796486400000,
-          "buy_vol": 4226590.0,
-          "sell_vol": 5563421.0,
-          "ratio": 0.76
-        },
-        {
-          "ts": 1796490000000,
-          "buy_vol": 3935847.0,
-          "sell_vol": 5583422.0,
-          "ratio": 0.705
-        },
-        {
-          "ts": 1796493600000,
-          "buy_vol": 2568055.0,
-          "sell_vol": 3757836.0,
-          "ratio": 0.683
-        },
-        {
-          "ts": 1796497200000,
-          "buy_vol": 2433477.0,
-          "sell_vol": 1341186.0,
-          "ratio": 1.814
-        },
-        {
-          "ts": 1796500800000,
-          "buy_vol": 190032.0,
-          "sell_vol": 3685496.0,
-          "ratio": 0.052
-        },
-        {
-          "ts": 1796504400000,
-          "buy_vol": 1302214.0,
-          "sell_vol": 3044130.0,
-          "ratio": 0.428
-        },
-        {
-          "ts": 1796508000000,
-          "buy_vol": 1478350.0,
-          "sell_vol": 2535873.0,
-          "ratio": 0.583
-        },
-        {
-          "ts": 1796511600000,
-          "buy_vol": 5055325.0,
-          "sell_vol": 4411573.0,
-          "ratio": 1.146
-        },
         {
           "ts": 1796515200000,
           "buy_vol": 4069803.0,
@@ -788,16 +734,70 @@
         },
         {
           "ts": 1796522400000,
-          "buy_vol": 556.0,
-          "sell_vol": 0.0,
-          "ratio": 0.0
+          "buy_vol": 1437084.0,
+          "sell_vol": 3026801.0,
+          "ratio": 0.475
+        },
+        {
+          "ts": 1796526000000,
+          "buy_vol": 2888473.0,
+          "sell_vol": 4430399.0,
+          "ratio": 0.652
+        },
+        {
+          "ts": 1796529600000,
+          "buy_vol": 208922.0,
+          "sell_vol": 1767794.0,
+          "ratio": 0.118
+        },
+        {
+          "ts": 1796533200000,
+          "buy_vol": 176327.0,
+          "sell_vol": 880232.0,
+          "ratio": 0.2
+        },
+        {
+          "ts": 1796536800000,
+          "buy_vol": 990308.0,
+          "sell_vol": 503459.0,
+          "ratio": 1.967
+        },
+        {
+          "ts": 1796540400000,
+          "buy_vol": 205826.0,
+          "sell_vol": 753935.0,
+          "ratio": 0.273
+        },
+        {
+          "ts": 1796544000000,
+          "buy_vol": 2055362.0,
+          "sell_vol": 899979.0,
+          "ratio": 2.284
+        },
+        {
+          "ts": 1796547600000,
+          "buy_vol": 2542904.0,
+          "sell_vol": 2860895.0,
+          "ratio": 0.889
+        },
+        {
+          "ts": 1796551200000,
+          "buy_vol": 4480258.0,
+          "sell_vol": 2478508.0,
+          "ratio": 1.808
+        },
+        {
+          "ts": 1796554800000,
+          "buy_vol": 2107.0,
+          "sell_vol": 1469.0,
+          "ratio": 1.434
         }
       ]
     },
     "liquidations_24h": {
-      "long_usd": 11940.27,
-      "short_usd": 25040.19,
-      "total_usd": 36980.46,
+      "long_usd": 11590.09,
+      "short_usd": 25363.95,
+      "total_usd": 36954.04,
       "dominant_side": "short"
     },
     "flow_regime": {
@@ -809,6 +809,6 @@
       "level": "normal",
       "label_th": "ค่า Funding สมดุล (ตลาดไม่เอียงสุดขีด)"
     },
-    "verdict_th": "ทองคำ 24/7 เคลื่อนไหวในโหมดสะสมกำลังสมดุล (Balanced) (สัญญาคงค้างรวม $159.0M, เปลี่ยน +2.95%) โดยแรงเคาะซื้อ–ขายสมดุล (50%/50%) และฝั่งขายถูกบังคับปิดเด่นกว่า ($25K เทียบฝั่งซื้อ $12K) — ค่า Funding สมดุล (ตลาดไม่เอียงสุดขีด)"
+    "verdict_th": "ทองคำ 24/7 เคลื่อนไหวในโหมดสะสมกำลังสมดุล (Balanced) (สัญญาคงค้างรวม $155.5M, เปลี่ยน -1.80%) โดยแรงเคาะซื้อนำ (Aggressive Buyers) (59%/41%) และฝั่งขายถูกบังคับปิดเด่นกว่า ($25K เทียบฝั่งซื้อ $12K) — ค่า Funding สมดุล (ตลาดไม่เอียงสุดขีด)"
   }
 }

@@ -1,7 +1,7 @@
 {
   "schema": "tlab-daily-history-v1",
   "timezone": "Asia/Bangkok",
-  "updated_at_ict": "2026-12-06 09:18 น.",
+  "updated_at_ict": "2026-12-06 18:46 น.",
   "total_days": 6,
   "days": [
     {
@@ -96,7 +96,7 @@
     },
     {
       "date_ict": "2026-12-06",
-      "synced_at_ict": "2026-12-06 09:18 น.",
+      "synced_at_ict": "2026-12-06 18:46 น.",
       "spot_xau": 3794.59,
       "thai_bar_sell": 60950,
       "usdthb": 33.96,
