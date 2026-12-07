@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Calculator, ClipboardCheck, Clock, Coins, Layers, Mic, Ruler, ShieldCheck, Smartphone } from 'lucide-react';
+import { Calculator, ClipboardCheck, Clock, Coins, Layers, Mic, Ruler, ShieldCheck, Smartphone, Sparkles } from 'lucide-react';
 import '../v8/tools/tools.css';
 import { atrFromDays, completeDays, dailyBars, fmt, parseThaiGold, pos, type LiveCtx } from '../v8/tools/util';
 import { LotRiskTool } from '../v8/tools/LotRiskTool';
@@ -10,6 +10,7 @@ import { GoldUnitsTool } from '../v8/tools/GoldUnitsTool';
 import { PivotTool } from '../v8/tools/PivotTool';
 import { ChecklistTool } from '../v8/tools/ChecklistTool';
 import { PwaTool } from '../v8/tools/PwaTool';
+import { GammaChecklistTool } from '../v8/tools/GammaChecklistTool';
 import type { Persona } from '../v7/prefs';
 import type { ThaiGoldCtx } from '../v8/lib/thaiGold';
 
@@ -25,9 +26,10 @@ interface Props {
   thaiGoldCtx?: ThaiGoldCtx;
   initialTool?: ToolId;
   onToolChange?: (tool: ToolId) => void;
+  onNavigate?: (page: 'map' | 'plan') => void;
 }
 
-export type ToolId = 'lot' | 'atr' | 'clock' | 'prop' | 'units' | 'pivot' | 'check' | 'pwa';
+export type ToolId = 'lot' | 'atr' | 'clock' | 'prop' | 'units' | 'pivot' | 'check' | 'gamma' | 'pwa';
 
 const TOOLS: { id: ToolId; short: string; title: string; desc: string; Icon: React.ComponentType<{ size?: number }> }[] = [
   { id: 'lot', short: 'Lot & R:R', title: 'คำนวณ Lot & Risk-Reward', desc: 'ขนาด lot จากความเสี่ยง จุดคุ้มทุนรวมค่าคอม มาร์จิน Kelly และ Monte Carlo', Icon: Calculator },
@@ -37,6 +39,7 @@ const TOOLS: { id: ToolId; short: string; title: string; desc: string; Icon: Rea
   { id: 'units', short: 'หน่วยทอง', title: 'แปลงหน่วยทองคำ & DCA ทองแท่ง 96.5%', desc: 'ออนซ์ กรัม บาท สลึง กิโลกรัม พร้อมมูลค่าและต้นทุนเฉลี่ย', Icon: Coins },
   { id: 'pivot', short: 'Pivot', title: 'Pivot Points (Classic / Fibonacci / Camarilla)', desc: 'แนวรับแนวต้านจากราคาวันก่อนหน้า พร้อมระยะห่างจากราคาสด', Icon: Layers },
   { id: 'check', short: 'เช็กลิสต์', title: 'เช็กลิสต์ 6 ด่านก่อนเทรด', desc: 'ผ่านครบ 6 ด่านก่อนกดออเดอร์ พร้อมบันทึกเทรดและ Firewall', Icon: ClipboardCheck },
+  { id: 'gamma', short: 'Gamma เช็กลิสต์', title: 'Gamma + Net Drift Checklist (ฉบับเต็ม)', desc: 'เช็กลิสต์ 4 ด่านแยกกำแพงรับเกรด A ออกจากกับดักรับมีด พร้อมภาพตัวอย่างและการ์ดดาวน์โหลด', Icon: Sparkles },
   { id: 'pwa', short: 'แอปมือถือ', title: 'ติดตั้งแอปบนมือถือ (PWA)', desc: 'ติดตั้งเป็นแอปบน iPhone, Android หรือคอมพิวเตอร์', Icon: Smartphone },
 ];
 
@@ -50,7 +53,7 @@ const readTool = (): ToolId => {
   }
 };
 
-export const ToolsPortfolioPage: React.FC<Props> = ({ symbol, livePrice, termData, onFirewallUpdated, onOpenVoice, liveQuote, persona = 'thai', thaiGoldCtx, initialTool, onToolChange }) => {
+export const ToolsPortfolioPage: React.FC<Props> = ({ symbol, livePrice, termData, onFirewallUpdated, onOpenVoice, liveQuote, persona = 'thai', thaiGoldCtx, initialTool, onToolChange, onNavigate }) => {
   const [tool, setTool] = useState<ToolId>(() => (initialTool && TOOLS.some((t) => t.id === initialTool) ? initialTool : readTool()));
   const [checkSub, setCheckSub] = useState<'check' | 'journal'>('check');
   useEffect(() => {
@@ -153,6 +156,7 @@ export const ToolsPortfolioPage: React.FC<Props> = ({ symbol, livePrice, termDat
         {tool === 'units' && <GoldUnitsTool live={live} />}
         {tool === 'pivot' && <PivotTool live={live} termData={termData} persona={persona} thaiGoldCtx={thaiGoldCtx} />}
         {tool === 'check' && <ChecklistTool livePrice={livePrice} onFirewallUpdated={onFirewallUpdated} sub={checkSub} onSub={setCheckSub} />}
+        {tool === 'gamma' && <GammaChecklistTool onOpenMap={onNavigate ? () => onNavigate('map') : undefined} onOpenPlan={onNavigate ? () => onNavigate('plan') : undefined} />}
         {tool === 'pwa' && <PwaTool />}
       </div>
     </div>

@@ -57,7 +57,7 @@ class PageErrorBoundary extends React.Component<
 
 const PUBLIC_PAGES: PageKey[] = ['today', 'plan', 'thai', 'map', 'lab', 'market', 'academy', 'chart', 'tools'];
 const MARKET_TABS: MarketTab[] = ['overview', 'news', 'insights', 'videos', 'calendar', 'compare', 'editorial'];
-const TOOL_IDS: ToolId[] = ['lot', 'atr', 'clock', 'prop', 'units', 'pivot', 'check', 'pwa'];
+const TOOL_IDS: ToolId[] = ['lot', 'atr', 'clock', 'prop', 'units', 'pivot', 'check', 'gamma', 'pwa'];
 
 function readUrlRoute(): { page: PageKey; marketTab?: MarketTab; toolId?: ToolId } {
   if (typeof window === 'undefined') return { page: 'today' };
@@ -66,6 +66,9 @@ function readUrlRoute(): { page: PageKey; marketTab?: MarketTab; toolId?: ToolId
     const rawPage = (sp.get('p') || sp.get('page') || window.location.hash.replace(/^#\/?/, '')).trim().toLowerCase();
     const rawTab = (sp.get('tab') || '').trim().toLowerCase();
     const rawTool = (sp.get('tool') || '').trim().toLowerCase();
+    if (rawPage === 'gamma') {
+      return { page: 'tools', marketTab: undefined, toolId: 'gamma' };
+    }
     const page = (PUBLIC_PAGES as string[]).includes(rawPage) ? (rawPage as PageKey) : 'today';
     const marketTab = (MARKET_TABS as string[]).includes(rawTab) ? (rawTab as MarketTab) : undefined;
     const toolId = (TOOL_IDS as string[]).includes(rawTool) ? (rawTool as ToolId) : undefined;
@@ -82,6 +85,10 @@ function writeUrlRoute(page: PageKey, marketTab?: MarketTab, toolId?: ToolId) {
     url.searchParams.delete('page');
     if (page === 'today') {
       url.searchParams.delete('p');
+      url.searchParams.delete('tab');
+      url.searchParams.delete('tool');
+    } else if (page === 'tools' && toolId === 'gamma') {
+      url.searchParams.set('p', 'gamma');
       url.searchParams.delete('tab');
       url.searchParams.delete('tool');
     } else {
@@ -283,6 +290,7 @@ function Shell() {
                 thaiGoldCtx={thaiGoldCtx}
                 initialTool={toolId}
                 onToolChange={handleToolChange}
+                onNavigate={(p) => navigate(p)}
               />
             </div>
           )}
