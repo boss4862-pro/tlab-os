@@ -24,7 +24,6 @@ const FORBIDDEN_PATTERNS = [
   { label: 'Competitor Name Leak (KuyTrade)', re: /kuytrade/i },
   { label: 'Competitor Rule Leak (kt-result)', re: /kt-result/i },
   { label: 'Competitor Brand Leak (AI SIGNAL)', re: /\bAI SIGNAL\b/i },
-  { label: 'Broker Mention (TMGM) in Public UI', re: /TMGM/i },
   { label: 'Forbidden Phrase (ดูแลพอร์ต)', re: /ดูแลพอร์ต/ },
   { label: 'Forbidden Phrase (เปิดพอร์ต)', re: /เปิดพอร์ต/ },
   { label: 'Forbidden Handle (@tradelikeaboss)', re: /@tradelikeaboss/i },
@@ -51,6 +50,8 @@ const PUBLIC_FEEDS = [
   'frontend/public/market_state.json',
   'frontend/public/macro_snapshot.json',
   'frontend/public/calendar.json',
+  'frontend/public/news_wire.json',
+  'frontend/public/video_briefs.json',
   'frontend/public/history/daily_history.json',
 ];
 const files = [];

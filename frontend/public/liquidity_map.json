@@ -1,417 +1,447 @@
 {
   "schema": "tlab-liquidity-map-v1",
   "member_safe": true,
-  "spot": 3770.57,
-  "step": 5.0,
-  "as_of": "2026-12-07 09:30 น.",
+  "spot": 3787.52,
+  "step": 10.0,
+  "as_of": "2026-12-07 15:12 น.",
   "badge": "SNAPSHOT",
   "badge_note_th": "ประมวลจากข้อมูลสถาบันล่าสุดร่วมกับโครงสร้างราคา (ไม่ใช่ข้อมูลเรียลไทม์)",
   "zones": [
     {
-      "id": "stop_hunt-3753",
-      "kind": "stop_hunt",
-      "kind_th": "โซนดักสภาพคล่อง (Stop Hunt)",
-      "low": 3750.59,
-      "high": 3754.67,
-      "mid": 3752.63,
-      "side": "below",
-      "distance": -17.94,
-      "strength": 70,
-      "headline_th": "ใต้จุดต่ำล่าสุด",
-      "explain_th": "จุดตัดขาดทุนของคนซื้อกองอยู่ใต้จุดต่ำล่าสุด ราคามักกวาดลงไปแตะแล้วเด้งกลับ — รอแท่งปิดยืนยันก่อนตัดสินใจ"
-    },
-    {
-      "id": "reversal-3750",
-      "kind": "reversal",
-      "kind_th": "จุดกลับตัวสถาบัน (Reversal Zone)",
-      "low": 3747.5,
-      "high": 3752.5,
-      "mid": 3750.0,
-      "side": "below",
-      "distance": -20.57,
-      "strength": 42,
-      "headline_th": "แนวรับสำคัญด้านล่าง",
-      "explain_th": "ราคามักเด้งแถวนี้ เพราะมีแรงซื้อสะสมหนาแน่น — ถ้าหลุดแล้วปิดใต้โซน ให้ระวังไหลต่อ"
-    },
-    {
-      "id": "magnet-3794",
-      "kind": "magnet",
-      "kind_th": "จุดสมดุลแม่เหล็ก (Price Magnet)",
-      "low": 3791.26,
-      "high": 3795.93,
-      "mid": 3793.6,
-      "side": "above",
-      "distance": 23.03,
-      "strength": 80,
-      "headline_th": "จุดที่ราคามักกลับมาเฉลี่ย",
-      "explain_th": "ราคามักถูกดึงกลับมาแถวนี้เมื่อวิ่งออกไปไกล เหมาะใช้ประเมินว่าราคาตึงเกินไปหรือยัง"
-    },
-    {
-      "id": "reversal-3805",
-      "kind": "reversal",
-      "kind_th": "จุดกลับตัวสถาบัน (Reversal Zone)",
-      "low": 3802.5,
-      "high": 3807.5,
-      "mid": 3805.0,
-      "side": "above",
-      "distance": 34.43,
-      "strength": 100,
-      "headline_th": "แนวต้านสำคัญด้านบน",
-      "explain_th": "ราคามักชะลอและกลับตัวแถวนี้ เพราะมีออเดอร์ฝั่งขายสะสมหนาแน่น — ถ้าราคาปิดทะลุยืนได้ ค่อยเปลี่ยนมุมมอง"
-    },
-    {
-      "id": "pivot-3723",
+      "id": "pivot-3766",
       "kind": "pivot",
       "kind_th": "จุดเปลี่ยนเกม (Pivot)",
-      "low": 3721.41,
-      "high": 3724.91,
-      "mid": 3723.16,
+      "low": 3763.97,
+      "high": 3768.97,
+      "mid": 3766.47,
       "side": "below",
-      "distance": -47.41,
+      "distance": -21.05,
       "strength": 75,
       "headline_th": "เส้นแบ่งอารมณ์ตลาด",
       "explain_th": "เหนือเส้นนี้ตลาดมักแกว่งในกรอบและเด้งกลับ ใต้เส้นนี้ราคามีโอกาสวิ่งแรงต่อเนื่อง"
     },
     {
-      "id": "stop_hunt-3821",
+      "id": "magnet-3817",
+      "kind": "magnet",
+      "kind_th": "จุดสมดุลแม่เหล็ก (Price Magnet)",
+      "low": 3813.64,
+      "high": 3820.3,
+      "mid": 3816.97,
+      "side": "above",
+      "distance": 29.45,
+      "strength": 80,
+      "headline_th": "จุดที่ราคามักกลับมาเฉลี่ย",
+      "explain_th": "ราคามักถูกดึงกลับมาแถวนี้เมื่อวิ่งออกไปไกล เหมาะใช้ประเมินว่าราคาตึงเกินไปหรือยัง"
+    },
+    {
+      "id": "stop_hunt-3753",
       "kind": "stop_hunt",
       "kind_th": "โซนดักสภาพคล่อง (Stop Hunt)",
-      "low": 3819.37,
-      "high": 3823.45,
-      "mid": 3821.41,
+      "low": 3750.4,
+      "high": 3756.23,
+      "mid": 3753.31,
+      "side": "below",
+      "distance": -34.21,
+      "strength": 70,
+      "headline_th": "ใต้จุดต่ำล่าสุด",
+      "explain_th": "จุดตัดขาดทุนของคนซื้อกองอยู่ใต้จุดต่ำล่าสุด ราคามักกวาดลงไปแตะแล้วเด้งกลับ — รอแท่งปิดยืนยันก่อนตัดสินใจ"
+    },
+    {
+      "id": "stop_hunt-3826",
+      "kind": "stop_hunt",
+      "kind_th": "โซนดักสภาพคล่อง (Stop Hunt)",
+      "low": 3823.11,
+      "high": 3828.94,
+      "mid": 3826.03,
       "side": "above",
-      "distance": 50.84,
+      "distance": 38.51,
       "strength": 70,
       "headline_th": "หลังจุดสูงล่าสุด",
       "explain_th": "จุดตัดขาดทุนของคนเล่นสวนทางกองอยู่เหนือจุดสูงล่าสุด ราคามักกวาดขึ้นมาแตะแล้วกลับลง — อย่าไล่ตามแท่งแรกที่ทะลุ"
+    },
+    {
+      "id": "reversal-3740",
+      "kind": "reversal",
+      "kind_th": "จุดกลับตัวสถาบัน (Reversal Zone)",
+      "low": 3735.0,
+      "high": 3745.0,
+      "mid": 3740.0,
+      "side": "below",
+      "distance": -47.52,
+      "strength": 73,
+      "headline_th": "แนวรับสำคัญด้านล่าง",
+      "explain_th": "ราคามักเด้งแถวนี้ เพราะมีแรงซื้อสะสมหนาแน่น — ถ้าหลุดแล้วปิดใต้โซน ให้ระวังไหลต่อ"
+    },
+    {
+      "id": "reversal-3850",
+      "kind": "reversal",
+      "kind_th": "จุดกลับตัวสถาบัน (Reversal Zone)",
+      "low": 3845.0,
+      "high": 3855.0,
+      "mid": 3850.0,
+      "side": "above",
+      "distance": 62.48,
+      "strength": 100,
+      "headline_th": "แนวต้านสำคัญด้านบน",
+      "explain_th": "ราคามักชะลอและกลับตัวแถวนี้ เพราะมีออเดอร์ฝั่งขายสะสมหนาแน่น — ถ้าราคาปิดทะลุยืนได้ ค่อยเปลี่ยนมุมมอง"
     }
   ],
   "profile": [
     {
-      "price": 3835.0,
-      "intensity": 6,
+      "price": 3910.0,
+      "intensity": 52,
+      "side": "above"
+    },
+    {
+      "price": 3900.0,
+      "intensity": 55,
+      "side": "above"
+    },
+    {
+      "price": 3890.0,
+      "intensity": 39,
+      "side": "above"
+    },
+    {
+      "price": 3880.0,
+      "intensity": 27,
+      "side": "above"
+    },
+    {
+      "price": 3870.0,
+      "intensity": 39,
+      "side": "above"
+    },
+    {
+      "price": 3860.0,
+      "intensity": 72,
+      "side": "above"
+    },
+    {
+      "price": 3850.0,
+      "intensity": 94,
+      "side": "above"
+    },
+    {
+      "price": 3840.0,
+      "intensity": 79,
       "side": "above"
     },
     {
       "price": 3830.0,
-      "intensity": 6,
-      "side": "above"
-    },
-    {
-      "price": 3825.0,
-      "intensity": 15,
+      "intensity": 44,
       "side": "above"
     },
     {
       "price": 3820.0,
-      "intensity": 33,
-      "side": "above"
-    },
-    {
-      "price": 3815.0,
-      "intensity": 59,
+      "intensity": 24,
       "side": "above"
     },
     {
       "price": 3810.0,
-      "intensity": 89,
-      "side": "above"
-    },
-    {
-      "price": 3805.0,
-      "intensity": 100,
+      "intensity": 31,
       "side": "above"
     },
     {
       "price": 3800.0,
-      "intensity": 96,
-      "side": "above"
-    },
-    {
-      "price": 3795.0,
-      "intensity": 81,
+      "intensity": 55,
       "side": "above"
     },
     {
       "price": 3790.0,
-      "intensity": 63,
-      "side": "above"
-    },
-    {
-      "price": 3785.0,
-      "intensity": 57,
-      "side": "above"
-    },
-    {
-      "price": 3780.0,
-      "intensity": 80,
-      "side": "above"
-    },
-    {
-      "price": 3775.0,
-      "intensity": 67,
-      "side": "above"
-    },
-    {
-      "price": 3770.0,
-      "intensity": 42,
+      "intensity": 79,
       "side": "at"
     },
     {
-      "price": 3765.0,
-      "intensity": 47,
+      "price": 3780.0,
+      "intensity": 100,
+      "side": "below"
+    },
+    {
+      "price": 3770.0,
+      "intensity": 63,
       "side": "below"
     },
     {
       "price": 3760.0,
-      "intensity": 55,
-      "side": "below"
-    },
-    {
-      "price": 3755.0,
-      "intensity": 61,
+      "intensity": 59,
       "side": "below"
     },
     {
       "price": 3750.0,
-      "intensity": 68,
-      "side": "below"
-    },
-    {
-      "price": 3745.0,
-      "intensity": 63,
+      "intensity": 79,
       "side": "below"
     },
     {
       "price": 3740.0,
-      "intensity": 48,
-      "side": "below"
-    },
-    {
-      "price": 3735.0,
-      "intensity": 27,
+      "intensity": 85,
       "side": "below"
     },
     {
       "price": 3730.0,
-      "intensity": 14,
-      "side": "below"
-    },
-    {
-      "price": 3725.0,
-      "intensity": 18,
+      "intensity": 65,
       "side": "below"
     },
     {
       "price": 3720.0,
-      "intensity": 18,
-      "side": "below"
-    },
-    {
-      "price": 3715.0,
-      "intensity": 34,
+      "intensity": 38,
       "side": "below"
     },
     {
       "price": 3710.0,
-      "intensity": 49,
+      "intensity": 30,
+      "side": "below"
+    },
+    {
+      "price": 3700.0,
+      "intensity": 36,
+      "side": "below"
+    },
+    {
+      "price": 3690.0,
+      "intensity": 52,
+      "side": "below"
+    },
+    {
+      "price": 3680.0,
+      "intensity": 51,
+      "side": "below"
+    },
+    {
+      "price": 3670.0,
+      "intensity": 47,
+      "side": "below"
+    },
+    {
+      "price": 3660.0,
+      "intensity": 38,
       "side": "below"
     }
   ],
   "magnet": {
-    "price": 3793.6,
-    "distance": 23.03
+    "price": 3816.97,
+    "distance": 29.45
   },
   "pivot_note_th": "ราคาอยู่เหนือจุดเปลี่ยนเกม ตลาดมักแกว่งในกรอบ",
-  "reading_th": "ราคาปัจจุบัน 3770.57 · ด้านบนใกล้สุด 3794 (จุดสมดุลแม่เหล็ก) · ด้านล่างใกล้สุด 3753 (โซนดักสภาพคล่อง)",
+  "reading_th": "ราคาปัจจุบัน 3787.52 · ด้านบนใกล้สุด 3817 (จุดสมดุลแม่เหล็ก) · ด้านล่างใกล้สุด 3766 (จุดเปลี่ยนเกม)",
   "disclaimer_th": "บทวิเคราะห์นี้จัดทำขึ้นเพื่อเป็นข้อมูลประกอบการตัดสินใจเท่านั้น ไม่ใช่คำแนะนำการลงทุน",
   "gold_orderflow": {
-    "updated_at_ict": "2026-12-07T09:30:35+07:00",
+    "updated_at_ict": "2026-12-07T15:12:06+07:00",
     "member_safe": true,
     "venues": [
+      {
+        "id": "binance",
+        "name": "Binance Futures",
+        "symbol": "XAUUSDT",
+        "last": 3791.53,
+        "mark": 3791.52,
+        "index": 3789.18,
+        "change_24h_pct": -0.12,
+        "high_24h": 3829.72,
+        "low_24h": 3756.82,
+        "volume_24h_usd": 1852592796.89,
+        "funding_rate": 2.13e-05,
+        "pos_usd": 443900969.18,
+        "pos_oz": 117077.0
+      },
       {
         "id": "gate",
         "name": "Gate.io Futures",
         "symbol": "XAU_USDT",
-        "last": 3775.26,
-        "mark": 3775.26,
-        "index": 3774.0,
-        "change_24h_pct": -0.46,
+        "last": 3791.53,
+        "mark": 3791.44,
+        "index": 3789.88,
+        "change_24h_pct": -0.1,
         "high_24h": 3829.0,
-        "low_24h": 3758.51,
-        "volume_24h_usd": 180712119.0,
+        "low_24h": 3757.21,
+        "volume_24h_usd": 268652782.0,
         "funding_rate": 0.0,
-        "pos_usd": 180677241.32,
-        "pos_oz": 47858.22
+        "pos_usd": 188000324.85,
+        "pos_oz": 49584.29
+      },
+      {
+        "id": "bybit",
+        "name": "Bybit Linear",
+        "symbol": "XAUUSDT",
+        "last": 3791.73,
+        "mark": 3791.39,
+        "index": 3789.63,
+        "change_24h_pct": -0.12,
+        "high_24h": 3828.45,
+        "low_24h": 3757.24,
+        "volume_24h_usd": 112195531.2,
+        "funding_rate": 0.0,
+        "pos_usd": 100580761.63,
+        "pos_oz": 26528.73
       }
     ],
     "consensus": {
-      "price": 3775.26,
-      "change_24h_pct": -0.46,
-      "high_24h": 3829.0,
-      "low_24h": 3758.51,
-      "total_volume_24h_usd": 180712119.0,
-      "total_pos_usd": 180677241.32,
-      "total_pos_oz": 47858.22,
-      "pos_change_pct": 13.55,
-      "funding_rate_8h": 0.0,
-      "funding_annualized_pct": 0.0,
+      "price": 3791.54,
+      "change_24h_pct": -0.12,
+      "high_24h": 3829.72,
+      "low_24h": 3756.82,
+      "total_volume_24h_usd": 2233441110.09,
+      "total_pos_usd": 732482055.66,
+      "total_pos_oz": 193190.02,
+      "pos_change_pct": 10.21,
+      "funding_rate_8h": 1.8e-05,
+      "funding_annualized_pct": 1.93,
       "gap_vs_spot_usd": null
     },
     "pos_series": [
       {
-        "ts": 1796569200000,
-        "usd": 159115814.8
-      },
-      {
-        "ts": 1796572800000,
-        "usd": 161188520.77
-      },
-      {
-        "ts": 1796576400000,
-        "usd": 161202239.58
-      },
-      {
-        "ts": 1796580000000,
-        "usd": 160163488.98
-      },
-      {
-        "ts": 1796583600000,
-        "usd": 161151876.1
-      },
-      {
-        "ts": 1796587200000,
-        "usd": 161861995.03
-      },
-      {
         "ts": 1796590800000,
-        "usd": 161171882.72
+        "usd": 401970230.02
       },
       {
         "ts": 1796594400000,
-        "usd": 169931070.59
+        "usd": 402249024.19
       },
       {
         "ts": 1796598000000,
-        "usd": 161436983.43
+        "usd": 407511011.01
       },
       {
         "ts": 1796601600000,
-        "usd": 161409818.34
+        "usd": 389515581.8
       },
       {
         "ts": 1796605200000,
-        "usd": 180669493.39
+        "usd": 383869211.79
       },
       {
         "ts": 1796608800000,
-        "usd": 180677241.32
+        "usd": 415311328.56
+      },
+      {
+        "ts": 1796612400000,
+        "usd": 416665613.15
+      },
+      {
+        "ts": 1796616000000,
+        "usd": 426122556.71
+      },
+      {
+        "ts": 1796619600000,
+        "usd": 434063996.1
+      },
+      {
+        "ts": 1796623200000,
+        "usd": 433907827.66
+      },
+      {
+        "ts": 1796626800000,
+        "usd": 435999277.25
+      },
+      {
+        "ts": 1796630400000,
+        "usd": 443013092.69
       }
     ],
     "positioning": {
-      "whale_long_pct": 53.0,
-      "whale_short_pct": 47.0,
-      "whale_ratio": 1.13,
-      "retail_long_pct": 49.9,
-      "retail_short_pct": 50.1,
-      "retail_ratio": 1.0,
+      "whale_long_pct": 56.7,
+      "whale_short_pct": 43.3,
+      "whale_ratio": 1.31,
+      "retail_long_pct": 54.7,
+      "retail_short_pct": 45.3,
+      "retail_ratio": 1.21,
       "divergence_th": "สัดส่วนรายใหญ่และรายย่อยเคลื่อนไหวไปในทิศทางใกล้เคียงกัน"
     },
     "taker_flow": {
-      "latest_ratio": 3.489,
-      "buy_pct": 77.7,
-      "sell_pct": 22.3,
+      "latest_ratio": 1.131,
+      "buy_pct": 53.1,
+      "sell_pct": 46.9,
       "net_delta_label_th": "แรงเคาะซื้อนำ (Aggressive Buyers)",
       "series": [
         {
-          "ts": 1796569200000,
-          "buy_vol": 3654335.0,
-          "sell_vol": 2726490.0,
-          "ratio": 1.34
-        },
-        {
-          "ts": 1796572800000,
-          "buy_vol": 3327923.0,
-          "sell_vol": 5666821.0,
-          "ratio": 0.587
-        },
-        {
-          "ts": 1796576400000,
-          "buy_vol": 3166276.0,
-          "sell_vol": 3178197.0,
-          "ratio": 0.996
-        },
-        {
-          "ts": 1796580000000,
-          "buy_vol": 6939452.0,
-          "sell_vol": 4318755.0,
-          "ratio": 1.607
-        },
-        {
-          "ts": 1796583600000,
-          "buy_vol": 4620646.0,
-          "sell_vol": 2446066.0,
-          "ratio": 1.889
-        },
-        {
           "ts": 1796587200000,
-          "buy_vol": 3965867.0,
-          "sell_vol": 8615709.0,
-          "ratio": 0.46
+          "buy_vol": 4961.45,
+          "sell_vol": 6139.15,
+          "ratio": 0.808
         },
         {
           "ts": 1796590800000,
-          "buy_vol": 6876781.0,
-          "sell_vol": 5529650.0,
-          "ratio": 1.244
+          "buy_vol": 2702.68,
+          "sell_vol": 2308.58,
+          "ratio": 1.171
         },
         {
           "ts": 1796594400000,
-          "buy_vol": 12591932.0,
-          "sell_vol": 14020827.0,
-          "ratio": 0.898
+          "buy_vol": 4604.46,
+          "sell_vol": 4582.81,
+          "ratio": 1.005
         },
         {
           "ts": 1796598000000,
-          "buy_vol": 31440287.0,
-          "sell_vol": 43699809.0,
-          "ratio": 0.719
+          "buy_vol": 35306.88,
+          "sell_vol": 35877.8,
+          "ratio": 0.984
         },
         {
           "ts": 1796601600000,
-          "buy_vol": 24372201.0,
-          "sell_vol": 27643115.0,
-          "ratio": 0.882
+          "buy_vol": 20672.61,
+          "sell_vol": 26072.47,
+          "ratio": 0.793
         },
         {
           "ts": 1796605200000,
-          "buy_vol": 86733777.0,
-          "sell_vol": 78375794.0,
-          "ratio": 1.107
+          "buy_vol": 46955.02,
+          "sell_vol": 68302.16,
+          "ratio": 0.688
         },
         {
           "ts": 1796608800000,
-          "buy_vol": 184561.0,
-          "sell_vol": 52901.0,
-          "ratio": 3.489
+          "buy_vol": 22543.82,
+          "sell_vol": 22123.06,
+          "ratio": 1.019
+        },
+        {
+          "ts": 1796612400000,
+          "buy_vol": 14406.9,
+          "sell_vol": 18539.79,
+          "ratio": 0.777
+        },
+        {
+          "ts": 1796616000000,
+          "buy_vol": 9838.82,
+          "sell_vol": 11844.86,
+          "ratio": 0.831
+        },
+        {
+          "ts": 1796619600000,
+          "buy_vol": 15624.45,
+          "sell_vol": 15128.62,
+          "ratio": 1.033
+        },
+        {
+          "ts": 1796623200000,
+          "buy_vol": 11556.92,
+          "sell_vol": 10381.49,
+          "ratio": 1.113
+        },
+        {
+          "ts": 1796626800000,
+          "buy_vol": 8176.7,
+          "sell_vol": 7230.15,
+          "ratio": 1.131
         }
       ]
     },
     "liquidations_24h": {
-      "long_usd": 16605.78,
-      "short_usd": 72760.8,
-      "total_usd": 89366.58,
+      "long_usd": 16593.26,
+      "short_usd": 100556.29,
+      "total_usd": 117149.55,
       "dominant_side": "short"
     },
     "flow_regime": {
-      "code": "new_shorts",
-      "label_th": "แรงขายใหม่กดลง (New Shorts)",
-      "detail_th": "ราคาปรับลงพร้อมสัญญาคงค้างเพิ่ม สะท้อนแรงเปิดฝั่งขายใหม่เข้ากดดันตลาด"
+      "code": "balanced",
+      "label_th": "สะสมกำลังสมดุล (Balanced)",
+      "detail_th": "ราคาและปริมาณสัญญาคงค้างเคลื่อนไหวในกรอบแคบ ยังไม่เห็นการเร่งเปิดสถานะฝ่ายเดียวชัดเจน"
     },
     "crowding": {
       "level": "normal",
       "label_th": "ค่า Funding สมดุล (ตลาดไม่เอียงสุดขีด)"
     },
-    "verdict_th": "ทองคำ 24/7 เคลื่อนไหวในโหมดแรงขายใหม่กดลง (New Shorts) (สัญญาคงค้างรวม $180.7M, เปลี่ยน +13.55%) โดยแรงเคาะซื้อนำ (Aggressive Buyers) (78%/22%) และฝั่งขายถูกบังคับปิดเด่นกว่า ($73K เทียบฝั่งซื้อ $17K) — ค่า Funding สมดุล (ตลาดไม่เอียงสุดขีด)"
+    "verdict_th": "ทองคำ 24/7 เคลื่อนไหวในโหมดสะสมกำลังสมดุล (Balanced) (สัญญาคงค้างรวม $732.5M, เปลี่ยน +10.21%) โดยแรงเคาะซื้อนำ (Aggressive Buyers) (53%/47%) และฝั่งขายถูกบังคับปิดเด่นกว่า ($101K เทียบฝั่งซื้อ $17K) — ค่า Funding สมดุล (ตลาดไม่เอียงสุดขีด)"
   }
 }

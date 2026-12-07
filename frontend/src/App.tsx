@@ -182,7 +182,7 @@ function Shell() {
 
           {page === 'market' && (
             <div className="legacy-page">
-              <MarketComparePage symbol={symbol} termData={termData} isAdmin={isAdmin} initialTab={marketTab} persona={persona} thaiGoldCtx={thaiGoldCtx} />
+              <MarketComparePage symbol={symbol} termData={termData} isAdmin={isAdmin} initialTab={marketTab} persona={persona} thaiGoldCtx={thaiGoldCtx} goldFlow={goldFlow} />
             </div>
           )}
 

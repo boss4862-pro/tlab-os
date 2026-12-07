@@ -294,3 +294,29 @@ def test_api_morning_intel_returns_consistent_bias(api):
     if body.get("has_morning_brief"):
         assert body["bias_up_pct"] + body["bias_down_pct"] == 100
         assert body["bull_pct"] == body["bias_up_pct"]
+
+
+def test_tmgm_unblocked_while_forbidden_phrases_stay_blocked():
+    from scripts.sync_tlab_feeds import find_blocked_wording
+
+    assert find_blocked_wording("บอส Account Manager ของ TMGM #TMGM") is None
+    assert find_blocked_wording("บริการดูแลพอร์ตทองคำ") is not None
+    assert find_blocked_wording("ทัก @tradelikeaboss") is not None
+    assert find_blocked_wording("CME Call Wall") is not None
+
+
+def test_video_briefs_feed_is_view_only_and_7_day_capped():
+    p = ROOT / "frontend" / "public" / "video_briefs.json"
+    if not p.exists():
+        pytest.skip("video_briefs.json not generated yet")
+    data = json.loads(p.read_text(encoding="utf-8"))
+    assert data.get("view_only") is True
+    assert data.get("allow_download") is False
+    items = data.get("items") or []
+    assert 1 <= len(items) <= 7
+    raw = json.dumps(data, ensure_ascii=False).lower()
+    assert ".mp4" not in raw
+    assert "drive.google.com" not in raw
+    for it in items:
+        assert str(it.get("fb_url", "")).startswith("https://www.facebook.com/")
+        assert str(it.get("embed_url", "")).startswith("https://www.facebook.com/plugins/video.php?")

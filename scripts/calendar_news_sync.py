@@ -749,7 +749,7 @@ def _summarize_with_gemini(title_raw: str, raw_paras: list[str], source: str, ca
         return None
     excerpt = "\n\n".join(raw_paras[:5])[:2400]
     prompt = (
-        "คุณคือบรรณาธิการข่าวการเงินและทองคำของ Trade Like a Boss เขียนสรุปข่าวภาษาไทยที่สุขุม ลุ่มลึก อ่านง่าย ไม่มีอีโมจิ ไม่ขายฝัน และห้ามใส่คำว่า CME, OI, Open Interest, GEX, Max Pain, TMGM\n"
+        "คุณคือบรรณาธิการข่าวการเงินและทองคำของ Trade Like a Boss เขียนสรุปข่าวภาษาไทยที่สุขุม ลุ่มลึก อ่านง่าย ไม่มีอีโมจิ ไม่ขายฝัน และห้ามใส่คำว่า CME, OI, Open Interest, GEX, Max Pain, ดูแลพอร์ต\n"
         f"แหล่งข่าว: {source} | หมวด: {category} | ทิศทางทองเบื้องต้น: {impact} | ภาษาต้นฉบับ: {lang}\n"
         f"พาดหัวต้นฉบับ: {title_raw}\n"
         f"เนื้อหาต้นฉบับ:\n{excerpt}\n\n"

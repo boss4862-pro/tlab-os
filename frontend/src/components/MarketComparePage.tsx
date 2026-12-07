@@ -8,8 +8,11 @@ import { EconomicCalendar } from '../v8/EconomicCalendar';
 import { NewsReaderModal, NewsWire, useNewsWire, agoTh } from '../v8/NewsWire';
 import { PastMacroCard } from '../v8/PastMacroCard';
 import { EditorialTeam } from '../v8/EditorialTeam';
+import { DailyAnalysisReader } from '../v8/DailyAnalysisReader';
+import { DailyVideoBriefs } from '../v8/DailyVideoBriefs';
 import { sanitizeForMembers } from '../memberSafe';
 import type { Persona } from '../v7/prefs';
+import type { GoldFlowState } from '../v8/lib/goldFlow';
 import { annotateThaiText, fmtThb, type ThaiGoldCtx } from '../v8/lib/thaiGold';
 
 function formatCountdownTh(mins?: number | null): string {
@@ -765,7 +768,7 @@ const MarketInsights: React.FC<Props & { view: 'compare' | 'macro' | 'both' }> =
 
 
 /** Calendar first (loads at once); the heavier 4-market and central-bank views load only when opened. */
-export type MarketTab = 'overview' | 'news' | 'insights' | 'calendar' | 'compare' | 'editorial';
+export type MarketTab = 'overview' | 'news' | 'insights' | 'videos' | 'calendar' | 'compare' | 'editorial';
 
 const MarketOverviewTab: React.FC<{
   termData?: any;
@@ -839,6 +842,8 @@ const MarketOverviewTab: React.FC<{
 
       <PastMacroCard termData={termData} limit={5} onOpenCalendar={() => onSwitch('calendar')} />
 
+      <DailyVideoBriefs termData={termData} isAdmin={isAdmin} compact />
+
       <NewsWire isAdmin={isAdmin} mode="compact" limit={5} persona={persona} thaiGoldCtx={thaiGoldCtx} />
 
       {readerIdx !== null && items[readerIdx] && (
@@ -856,72 +861,24 @@ const MarketOverviewTab: React.FC<{
   );
 };
 
-const MarketInsightsTab: React.FC<{ termData?: any; isAdmin?: boolean; persona?: Persona; thaiGoldCtx?: ThaiGoldCtx }> = ({ termData, isAdmin = false, persona = 'thai', thaiGoldCtx }) => {
-  const intel = termData?.morning_intel;
-  const sessions = termData?.active_plan_chain?.sessions || intel?.plan_chain?.sessions || {};
-  const clean = (s: string) => (isAdmin ? s : sanitizeForMembers(s));
-
-  const roundDefs = [
-    { key: 'morning', label: 'รอบเช้า · Asia / Thai Open', fallback: intel?.headline_hook || intel?.summary_th },
-    { key: 'london', label: 'รอบบ่าย · London Session', fallback: null },
-    { key: 'postnews', label: 'รอบค่ำ · NY / หลังข่าวแรง', fallback: null },
-  ];
-
+const MarketInsightsTab: React.FC<{ termData?: any; isAdmin?: boolean; persona?: Persona; thaiGoldCtx?: ThaiGoldCtx; goldFlow?: GoldFlowState }> = ({ termData, isAdmin = false, persona = 'thai', thaiGoldCtx, goldFlow }) => {
   return (
     <div className="v8-page">
-      <section className="v8-card">
-        <div className="v8-card-head">
-          <div>
-            <span className="v8-eyebrow">TLaB 3-Round Daily Gold Briefings</span>
-            <h3>บทวิเคราะห์เจาะลึกทองคำ 3 รอบประจำวัน</h3>
-            <p>สรุปมุมมองโครงสร้างราคา มหภาค และจุดเปลี่ยนหน้าเล่นจากทีม Trade Like a Boss</p>
-          </div>
-          <div className="v8-row">
-            {persona === 'thai' && thaiGoldCtx?.ready && (
-              <span className="v8-badge">ราคาทองไทยอ้างอิงโบรค {fmtThb(thaiGoldCtx.anchorBuy)}/{fmtThb(thaiGoldCtx.anchorSell)}</span>
-            )}
-            {intel?.date_ict && <span className="v8-badge gold">อัปเดต {intel.date_ict}</span>}
-          </div>
-        </div>
-        <div className="ins-rounds">
-          {roundDefs.map((rd) => {
-            const node = sessions?.[rd.key];
-            const headline = node?.headline_hook || node?.headline || node?.bias_summary || rd.fallback;
-            const bias = node?.bias || (rd.key === 'morning' ? intel?.bias : null);
-            const planNote = node?.summary_th || node?.action_note || (rd.key === 'morning' ? intel?.trader_trap : null);
-            return (
-              <article key={rd.key} className="ins-round">
-                <div className="ins-round-head">
-                  <h4>{rd.label}</h4>
-                  {bias && <span className="v8-badge gold">{String(bias)}</span>}
-                </div>
-                {headline ? (
-                  <>
-                    <p style={{ color: 'var(--fg)', fontWeight: 500 }}>{annotateThaiText(clean(String(headline)), persona, thaiGoldCtx)}</p>
-                    {planNote && <p>{annotateThaiText(clean(String(planNote)), persona, thaiGoldCtx)}</p>}
-                  </>
-                ) : (
-                  <p className="v8-muted">รอรอบวิเคราะห์อัปเดตเมื่อถึงช่วงเวลานี้ (อัปเดตอัตโนมัติผ่าน Supabase Realtime)</p>
-                )}
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
+      <DailyAnalysisReader termData={termData} persona={persona} thaiGoldCtx={thaiGoldCtx} goldFlow={goldFlow} isAdmin={isAdmin} />
       <PastMacroCard termData={termData} compact />
       <NewsWire isAdmin={isAdmin} mode="insights" persona={persona} thaiGoldCtx={thaiGoldCtx} />
     </div>
   );
 };
 
-export const MarketComparePage: React.FC<Props & { initialTab?: MarketTab; persona?: Persona; thaiGoldCtx?: ThaiGoldCtx }> = ({
+export const MarketComparePage: React.FC<Props & { initialTab?: MarketTab; persona?: Persona; thaiGoldCtx?: ThaiGoldCtx; goldFlow?: GoldFlowState }> = ({
   symbol,
   termData,
   isAdmin = false,
   initialTab,
   persona = 'thai',
   thaiGoldCtx,
+  goldFlow,
 }) => {
   const [tab, setTab] = useState<MarketTab>(initialTab || 'calendar');
 
@@ -933,6 +890,7 @@ export const MarketComparePage: React.FC<Props & { initialTab?: MarketTab; perso
     { id: 'overview', label: 'ภาพรวมตลาด' },
     { id: 'news', label: 'ข่าวตลาด' },
     { id: 'insights', label: 'เจาะลึกตลาด' },
+    { id: 'videos', label: 'คลิปข่าว 7 วัน' },
     { id: 'calendar', label: 'ปฏิทินเศรษฐกิจ' },
     { id: 'compare', label: 'เปรียบเทียบ & COT' },
     { id: 'editorial', label: 'ทีมงาน & บรรณาธิการ' },
@@ -944,7 +902,7 @@ export const MarketComparePage: React.FC<Props & { initialTab?: MarketTab; perso
         <div>
           <span className="v8-eyebrow">News &amp; Analysis Hub</span>
           <h1>ข่าวสารและบทวิเคราะห์ตลาดทองคำ</h1>
-          <p>ปฏิทินเศรษฐกิจพร้อมตัวเลขจริงย้อนหลัง ข่าวตลาดโลกแปลไทย บทวิเคราะห์ 3 รอบ และรายงาน CFTC COT</p>
+          <p>ปฏิทินเศรษฐกิจพร้อมตัวเลขจริงย้อนหลัง ข่าวตลาดโลกแปลไทย บทวิเคราะห์ 3 ระดับ คลิปเล่าข่าว 7 วัน และรายงาน CFTC COT</p>
         </div>
       </header>
 
@@ -965,7 +923,8 @@ export const MarketComparePage: React.FC<Props & { initialTab?: MarketTab; perso
 
       {tab === 'overview' && <MarketOverviewTab termData={termData} isAdmin={isAdmin} persona={persona} thaiGoldCtx={thaiGoldCtx} onSwitch={setTab} />}
       {tab === 'news' && <NewsWire isAdmin={isAdmin} mode="full" persona={persona} thaiGoldCtx={thaiGoldCtx} />}
-      {tab === 'insights' && <MarketInsightsTab termData={termData} isAdmin={isAdmin} persona={persona} thaiGoldCtx={thaiGoldCtx} />}
+      {tab === 'insights' && <MarketInsightsTab termData={termData} isAdmin={isAdmin} persona={persona} thaiGoldCtx={thaiGoldCtx} goldFlow={goldFlow} />}
+      {tab === 'videos' && <DailyVideoBriefs termData={termData} isAdmin={isAdmin} />}
       {tab === 'calendar' && <EconomicCalendar isAdmin={isAdmin} termData={termData} showNews persona={persona} thaiGoldCtx={thaiGoldCtx} />}
       {tab === 'compare' && (
         <div className="v8-page">

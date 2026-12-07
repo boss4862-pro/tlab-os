@@ -10,7 +10,6 @@ const BLOCKED: RegExp[] = [
   new RegExp(w('\\bgamma\\s+', '(?:exposure|flip)\\b'), 'i'),
   new RegExp(w('\\b(?:call|put)[\\s_]+', '(?:wall|oi|strike)'), 'i'),
   new RegExp(w('\\bmax[\\s_]+', 'pain\\b'), 'i'),
-  new RegExp(w('TM', 'GM'), 'i'),
   new RegExp(w('ดูแล', 'พอร์ต')),
   new RegExp(w('เปิด', 'พอร์ต')),
   new RegExp(w('@trade', 'likeaboss'), 'i'),

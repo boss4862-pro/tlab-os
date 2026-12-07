@@ -53,12 +53,12 @@ export const EditorialTeam: React.FC = () => {
           <div className="v8-card-head">
             <div>
               <h3><Users size={15} className="v8-gold" style={{ verticalAlign: -2, marginRight: 6 }} />หัวหน้าทีมวิจัย — บอส (Trade Like a Boss)</h3>
-              <p>ผู้ก่อตั้งเพจ Trade Like a Boss · อดีต Market Maker ตลาดทองคำแท่งไทย</p>
+              <p>ผู้ก่อตั้งเพจ Trade Like a Boss · Account Manager ของ TMGM · อดีต Market Maker ตลาดทองคำแท่งไทย</p>
             </div>
           </div>
           <p className="ed-body">
-            ประสบการณ์ตรงจากการทำงานฝั่งดูแลสภาพคล่อง (Market Maker) ของธุรกิจทองคำแท่งไทย ควบคู่กับการเทรดทองคำ Spot (XAU/USD)
-            และสัญญาซื้อขายล่วงหน้า ทำให้นำมุมมองของทั้งฝั่งราคาตลาดโลกและกลไกราคาทองไทย 96.5% มาผสานเข้ากับระบบบริหารความเสี่ยงที่เป็นรูปธรรม
+            ประสบการณ์ตรงจากการทำงานฝั่งดูแลสภาพคล่อง (Market Maker) ของธุรกิจทองคำแท่งไทย ควบคู่กับบทบาท Account Manager ของ TMGM
+            และการเทรดทองคำ Spot (XAU/USD) และสัญญาซื้อขายล่วงหน้า ทำให้นำมุมมองของทั้งฝั่งราคาตลาดโลกและกลไกราคาทองไทย 96.5% มาผสานเข้ากับระบบบริหารความเสี่ยงที่เป็นรูปธรรม (#TMGM)
           </p>
           <div className="ed-bullets">
             <div><CheckCircle2 size={14} className="v8-gold" /><span>เน้นแผนเทรดสองฝั่งที่มีจุดยอมแพ้ (Invalidation) และ R:R ชัดเจน</span></div>

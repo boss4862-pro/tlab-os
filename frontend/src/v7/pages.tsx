@@ -13,8 +13,10 @@ import { BiasMeter, LineCta, NextNews, PriceHeadline } from './components/Cards'
 import { PastMacroCard } from '../v8/PastMacroCard';
 import { ThaiBrokerBoard } from '../v8/ThaiBrokerBoard';
 import { GoldOrderFlowPanel, GoldOrderFlowStrip } from '../v8/GoldOrderFlow';
+import { DailyAnalysisReader } from '../v8/DailyAnalysisReader';
+import { DailyVideoBriefs } from '../v8/DailyVideoBriefs';
 import type { GoldFlowState } from '../v8/lib/goldFlow';
-import { annotateThaiText, fmtThb, type ThaiGoldCtx } from '../v8/lib/thaiGold';
+import { fmtThb, type ThaiGoldCtx } from '../v8/lib/thaiGold';
 
 interface PageProps {
   persona: Persona;
@@ -73,8 +75,10 @@ export const HomePage: React.FC<PageProps> = ({ persona, termData, loading, quot
           </div>
         </div>
         {goldFlow && <GoldOrderFlowStrip flow={goldFlow} persona="thai" thaiGoldCtx={thaiGoldCtx} onOpenMap={() => onNavigate('map')} />}
+        <DailyVideoBriefs termData={termData} compact />
         <PastMacroCard termData={termData} compact onOpenCalendar={() => onNavigate('market')} />
         <div className="quick-grid">
+          <QuickLink label="บทวิเคราะห์ 3 ระดับ & 3 กลยุทธ์" sub="สรุปสั้น · Scalp/Breakout/Sniper · ฉบับเต็มอ่านง่าย" onClick={() => onNavigate('plan')} />
           <QuickLink label="ดูราคาแฟร์ + จำลองพอร์ต" sub="ใส่จำนวนบาททองและต้นทุนของคุณ" onClick={() => onNavigate('thai')} />
           <QuickLink label="จำลองข่าวช็อกตลาด" sub="ถ้าดอลลาร์/บาท/ทองโลกขยับ ทองไทยไปไหน" onClick={() => onNavigate('lab')} />
         </div>
@@ -98,6 +102,7 @@ export const HomePage: React.FC<PageProps> = ({ persona, termData, loading, quot
         </div>
       </div>
       {goldFlow && <GoldOrderFlowStrip flow={goldFlow} persona="xau" thaiGoldCtx={thaiGoldCtx} onOpenMap={() => onNavigate('map')} />}
+      <DailyVideoBriefs termData={termData} compact />
       <PastMacroCard termData={termData} compact onOpenCalendar={() => onNavigate('market')} />
       <SmartMoney compact />
       <div className="quick-grid">
@@ -129,42 +134,7 @@ export const PlanPage: React.FC<PageProps> = ({ persona, termData, loading, quot
         </div>
       )}
       <PlanRadar intel={m.intel} price={m.price} persona={persona} thaiGoldCtx={thaiGoldCtx} loading={loading} />
-      {(() => {
-        const sessions = termData?.active_plan_chain?.sessions || m.intel?.plan_chain?.sessions || {};
-        const rounds = [
-          { k: 'morning', label: 'รอบเช้า · Asia / Thai Open' },
-          { k: 'london', label: 'รอบลอนดอน · London Open' },
-          { k: 'postnews', label: 'รอบหลังข่าว · New York' },
-        ].filter((r) => sessions?.[r.k]);
-        if (!rounds.length) return null;
-        return (
-          <section className="v8-card">
-            <div className="v8-card-head">
-              <div>
-                <span className="v8-eyebrow">3-Round Daily Briefings</span>
-                <h3>สรุปแผน 3 รอบประจำวัน{plain ? ' (แปลงเป็นบาททองไทย)' : ''}</h3>
-              </div>
-            </div>
-            <div className="ins-rounds">
-              {rounds.map((r) => {
-                const node = sessions[r.k];
-                const txt = String(node?.headline_hook || node?.headline || node?.summary_th || '');
-                const note = String(node?.action_note || node?.trader_trap || '');
-                return (
-                  <article key={r.k} className="ins-round">
-                    <div className="ins-round-head">
-                      <h4>{r.label}</h4>
-                      {node?.bias && <span className="v8-badge gold">{String(node.bias)}</span>}
-                    </div>
-                    {txt && <p style={{ color: 'var(--fg)', fontWeight: 500 }}>{annotateThaiText(txt, persona, thaiGoldCtx)}</p>}
-                    {note && <p>{annotateThaiText(note, persona, thaiGoldCtx)}</p>}
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-        );
-      })()}
+      <DailyAnalysisReader termData={termData} persona={persona} thaiGoldCtx={thaiGoldCtx} goldFlow={goldFlow} />
       <div className="grid-2-v7">
         <BiasMeter intel={m.intel} plain={plain} />
         <section className="v7-card">

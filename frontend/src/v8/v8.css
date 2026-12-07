@@ -1002,3 +1002,679 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
   }
 }
+
+/* ==========================================================================
+   DailyAnalysisReader (3-Level Reader: Summary · 3 Strategies · Easy Full)
+   ========================================================================== */
+.dar-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dar-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.dar-head h2 {
+  margin: 6px 0 0;
+  font-size: 20px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.dar-sessions {
+  flex-shrink: 0;
+}
+.dar-sessions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dar-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.dar-mode-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--fg-2);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+.dar-mode-btn:hover {
+  border-color: var(--gold-line);
+  color: var(--fg);
+}
+.dar-mode-btn.on {
+  background: var(--gold-soft);
+  border-color: var(--gold-line);
+  color: var(--fg);
+}
+.dar-mode-btn.on svg {
+  color: var(--gold);
+}
+.dar-mode-btn span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.dar-mode-btn b {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.dar-mode-btn small {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dar-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dar-headline-box {
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dar-headline-box h3 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.48;
+  color: var(--fg);
+}
+.dar-headline-box .up,
+.dar-body .up {
+  color: var(--up, #22c55e);
+}
+.dar-headline-box .down,
+.dar-body .down {
+  color: var(--down, #ef4444);
+}
+
+.dar-mood-bar {
+  display: flex;
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.dar-mood-bar .up {
+  background: linear-gradient(90deg, #16a34a, #22c55e);
+}
+.dar-mood-bar .down {
+  background: linear-gradient(90deg, #ef4444, #dc2626);
+}
+
+.dar-bullets {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 14px;
+  line-height: 1.68;
+  color: var(--fg-2);
+}
+.dar-thai-note {
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-line);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--fg);
+}
+
+.dar-fusion-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.dar-fuse-box {
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.dar-fuse-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: none;
+}
+.dar-fuse-box b {
+  font-size: 14px;
+  color: var(--fg);
+  line-height: 1.4;
+}
+.dar-fuse-box p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--fg-2);
+}
+
+.dar-news-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.dar-news-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dar-news-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+.dar-news-row:hover {
+  border-color: var(--gold-line);
+}
+.dar-news-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Mode 2: Risk Budget + 3 Dynamic Strategies */
+.dar-risk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--gold-soft) 0%, var(--surface-2) 100%);
+  border: 1px solid var(--gold-line);
+  flex-wrap: wrap;
+}
+.dar-risk-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.dar-risk-left svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.dar-risk-left b {
+  display: block;
+  font-size: 13.5px;
+  color: var(--fg);
+  margin-bottom: 3px;
+}
+.dar-risk-left p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--fg-2);
+}
+
+.dar-strat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.dar-strat-card {
+  padding: 15px 16px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.dar-strat-card h4 {
+  margin: 2px 0 0;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--fg);
+}
+.dar-levels {
+  margin: 2px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.dar-levels > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 5px;
+  border-bottom: 1px dashed var(--border);
+}
+.dar-levels > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.dar-levels dt {
+  font-size: 11px;
+  color: var(--muted);
+}
+.dar-levels dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fg);
+  line-height: 1.4;
+  word-break: break-word;
+}
+.dar-alt-sw {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--gold-line);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--fg-2);
+}
+.dar-strat-rule {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12.5px;
+  line-height: 1.62;
+  color: var(--fg-2);
+  flex: 1;
+}
+.dar-strat-rule svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.dar-strat-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+}
+.dar-warn-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 14px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--fg-2);
+}
+.dar-warn-strip svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Mode 3: Full Easy-Thai Report */
+.dar-full-report {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 78ch;
+}
+.dar-report-sec {
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dar-report-sec h4 {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.45;
+  color: var(--gold);
+}
+.dar-report-sec p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--fg-2);
+  white-space: pre-line;
+  word-break: break-word;
+}
+.dar-report-foot {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--fg-2);
+}
+
+/* ==========================================================================
+   DailyVideoBriefs (7-Day View-Only Facebook Video Hub)
+   ========================================================================== */
+.vb-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.vb-featured {
+  display: grid;
+  grid-template-columns: minmax(220px, 270px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+.vb-compact .vb-featured {
+  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+}
+
+.vb-stage {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--gold-line);
+  background: linear-gradient(155deg, rgba(196, 152, 62, 0.16) 0%, var(--surface-2) 55%, var(--surface) 100%);
+  aspect-ratio: 9 / 14;
+  max-height: 410px;
+  width: 100%;
+  display: flex;
+}
+.vb-stage.dir-up {
+  background: linear-gradient(155deg, rgba(34, 197, 94, 0.16) 0%, var(--surface-2) 52%, var(--surface) 100%);
+}
+.vb-stage.dir-down {
+  background: linear-gradient(155deg, rgba(239, 68, 68, 0.16) 0%, var(--surface-2) 52%, var(--surface) 100%);
+}
+
+.vb-iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: #000;
+}
+
+.vb-poster {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 14px;
+  background: transparent;
+  color: var(--fg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  text-align: left;
+  cursor: pointer;
+}
+.vb-poster-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.vb-date-chip,
+.vb-dur-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--fg);
+}
+.vb-poster-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: auto 0;
+}
+.vb-play-circle {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gold);
+  color: #111;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  transition: transform 0.16s ease;
+}
+.vb-poster:hover .vb-play-circle {
+  transform: scale(1.07);
+}
+.vb-play-hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-2);
+}
+.vb-poster-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.vb-kind-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--gold);
+  text-transform: uppercase;
+}
+.vb-poster-title {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--fg);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.vb-info {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  justify-content: center;
+  min-width: 0;
+}
+.vb-title {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.42;
+  color: var(--fg);
+}
+.vb-summary {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.72;
+  color: var(--fg-2);
+}
+.vb-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vb-tag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.vb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 2px;
+}
+.vb-viewonly-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.vb-viewonly-note svg {
+  flex-shrink: 0;
+}
+
+.vb-strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fg-2);
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.vb-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(150px, 1fr));
+  gap: 9px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+.vb-chip-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.vb-chip-card:hover {
+  border-color: var(--gold-line);
+}
+.vb-chip-card.on {
+  background: var(--gold-soft);
+  border-color: var(--gold-line);
+}
+.vb-chip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.vb-chip-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.vb-chip-kind {
+  font-size: 10.5px;
+  color: var(--gold);
+  margin-top: auto;
+}
+
+@media (max-width: 1080px) {
+  .dar-strat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .dar-modes {
+    grid-template-columns: 1fr;
+  }
+  .dar-fusion-grid {
+    grid-template-columns: 1fr;
+  }
+  .dar-strat-grid {
+    grid-template-columns: 1fr;
+  }
+  .dar-news-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .dar-news-row > span:last-child {
+    grid-column: 1 / -1;
+  }
+  .dar-news-title {
+    white-space: normal;
+  }
+  .vb-featured,
+  .vb-compact .vb-featured {
+    grid-template-columns: 1fr;
+  }
+  .vb-stage {
+    max-width: 280px;
+    margin: 0 auto;
+    max-height: 360px;
+  }
+  .vb-strip {
+    grid-template-columns: repeat(7, 175px);
+  }
+}

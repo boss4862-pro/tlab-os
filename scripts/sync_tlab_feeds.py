@@ -38,6 +38,7 @@ OUT_MARKET_STATE = PUBLIC_DIR / "market_state.json"
 OUT_HISTORY = PUBLIC_DIR / "history" / "daily_history.json"
 OUT_CALENDAR = PUBLIC_DIR / "calendar.json"
 OUT_NEWS_WIRE = PUBLIC_DIR / "news_wire.json"
+OUT_VIDEO_BRIEFS = PUBLIC_DIR / "video_briefs.json"
 THAI_TZ = timezone(timedelta(hours=7))
 
 MORNING_ANALYSIS_CANDIDATES = [
@@ -82,10 +83,15 @@ def _parse_num(val: Any) -> float:
         return 0.0
 
 
-def _strip_internal_tags(text: str) -> str:
+def _strip_internal_tags(text: str, preserve_newlines: bool = False) -> str:
     if not text:
         return ""
     cleaned = re.sub(r"\[EA_DIRECTIVE\][\s\S]*?\[/EA_DIRECTIVE\]", "", text, flags=re.IGNORECASE)
+    if preserve_newlines:
+        cleaned = cleaned.replace("\r\n", "\n")
+        cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+        cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+        return cleaned.strip()
     return re.sub(r"\s{2,}", " ", cleaned).strip()
 
 
@@ -641,10 +647,10 @@ def _fetch_thai_gold_live() -> dict[str, Any]:
     return {}
 
 
-def _sanitize_public_text(text: str) -> str:
+def _sanitize_public_text(text: str, preserve_newlines: bool = False) -> str:
     if not text:
         return ""
-    s = _strip_internal_tags(text)
+    s = _strip_internal_tags(text, preserve_newlines=preserve_newlines)
     replacements = [
         (r"\bCall\s+Wall\b", "โซนต้านสถาบัน"),
         (r"\bPut\s+Wall\b", "โซนรับสถาบัน"),
@@ -655,7 +661,6 @@ def _sanitize_public_text(text: str) -> str:
         (r"Put\s*/\s*Call\s+Ratio", "สัดส่วนแรงป้องกันความเสี่ยง"),
         (r"กำแพง\s*OI", "โซนสภาพคล่อง"),
         (r"ดูแลพอร์ต", "ดูแลบัญชี"),
-        (r"\bTMGM\b", "โบรกเกอร์ชั้นนำ"),
     ]
     for pat, rep in replacements:
         s = re.sub(pat, rep, s, flags=re.IGNORECASE)
@@ -1103,27 +1108,68 @@ def build_unified_market_state(
 
     def _safe_plan_node(raw_node: dict[str, Any], sess: str) -> dict[str, Any]:
         ana = raw_node.get("analysis") if isinstance(raw_node.get("analysis"), dict) else raw_node
+        mr_v4 = ana.get("marketRegimeV4") if isinstance(ana.get("marketRegimeV4"), dict) else {}
+        metrics = mr_v4.get("metrics") if isinstance(mr_v4.get("metrics"), dict) else {}
+        guard = ana.get("regimeGuard") if isinstance(ana.get("regimeGuard"), dict) else {}
+        post_content = ana.get("postContent") or ana.get("post_content") or ""
+        if not post_content:
+            sp = SESSION_HANDOFF_PATHS.get(sess)
+            if sp and sp.exists():
+                try:
+                    sdoc = json.loads(sp.read_text(encoding="utf-8-sig"))
+                    s_date = sdoc.get("dateICT") or (sdoc.get("snapshot") or {}).get("dateICT")
+                    if s_date == date_ict:
+                        s_ana = sdoc.get("analysis") if isinstance(sdoc.get("analysis"), dict) else sdoc
+                        post_content = s_ana.get("postContent") or s_ana.get("post_content") or ""
+                except Exception:
+                    pass
+        clean_switches = [
+            {
+                "condition": sw.get("condition"),
+                "trigger": sw.get("trigger"),
+                "newSide": sw.get("newSide"),
+                "cancelSide": sw.get("cancelSide"),
+                "zoneLow": sw.get("zoneLow"),
+                "zoneHigh": sw.get("zoneHigh"),
+                "sl": sw.get("sl"),
+                "tps": sw.get("tps") or [],
+                "be": sw.get("be"),
+                "confirmMode": sw.get("confirmMode"),
+            }
+            for sw in (ana.get("switches") or [])
+            if isinstance(sw, dict)
+        ]
+        raw_strategies = ana.get("strategies") if isinstance(ana.get("strategies"), dict) else None
         return {
             "session": sess,
             "updated_at_ict": raw_node.get("updatedAtICT") or raw_node.get("generatedAtICT") or "",
             "spot_ref": raw_node.get("spotLive") or (raw_node.get("snapshot") or {}).get("spotLive"),
             "headline_hook": _sanitize_public_text(ana.get("headlineHook") or ""),
             "daily_bias": _sanitize_public_text(ana.get("dailyBias") or ""),
+            "quick_summary_th": _sanitize_public_text(ana.get("quickSummaryTh") or ana.get("quick_summary_th") or ""),
             "prior_plan_status": _sanitize_public_text(
                 raw_node.get("priorPlanStatus") or raw_node.get("morningPlanStatus") or ana.get("morningPlanStatus") or ""
             ),
-            "market_regime_v4": (
-                ana.get("marketRegimeV4", {}).get("regime")
-                if isinstance(ana.get("marketRegimeV4"), dict)
-                else ana.get("marketRegimeV4")
-            ),
-            "bias_up_pct": ana.get("biasUpPct"),
-            "bias_down_pct": ana.get("biasDownPct"),
-            "invalidation_level": ana.get("invalidationLevel"),
+            "market_regime_v4": mr_v4.get("regime") if mr_v4 else ana.get("marketRegimeV4"),
+            "bias_up_pct": ana.get("biasUpPct", ana.get("bias_up_pct")),
+            "bias_down_pct": ana.get("biasDownPct", ana.get("bias_down_pct")),
+            "invalidation_level": ana.get("invalidationLevel", ana.get("invalidation_level")),
+            "risk_mult_cap": guard.get("riskMultCap") or ana.get("riskMultCap") or 1.0,
+            "risk_budget_th": _sanitize_public_text(ana.get("riskBudgetTh") or ana.get("risk_budget_th") or ""),
+            "gvz": metrics.get("gvz"),
+            "h1_atr14": metrics.get("h1Atr14"),
+            "h1_adx14": metrics.get("h1Adx14"),
+            "sge_premium_usd": metrics.get("sgePremiumUsd"),
+            "cot_index_52w": metrics.get("cotIndex52w"),
+            "observational_warnings": [_sanitize_public_text(str(w)) for w in (mr_v4.get("observationalWarnings") or []) if str(w).strip()],
+            "thai_gold_bar": _sanitize_public_text(ana.get("thaiGoldBar") or ana.get("thai_gold_bar") or ""),
             "short_term_plan": ana.get("shortTermPlan"),
             "swing_plan": ana.get("swingPlan"),
+            "strategies": make_member_safe(raw_strategies) if raw_strategies else None,
+            "switches": clean_switches,
             "buy_setup": _strip_internal_tags(ana.get("buySetup") or ""),
             "sell_setup": _strip_internal_tags(ana.get("sellSetup") or ""),
+            "post_content": _sanitize_public_text(post_content, preserve_newlines=True),
         }
 
     if ACTIVE_PLAN_CHAIN_PATH.exists():
@@ -1256,6 +1302,7 @@ SUPABASE_FEEDS = {
     "smart_money": PUBLIC_DIR / "smart_money.json",
     "daily_history": OUT_HISTORY,
     "news_wire": OUT_NEWS_WIRE,
+    "video_briefs": OUT_VIDEO_BRIEFS,
 }
 
 
@@ -1286,7 +1333,6 @@ BLOCKED_PATTERNS = [
     re.compile(_w(r"\bgamma\s+", r"(?:exposure|flip)\b"), re.I | re.A),
     re.compile(_w(r"\b(?:call|put)[\s_]+", r"(?:wall|oi|strike)"), re.I | re.A),
     re.compile(_w(r"\bmax[\s_]+", r"pain\b"), re.I | re.A),
-    re.compile(_w("TM", "GM"), re.I | re.A),
     re.compile(_w("ดูแล", "พอร์ต"), re.A),
     re.compile(_w("เปิด", "พอร์ต"), re.A),
     re.compile(_w("@trade", "likeaboss"), re.I | re.A),
@@ -1298,7 +1344,6 @@ _CATCH_ALL = [
     (re.compile(_w(r"\bC", r"ME\b"), re.A), "ตลาดล่วงหน้า"),
     (re.compile(_w(r"\bG", r"EX\b"), re.I | re.A), "โครงสร้างสภาพคล่อง"),
     (re.compile(_w("เปิด", "พอร์ต"), re.A), "เปิดบัญชี"),
-    (re.compile(_w("TM", "GM"), re.I | re.A), "โบรกเกอร์"),
     (re.compile(_w("@trade", "likeaboss"), re.I | re.A), "https://lin.ee/S8m3XSx"),
 ]
 
@@ -1590,6 +1635,7 @@ def fetch_thai_gold_brokers(spot_usd: float | None, usd_thb: float | None) -> di
 if __name__ == "__main__":
     from scripts.calendar_news_sync import build_calendar_with_actuals, build_news_wire, build_past_macro_analysis
     from scripts.gold_orderflow_sync import fetch_gold_orderflow
+    from scripts.video_briefs_sync import build_video_briefs
 
     opt_snap = fetch_real_nasdaq_gld_options()
     morn_snap = build_morning_intel_snapshot()
@@ -1597,6 +1643,7 @@ if __name__ == "__main__":
     cal_events = build_calendar_with_actuals(OUT_CALENDAR, make_member_safe, find_blocked_wording)
     past_macro = build_past_macro_analysis(cal_events)
     news_wire = build_news_wire(OUT_NEWS_WIRE, make_member_safe, find_blocked_wording)
+    video_briefs = build_video_briefs(OUT_VIDEO_BRIEFS, make_member_safe, find_blocked_wording)
 
     # Embed past_macro_analysis + compact news_wire in macro_snapshot.json and past_macro_analysis in market_state.json
     if isinstance(mac_snap, dict):
@@ -1619,6 +1666,8 @@ if __name__ == "__main__":
         flow_snap = fetch_gold_orderflow(spot_cur or None)
         if flow_snap and not find_blocked_wording(flow_snap):
             state_snap["gold_orderflow"] = flow_snap
+        if isinstance(video_briefs, dict) and video_briefs.get("items"):
+            state_snap["video_briefs"] = video_briefs
         OUT_MARKET_STATE.write_text(json.dumps(state_snap, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     build_liquidity_and_smart_money_feeds()

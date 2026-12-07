@@ -2408,7 +2408,7 @@
     "impact": "Low",
     "forecast": "",
     "previous": "1179.1B",
-    "actual": "",
+    "actual": "1168.5B",
     "source": "TradingView"
   },
   {
@@ -2417,8 +2417,8 @@
     "date": "2026-12-07T12:00:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "0.7",
-    "actual": "",
+    "previous": "0.5",
+    "actual": "0.4",
     "source": "TradingView"
   },
   {
@@ -2428,7 +2428,7 @@
     "impact": "Medium",
     "forecast": "",
     "previous": "-1.6",
-    "actual": "",
+    "actual": "0.4",
     "source": "TradingView"
   },
   {
@@ -2438,7 +2438,7 @@
     "impact": "Medium",
     "forecast": "",
     "previous": "-0.6%",
-    "actual": "",
+    "actual": "0.2%",
     "source": "TradingView"
   },
   {
@@ -2447,8 +2447,8 @@
     "date": "2026-12-07T14:00:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "-1.2%",
-    "actual": "",
+    "previous": "-1.1%",
+    "actual": "-0.7%",
     "source": "TradingView"
   },
   {
@@ -2458,8 +2458,10 @@
     "impact": "Low",
     "forecast": "3.39T",
     "previous": "3.405T",
-    "actual": "",
-    "source": "TradingView"
+    "actual": "3.384T",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 3.384T ต่ำกว่าคาด 3.39T (CNY กระทบทองทางอ้อมผ่าน DXY)"
   },
   {
     "title": "Foreign Exchange Reserves",
@@ -2467,8 +2469,8 @@
     "date": "2026-12-07T15:00:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "758.5B",
-    "actual": "",
+    "previous": "758.6B",
+    "actual": "765.7B",
     "source": "TradingView"
   },
   {
@@ -2478,7 +2480,7 @@
     "impact": "Medium",
     "forecast": "",
     "previous": "3%",
-    "actual": "",
+    "actual": "3.1%",
     "source": "TradingView"
   },
   {
@@ -2488,7 +2490,7 @@
     "impact": "Medium",
     "forecast": "",
     "previous": "3.1%",
-    "actual": "",
+    "actual": "3.1%",
     "source": "TradingView"
   },
   {
@@ -2926,7 +2928,7 @@
     "country": "CNY",
     "date": "2026-12-08T10:00:00+07:00",
     "impact": "High",
-    "forecast": "121.9B",
+    "forecast": "122B",
     "previous": "105.28B",
     "actual": "",
     "source": "TradingView"
@@ -2946,7 +2948,7 @@
     "country": "CNY",
     "date": "2026-12-08T10:00:00+07:00",
     "impact": "High",
-    "forecast": "30%",
+    "forecast": "30.4%",
     "previous": "35.2%",
     "actual": "",
     "source": "TradingView"
@@ -3796,7 +3798,7 @@
     "country": "CNY",
     "date": "2026-12-10T15:00:00+07:00",
     "impact": "Low",
-    "forecast": "7.1%",
+    "forecast": "7%",
     "previous": "7.1%",
     "actual": "",
     "source": "TradingView"
@@ -3806,7 +3808,7 @@
     "country": "CNY",
     "date": "2026-12-10T15:00:00+07:00",
     "impact": "Medium",
-    "forecast": "120B",
+    "forecast": "136B",
     "previous": "-100B",
     "actual": "",
     "source": "TradingView"
