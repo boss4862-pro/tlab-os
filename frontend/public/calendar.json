@@ -1067,8 +1067,8 @@
     "date": "2026-12-02T16:30:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "6.58%",
-    "actual": "",
+    "previous": "6.6%",
+    "actual": "6.73%",
     "source": "TradingView"
   },
   {
@@ -2488,10 +2488,12 @@
     "country": "CHF",
     "date": "2026-12-07T15:00:00+07:00",
     "impact": "Medium",
-    "forecast": "",
+    "forecast": "3.1%",
     "previous": "3.1%",
     "actual": "3.1%",
-    "source": "TradingView"
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 3.1% ตามคาด 3.1% → ผลต่อทองเป็นกลาง"
   },
   {
     "title": "Sentix Investor Confidence",
@@ -2500,8 +2502,10 @@
     "impact": "Medium",
     "forecast": "1.9",
     "previous": "2.4",
-    "actual": "",
-    "source": "TradingView"
+    "actual": "0.7",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 0.7 ต่ำกว่าคาด 1.9 (EUR กระทบทองทางอ้อมผ่าน DXY)"
   },
   {
     "title": "Employed Persons Final",
@@ -2509,8 +2513,8 @@
     "date": "2026-12-07T17:00:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "176535.7K",
-    "actual": "",
+    "previous": "176546.7K",
+    "actual": "176634.8K",
     "source": "TradingView"
   },
   {
@@ -2520,7 +2524,7 @@
     "impact": "Low",
     "forecast": "",
     "previous": "0.1%",
-    "actual": "",
+    "actual": "0%",
     "source": "TradingView"
   },
   {
@@ -2530,7 +2534,7 @@
     "impact": "Low",
     "forecast": "",
     "previous": "0.5%",
-    "actual": "",
+    "actual": "0.4%",
     "source": "TradingView"
   },
   {
@@ -2540,8 +2544,10 @@
     "impact": "Low",
     "forecast": "0.4%",
     "previous": "0.6%",
-    "actual": "",
-    "source": "TradingView"
+    "actual": "0.4%",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 0.4% ตามคาด 0.4% → ผลต่อทองเป็นกลาง"
   },
   {
     "title": "GDP Growth Rate YoY 3rd Est",
@@ -2550,8 +2556,10 @@
     "impact": "Low",
     "forecast": "1.3%",
     "previous": "1.2%",
-    "actual": "",
-    "source": "TradingView"
+    "actual": "1.3%",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 1.3% ตามคาด 1.3% → ผลต่อทองเป็นกลาง"
   },
   {
     "title": "Leading Index MoM",
@@ -2559,8 +2567,8 @@
     "date": "2026-12-07T18:00:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "0.02%",
-    "actual": "",
+    "previous": "-0.03%",
+    "actual": "-0.04%",
     "source": "TradingView"
   },
   {
@@ -2948,7 +2956,7 @@
     "country": "CNY",
     "date": "2026-12-08T10:00:00+07:00",
     "impact": "High",
-    "forecast": "30.4%",
+    "forecast": "30.5%",
     "previous": "35.2%",
     "actual": "",
     "source": "TradingView"
@@ -3828,7 +3836,7 @@
     "country": "CHF",
     "date": "2026-12-10T15:30:00+07:00",
     "impact": "Medium",
-    "forecast": "",
+    "forecast": "0%",
     "previous": "0%",
     "actual": "",
     "source": "TradingView"
