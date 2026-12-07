@@ -41,7 +41,8 @@ jobs:
         id: feeds
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # ฿0 Free-First Policy (Dec 7, 2026): use built-in Tier-2 zero-key Thai summarizer instead of paid Gemini API every 3h
+          USE_PAID_GEMINI_API: "0"
           SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
           TLAB_SYNC_SECRET: ${{ secrets.TLAB_SYNC_SECRET }}

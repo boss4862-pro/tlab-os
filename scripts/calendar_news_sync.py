@@ -743,7 +743,9 @@ def _translate_en_to_th(text: str) -> str:
 
 
 def _summarize_with_gemini(title_raw: str, raw_paras: list[str], source: str, category: str, impact: str, lang: str) -> dict[str, Any] | None:
-    """Optional Tier-1 Gemini Flash editorial summarizer when GEMINI_API_KEY is configured."""
+    """Optional Tier-1 Gemini Flash editorial summarizer (OFF by default under ฿0 Free-First policy; opt-in via USE_PAID_GEMINI_API=1)."""
+    if (os.getenv("USE_PAID_GEMINI_API") or "0").strip() != "1":
+        return None
     api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
     if not api_key or not raw_paras:
         return None
