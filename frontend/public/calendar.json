@@ -2577,8 +2577,8 @@
     "date": "2026-12-07T22:00:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "108.36",
-    "actual": "",
+    "previous": "108.1",
+    "actual": "109.12",
     "source": "TradingView"
   },
   {
@@ -2587,8 +2587,8 @@
     "date": "2026-12-07T23:00:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "704.96K",
-    "actual": "",
+    "previous": "721.265K",
+    "actual": "1089.341K",
     "source": "TradingView"
   },
   {
@@ -2597,8 +2597,8 @@
     "date": "2026-12-07T23:00:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "1123.659K",
-    "actual": "",
+    "previous": "1272.976K",
+    "actual": "1420.216K",
     "source": "TradingView"
   },
   {
@@ -2607,8 +2607,8 @@
     "date": "2026-12-07T23:00:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "129.218K",
-    "actual": "",
+    "previous": "142.273K",
+    "actual": "199.407K",
     "source": "TradingView"
   },
   {
@@ -2618,7 +2618,7 @@
     "impact": "Medium",
     "forecast": "",
     "previous": "3.9%",
-    "actual": "",
+    "actual": "3.49%",
     "source": "TradingView"
   },
   {
@@ -2627,8 +2627,8 @@
     "date": "2026-12-07T23:30:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "",
-    "actual": "",
+    "previous": "4.22%",
+    "actual": "4.255%",
     "source": "TradingView"
   },
   {
@@ -2637,8 +2637,8 @@
     "date": "2026-12-07T23:30:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "",
-    "actual": "",
+    "previous": "13.5%",
+    "actual": "87.67%",
     "source": "TradingView"
   },
   {
@@ -2647,8 +2647,8 @@
     "date": "2026-12-07T23:30:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "",
-    "actual": "",
+    "previous": "2.7",
+    "actual": "2.61",
     "source": "TradingView"
   },
   {
@@ -2667,8 +2667,8 @@
     "date": "2026-12-07T23:30:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "",
-    "actual": "",
+    "previous": "4.37%",
+    "actual": "4.39%",
     "source": "TradingView"
   },
   {
@@ -2677,8 +2677,8 @@
     "date": "2026-12-07T23:30:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "",
-    "actual": "",
+    "previous": "67.43%",
+    "actual": "29.27%",
     "source": "TradingView"
   },
   {
@@ -2687,8 +2687,8 @@
     "date": "2026-12-07T23:30:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "",
-    "actual": "",
+    "previous": "2.97",
+    "actual": "2.83",
     "source": "TradingView"
   },
   {
@@ -2697,8 +2697,8 @@
     "date": "2026-12-07T23:30:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "",
-    "actual": "",
+    "previous": "87.259B",
+    "actual": "88.287B",
     "source": "TradingView"
   },
   {
@@ -2707,8 +2707,8 @@
     "date": "2026-12-08T01:00:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "",
-    "actual": "",
+    "previous": "4.627%",
+    "actual": "4.819%",
     "source": "TradingView"
   },
   {
@@ -2717,8 +2717,8 @@
     "date": "2026-12-08T01:00:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "",
-    "actual": "",
+    "previous": "73.41%",
+    "actual": "79.26%",
     "source": "TradingView"
   },
   {
@@ -2727,8 +2727,8 @@
     "date": "2026-12-08T01:00:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "",
-    "actual": "",
+    "previous": "2.53",
+    "actual": "2.74",
     "source": "TradingView"
   },
   {
@@ -2737,8 +2737,8 @@
     "date": "2026-12-08T01:00:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "",
-    "actual": "",
+    "previous": "58B",
+    "actual": "58B",
     "source": "TradingView"
   },
   {
@@ -2747,9 +2747,11 @@
     "date": "2026-12-08T03:00:00+07:00",
     "impact": "Low",
     "forecast": "14B",
-    "previous": "27.84B",
-    "actual": "",
-    "source": "TradingView"
+    "previous": "26.09B",
+    "actual": "6.15B",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 6.15B ต่ำกว่าคาด 14B → รอดูปฏิกิริยาบอนด์และดอลลาร์"
   },
   {
     "title": "Average Cash Earnings YoY",
@@ -2758,7 +2760,7 @@
     "impact": "Low",
     "forecast": "",
     "previous": "4.4%",
-    "actual": "",
+    "actual": "3.6%",
     "source": "TradingView"
   },
   {
@@ -2768,8 +2770,10 @@
     "impact": "Medium",
     "forecast": "0.5%",
     "previous": "-2.8%",
-    "actual": "",
-    "source": "TradingView"
+    "actual": "1.9%",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 1.9% สูงกว่าคาด 0.5% (JPY กระทบทองทางอ้อมผ่าน DXY)"
   },
   {
     "title": "Household Spending YoY",
@@ -2778,8 +2782,10 @@
     "impact": "Medium",
     "forecast": "-2.1%",
     "previous": "-6.8%",
-    "actual": "",
-    "source": "TradingView"
+    "actual": "-1.5%",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง -1.5% สูงกว่าคาด -2.1% (JPY กระทบทองทางอ้อมผ่าน DXY)"
   },
   {
     "title": "Overtime Pay YoY",
@@ -2788,7 +2794,7 @@
     "impact": "Low",
     "forecast": "",
     "previous": "5%",
-    "actual": "",
+    "actual": "4%",
     "source": "TradingView"
   },
   {
@@ -3076,7 +3082,7 @@
     "country": "USD",
     "date": "2026-12-08T20:30:00+07:00",
     "impact": "Medium",
-    "forecast": "-1.6%",
+    "forecast": "-1.5%",
     "previous": "1.9%",
     "actual": "",
     "source": "TradingView"
@@ -3086,7 +3092,7 @@
     "country": "CAD",
     "date": "2026-12-08T20:30:00+07:00",
     "impact": "Medium",
-    "forecast": "4.9B",
+    "forecast": "4.95B",
     "previous": "5.35B",
     "actual": "",
     "source": "TradingView"
@@ -3176,7 +3182,7 @@
     "country": "USD",
     "date": "2026-12-09T04:30:00+07:00",
     "impact": "Medium",
-    "forecast": "",
+    "forecast": "1.5M",
     "previous": "-1.191M",
     "actual": "",
     "source": "TradingView"
@@ -3206,7 +3212,7 @@
     "country": "USD",
     "date": "2026-12-09T04:30:00+07:00",
     "impact": "Low",
-    "forecast": "",
+    "forecast": "1.62M",
     "previous": "1.6M",
     "actual": "",
     "source": "TradingView"
@@ -3216,7 +3222,7 @@
     "country": "USD",
     "date": "2026-12-09T04:30:00+07:00",
     "impact": "Low",
-    "forecast": "",
+    "forecast": "1.681M",
     "previous": "2.908M",
     "actual": "",
     "source": "TradingView"
@@ -3496,7 +3502,7 @@
     "country": "USD",
     "date": "2026-12-09T22:30:00+07:00",
     "impact": "Medium",
-    "forecast": "",
+    "forecast": "1.5M",
     "previous": "3.288M",
     "actual": "",
     "source": "TradingView"
@@ -3526,7 +3532,7 @@
     "country": "USD",
     "date": "2026-12-09T22:30:00+07:00",
     "impact": "Low",
-    "forecast": "",
+    "forecast": "1.62M",
     "previous": "1.193M",
     "actual": "",
     "source": "TradingView"
@@ -3566,7 +3572,7 @@
     "country": "USD",
     "date": "2026-12-09T22:30:00+07:00",
     "impact": "Medium",
-    "forecast": "",
+    "forecast": "1.681M",
     "previous": "1.138M",
     "actual": "",
     "source": "TradingView"
@@ -3606,7 +3612,7 @@
     "country": "USD",
     "date": "2026-12-09T22:30:00+07:00",
     "impact": "Low",
-    "forecast": "",
+    "forecast": "-0.2%",
     "previous": "0.3%",
     "actual": "",
     "source": "TradingView"
@@ -3856,7 +3862,7 @@
     "country": "USD",
     "date": "2026-12-10T20:30:00+07:00",
     "impact": "High",
-    "forecast": "335.958",
+    "forecast": "335.892",
     "previous": "337.511",
     "actual": "",
     "source": "TradingView"
@@ -3886,7 +3892,7 @@
     "country": "USD",
     "date": "2026-12-10T20:30:00+07:00",
     "impact": "Low",
-    "forecast": "1725K",
+    "forecast": "1715K",
     "previous": "1730K",
     "actual": "",
     "source": "TradingView"
@@ -3956,7 +3962,7 @@
     "country": "USD",
     "date": "2026-12-10T20:30:00+07:00",
     "impact": "High",
-    "forecast": "190K",
+    "forecast": "191K",
     "previous": "181K",
     "actual": "",
     "source": "TradingView"
@@ -4546,7 +4552,7 @@
     "country": "USD",
     "date": "2026-12-11T02:00:00+07:00",
     "impact": "Medium",
-    "forecast": "",
+    "forecast": "-257.5B",
     "previous": "-404B",
     "actual": "",
     "source": "TradingView"
@@ -4606,7 +4612,7 @@
     "country": "GBP",
     "date": "2026-12-11T14:00:00+07:00",
     "impact": "Low",
-    "forecast": "0%",
+    "forecast": "-0.2%",
     "previous": "0.8%",
     "actual": "",
     "source": "TradingView"
@@ -4616,7 +4622,7 @@
     "country": "GBP",
     "date": "2026-12-11T14:00:00+07:00",
     "impact": "Low",
-    "forecast": "0%",
+    "forecast": "-0.3%",
     "previous": "-1.5%",
     "actual": "",
     "source": "TradingView"
@@ -5047,7 +5053,7 @@
     "date": "2026-12-14T23:00:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "",
+    "previous": "1089.341K",
     "actual": "",
     "source": "TradingView"
   },
@@ -5057,7 +5063,7 @@
     "date": "2026-12-14T23:00:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "",
+    "previous": "1420.216K",
     "actual": "",
     "source": "TradingView"
   },
@@ -5067,7 +5073,7 @@
     "date": "2026-12-14T23:00:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "",
+    "previous": "199.407K",
     "actual": "",
     "source": "TradingView"
   },
