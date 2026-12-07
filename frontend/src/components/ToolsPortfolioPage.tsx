@@ -23,9 +23,11 @@ interface Props {
   liveQuote?: any;
   persona?: Persona;
   thaiGoldCtx?: ThaiGoldCtx;
+  initialTool?: ToolId;
+  onToolChange?: (tool: ToolId) => void;
 }
 
-type ToolId = 'lot' | 'atr' | 'clock' | 'prop' | 'units' | 'pivot' | 'check' | 'pwa';
+export type ToolId = 'lot' | 'atr' | 'clock' | 'prop' | 'units' | 'pivot' | 'check' | 'pwa';
 
 const TOOLS: { id: ToolId; short: string; title: string; desc: string; Icon: React.ComponentType<{ size?: number }> }[] = [
   { id: 'lot', short: 'Lot & R:R', title: 'คำนวณ Lot & Risk-Reward', desc: 'ขนาด lot จากความเสี่ยง จุดคุ้มทุนรวมค่าคอม มาร์จิน Kelly และ Monte Carlo', Icon: Calculator },
@@ -48,16 +50,22 @@ const readTool = (): ToolId => {
   }
 };
 
-export const ToolsPortfolioPage: React.FC<Props> = ({ symbol, livePrice, termData, onFirewallUpdated, onOpenVoice, liveQuote, persona = 'thai', thaiGoldCtx }) => {
-  const [tool, setTool] = useState<ToolId>(readTool);
+export const ToolsPortfolioPage: React.FC<Props> = ({ symbol, livePrice, termData, onFirewallUpdated, onOpenVoice, liveQuote, persona = 'thai', thaiGoldCtx, initialTool, onToolChange }) => {
+  const [tool, setTool] = useState<ToolId>(() => (initialTool && TOOLS.some((t) => t.id === initialTool) ? initialTool : readTool()));
   const [checkSub, setCheckSub] = useState<'check' | 'journal'>('check');
+  useEffect(() => {
+    if (initialTool && TOOLS.some((t) => t.id === initialTool)) {
+      setTool(initialTool);
+    }
+  }, [initialTool]);
   useEffect(() => {
     try {
       localStorage.setItem(LS_TOOL, tool);
     } catch {
       /* ignore */
     }
-  }, [tool]);
+    onToolChange?.(tool);
+  }, [tool, onToolChange]);
 
   const price = symbol === 'XAUUSD' ? pos(livePrice) ?? pos(liveQuote?.price) : pos(liveQuote?.price) ?? pos(termData?.global_macro?.spot_xau);
 

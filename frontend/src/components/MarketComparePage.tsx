@@ -871,11 +871,12 @@ const MarketInsightsTab: React.FC<{ termData?: any; isAdmin?: boolean; persona?:
   );
 };
 
-export const MarketComparePage: React.FC<Props & { initialTab?: MarketTab; persona?: Persona; thaiGoldCtx?: ThaiGoldCtx; goldFlow?: GoldFlowState }> = ({
+export const MarketComparePage: React.FC<Props & { initialTab?: MarketTab; onTabChange?: (tab: MarketTab) => void; persona?: Persona; thaiGoldCtx?: ThaiGoldCtx; goldFlow?: GoldFlowState }> = ({
   symbol,
   termData,
   isAdmin = false,
   initialTab,
+  onTabChange,
   persona = 'thai',
   thaiGoldCtx,
   goldFlow,
@@ -885,6 +886,10 @@ export const MarketComparePage: React.FC<Props & { initialTab?: MarketTab; perso
   useEffect(() => {
     if (initialTab) setTab(initialTab);
   }, [initialTab]);
+
+  useEffect(() => {
+    onTabChange?.(tab);
+  }, [tab, onTabChange]);
 
   const TABS: { id: MarketTab; label: string }[] = [
     { id: 'overview', label: 'ภาพรวมตลาด' },

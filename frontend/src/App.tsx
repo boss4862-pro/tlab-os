@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, connectLiveQuotes, subscribeConnectionMode, type ConnectionMode } from './api';
 import { subscribeFeedChanges } from './lib/feeds';
 import { useThaiGoldBenchmark } from './v8/lib/thaiGold';
@@ -8,7 +8,7 @@ import { getActiveFirewallConfig, getBrokerOffset } from './cloudFallback';
 import { ChartZonesPage } from './components/ChartZonesPage';
 import { MarketComparePage, type MarketTab } from './components/MarketComparePage';
 import { AcademyPage } from './v8/academy/AcademyPage';
-import { ToolsPortfolioPage } from './components/ToolsPortfolioPage';
+import { ToolsPortfolioPage, type ToolId } from './components/ToolsPortfolioPage';
 import { AdminStudioPage } from './components/AdminStudioPage';
 import { BossCopilotDrawer } from './components/BossCopilotDrawer';
 import { AuthModal } from './components/AuthModal';
@@ -55,12 +55,60 @@ class PageErrorBoundary extends React.Component<
   }
 }
 
+const PUBLIC_PAGES: PageKey[] = ['today', 'plan', 'thai', 'map', 'lab', 'market', 'academy', 'chart', 'tools'];
+const MARKET_TABS: MarketTab[] = ['overview', 'news', 'insights', 'videos', 'calendar', 'compare', 'editorial'];
+const TOOL_IDS: ToolId[] = ['lot', 'atr', 'clock', 'prop', 'units', 'pivot', 'check', 'pwa'];
+
+function readUrlRoute(): { page: PageKey; marketTab?: MarketTab; toolId?: ToolId } {
+  if (typeof window === 'undefined') return { page: 'today' };
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    const rawPage = (sp.get('p') || sp.get('page') || window.location.hash.replace(/^#\/?/, '')).trim().toLowerCase();
+    const rawTab = (sp.get('tab') || '').trim().toLowerCase();
+    const rawTool = (sp.get('tool') || '').trim().toLowerCase();
+    const page = (PUBLIC_PAGES as string[]).includes(rawPage) ? (rawPage as PageKey) : 'today';
+    const marketTab = (MARKET_TABS as string[]).includes(rawTab) ? (rawTab as MarketTab) : undefined;
+    const toolId = (TOOL_IDS as string[]).includes(rawTool) ? (rawTool as ToolId) : undefined;
+    return { page, marketTab, toolId };
+  } catch {
+    return { page: 'today' };
+  }
+}
+
+function writeUrlRoute(page: PageKey, marketTab?: MarketTab, toolId?: ToolId) {
+  if (typeof window === 'undefined') return;
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('page');
+    if (page === 'today') {
+      url.searchParams.delete('p');
+      url.searchParams.delete('tab');
+      url.searchParams.delete('tool');
+    } else {
+      url.searchParams.set('p', page);
+      if (page === 'market' && marketTab) url.searchParams.set('tab', marketTab);
+      else url.searchParams.delete('tab');
+      if (page === 'tools' && toolId) url.searchParams.set('tool', toolId);
+      else url.searchParams.delete('tool');
+    }
+    if (url.hash) url.hash = '';
+    const next = `${url.pathname}${url.search}`;
+    if (`${window.location.pathname}${window.location.search}` !== next) {
+      window.history.replaceState(null, '', next);
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 function Shell() {
   const { user, isAdmin, openAuthModal, logout } = useAuth();
   const { persona, effectiveTheme } = usePrefs();
+  const initialRoute = useRef(readUrlRoute()).current;
   const [connMode, setConnMode] = useState<ConnectionMode>('connecting');
-  const [page, setPage] = useState<PageKey>('today');
-  const [marketTab, setMarketTab] = useState<MarketTab | undefined>(undefined);
+  const [page, setPage] = useState<PageKey>(initialRoute.page);
+  const [marketTab, setMarketTab] = useState<MarketTab | undefined>(initialRoute.marketTab);
+  const [toolId, setToolId] = useState<ToolId | undefined>(initialRoute.toolId);
   const [voiceOpenSignal, setVoiceOpenSignal] = useState<number>(0);
   const [symbol, setSymbol] = useState('XAUUSD');
   const [timeframe, setTimeframe] = useState('M15');
@@ -125,15 +173,40 @@ function Shell() {
   }, [symbol, timeframe]);
 
   const navigate = (p: PageKey) => {
-    if (p !== 'market') setMarketTab(undefined);
-    setPage(p === 'admin' && !isAdmin ? 'today' : p);
+    const nextPage = p === 'admin' && !isAdmin ? 'today' : p;
+    if (nextPage !== 'market') setMarketTab(undefined);
+    if (nextPage !== 'tools') setToolId(undefined);
+    setPage(nextPage);
+    writeUrlRoute(nextPage, nextPage === 'market' ? marketTab : undefined, nextPage === 'tools' ? toolId : undefined);
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const openMarketTab = (tab: MarketTab) => {
     setMarketTab(tab);
     setPage('market');
+    writeUrlRoute('market', tab, undefined);
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const handleMarketTabChange = useCallback((t: MarketTab) => {
+    setMarketTab(t);
+    writeUrlRoute('market', t, undefined);
+  }, []);
+
+  const handleToolChange = useCallback((t: ToolId) => {
+    setToolId(t);
+    writeUrlRoute('tools', undefined, t);
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => {
+      const r = readUrlRoute();
+      setPage(r.page);
+      setMarketTab(r.marketTab);
+      setToolId(r.toolId);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const xau = quotes.XAUUSD;
   const thaiGoldCtx = useThaiGoldBenchmark(termData, xau?.price, xau?.usdthb ?? termData?.global_macro?.usdthb);
@@ -182,7 +255,16 @@ function Shell() {
 
           {page === 'market' && (
             <div className="legacy-page">
-              <MarketComparePage symbol={symbol} termData={termData} isAdmin={isAdmin} initialTab={marketTab} persona={persona} thaiGoldCtx={thaiGoldCtx} goldFlow={goldFlow} />
+              <MarketComparePage
+                symbol={symbol}
+                termData={termData}
+                isAdmin={isAdmin}
+                initialTab={marketTab}
+                onTabChange={handleMarketTabChange}
+                persona={persona}
+                thaiGoldCtx={thaiGoldCtx}
+                goldFlow={goldFlow}
+              />
             </div>
           )}
 
@@ -199,6 +281,8 @@ function Shell() {
                 onOpenVoice={() => setVoiceOpenSignal((v) => v + 1)}
                 persona={persona}
                 thaiGoldCtx={thaiGoldCtx}
+                initialTool={toolId}
+                onToolChange={handleToolChange}
               />
             </div>
           )}
