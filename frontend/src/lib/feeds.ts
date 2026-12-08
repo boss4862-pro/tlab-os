@@ -44,7 +44,7 @@ export function invalidateFeeds(key?: string) {
     cache.clear();
     return;
   }
-  for (const file of [...cache.keys()]) {
+  for (const file of cache.keys()) {
     if (file.replace(/^.*\//, '').replace(/\.json$/, '') === key) cache.delete(file);
   }
 }

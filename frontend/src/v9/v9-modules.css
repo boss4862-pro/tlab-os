@@ -1,0 +1,649 @@
+/* =====================================================================
+   TLaB OS v9.3 — Function-by-Function Luxury UI Redesign
+   Elevates every single module into a crisp, ultra-readable Galileo × TMGM experience:
+   1) Thai Gold 96.5% & Broker Benchmark & Shock Simulator
+   2) Live Plan Radar & 3-Level Analysis Reader
+   3) Liquidity Map, Where/If Radar & 24/7 Order Flow
+   4) Economic Calendar, News Wire & Market Compare
+   5) 9-Tool Trading Calculator Desk (Lot/Risk, ATR, Prop Guard, Checklist)
+   6) Trap Trainer Simulator & TLaB Academy Magazine
+   ===================================================================== */
+
+/* =====================================================================
+   1. THAI GOLD 96.5% · BROKER BENCHMARK · SHOCK SIMULATOR
+   ===================================================================== */
+
+.hero-card.fair {
+  position: relative;
+  overflow: hidden;
+  padding: 26px 28px !important;
+}
+.hero-card.fair::before {
+  content: '';
+  position: absolute;
+  top: -70px;
+  right: -60px;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 200, 21, 0.14) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.hero-card.fair .fair-main {
+  align-items: flex-end !important;
+  gap: 20px !important;
+  margin: 10px 0 14px !important;
+}
+.hero-card.fair .fair-big {
+  font-family: var(--font-mono);
+  font-size: clamp(42px, 5vw, 58px) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
+  line-height: 1 !important;
+}
+.hero-card.fair .fair-vs {
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  min-width: 168px;
+}
+.hero-card.fair .gap-chip {
+  border-radius: 999px !important;
+  padding: 4px 10px !important;
+  font-weight: 700 !important;
+}
+.hero-card.fair .predict {
+  border-radius: 18px !important;
+  padding: 14px 18px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--surface-2) !important;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hero-card.fair .predict.dir-up {
+  background: var(--green-soft) !important;
+  border-color: color-mix(in srgb, var(--green) 26%, transparent) !important;
+}
+.hero-card.fair .predict.dir-down {
+  background: var(--red-soft) !important;
+  border-color: color-mix(in srgb, var(--red) 26%, transparent) !important;
+}
+.hero-card.fair .sub-card {
+  margin-top: 18px;
+  padding: 20px 22px !important;
+  border-radius: 22px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--border) !important;
+}
+.hero-card.fair .mini-stat,
+.shock .mini-stat {
+  padding: 14px 16px !important;
+  border-radius: 16px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+}
+.hero-card.fair .mini-stat b,
+.shock .mini-stat b {
+  font-size: 18px !important;
+  font-weight: 700 !important;
+}
+
+/* Thai Broker Board */
+.tb-full,
+.tb-compact {
+  border-radius: 24px !important;
+  padding: 24px !important;
+}
+.tb-kpis {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)) !important;
+  gap: 12px !important;
+  margin: 16px 0 18px !important;
+}
+.tb-kpis .v8-stat {
+  padding: 16px 18px !important;
+  border-radius: 18px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--border) !important;
+}
+.tb-kpis .v8-stat b {
+  font-size: 22px !important;
+  font-weight: 700 !important;
+}
+.tb-chips {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)) !important;
+  gap: 10px !important;
+}
+.tb-chip {
+  padding: 14px 16px !important;
+  border-radius: 18px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--border) !important;
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+.tb-chip:hover {
+  border-color: var(--gold-line) !important;
+  transform: translateY(-1px);
+}
+.tb-chip.asso {
+  background: var(--gold-soft) !important;
+  border-color: var(--gold-line) !important;
+}
+.tb-table {
+  border-collapse: separate !important;
+  border-spacing: 0 6px !important;
+}
+.tb-table thead th {
+  font-size: 11.5px !important;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 8px 14px !important;
+  border-bottom: 0 !important;
+}
+.tb-table tbody tr td {
+  background: var(--surface-2);
+  padding: 13px 14px !important;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.tb-table tbody tr td:first-child {
+  border-left: 1px solid var(--border);
+  border-radius: 14px 0 0 14px;
+}
+.tb-table tbody tr td:last-child {
+  border-right: 1px solid var(--border);
+  border-radius: 0 14px 14px 0;
+}
+
+/* Shock Simulator */
+.v7-card.shock {
+  padding: 26px 28px !important;
+}
+.shock .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px !important;
+  margin: 14px 0 18px !important;
+}
+.shock .chip {
+  padding: 8px 16px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--surface-2) !important;
+  color: var(--fg-2) !important;
+  font-family: var(--font-display);
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.shock .chip:hover {
+  border-color: var(--gold-line) !important;
+  color: var(--fg) !important;
+}
+.shock .chip.on {
+  background: var(--v9-gold) !important;
+  color: var(--v9-gold-ink) !important;
+  border-color: transparent !important;
+  box-shadow: 0 6px 16px rgba(255, 200, 21, 0.3);
+}
+.shock .sliders {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  margin-bottom: 16px !important;
+}
+@media (max-width: 820px) {
+  .shock .sliders {
+    grid-template-columns: 1fr !important;
+  }
+}
+.shock .sliders input[type='range'] {
+  accent-color: #eab308;
+  height: 6px;
+  cursor: pointer;
+}
+.shock .sim-port {
+  margin-top: 14px !important;
+  padding: 16px 20px !important;
+  border-radius: 18px !important;
+  font-size: 14.5px !important;
+  font-weight: 500;
+}
+
+/* =====================================================================
+   2. LIVE PLAN RADAR & 3-LEVEL DAILY ANALYSIS READER
+   ===================================================================== */
+
+.plan-card {
+  padding: 24px 26px !important;
+}
+.plan-card .radar-track {
+  height: 36px !important;
+  border-radius: 14px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--border) !important;
+}
+.plan-card .radar-zone {
+  border-radius: 10px !important;
+  background: linear-gradient(180deg, rgba(255, 200, 21, 0.32), rgba(255, 200, 21, 0.14)) !important;
+  border: 1.5px solid #e0a800 !important;
+}
+.plan-card .levels {
+  gap: 10px !important;
+}
+.plan-card .levels > div {
+  padding: 13px 15px !important;
+  border-radius: 16px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--border);
+}
+.plan-card .dist-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px !important;
+  margin-top: 12px !important;
+}
+.plan-card .dist-row > span {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+.plan-card .invalid-note {
+  padding: 12px 16px !important;
+  border-radius: 16px !important;
+}
+
+/* 3-Level Analysis Reader */
+.dar-card,
+.v8-card {
+  border-radius: 24px !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow) !important;
+}
+.dar-lvls button,
+.dar-lvl-btn {
+  border-radius: 18px !important;
+  padding: 14px 16px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--surface-2) !important;
+  transition: all 0.2s ease !important;
+}
+.dar-lvls button.on,
+.dar-lvl-btn.on {
+  background: var(--gold-soft) !important;
+  border-color: var(--gold-line) !important;
+  box-shadow: 0 6px 20px rgba(255, 200, 21, 0.14) !important;
+}
+.dar-rounds button {
+  border-radius: 999px !important;
+}
+
+/* =====================================================================
+   3. ORDER FLOW, LIQUIDITY MAP & WHERE/IF RADAR
+   ===================================================================== */
+
+.gof-strip,
+.gof-panel {
+  border-radius: 24px !important;
+  padding: 22px 24px !important;
+}
+.gof-kpis > div,
+.gof-strip-grid > div {
+  border-radius: 18px !important;
+  padding: 14px 16px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--border) !important;
+}
+.gof-verdict {
+  border-radius: 16px !important;
+  padding: 14px 18px !important;
+  background: var(--surface-2) !important;
+  border-left: 3px solid var(--v9-gold) !important;
+}
+
+/* Calm down LiquidityMap multi-color pills into clean luxury badges */
+.liq-row {
+  border-radius: 16px !important;
+  padding: 10px 14px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--border) !important;
+  border-left-width: 3px !important;
+}
+
+/* =====================================================================
+   4. ECONOMIC CALENDAR · NEWS WIRE · MARKET COMPARE
+   ===================================================================== */
+
+.ec-table tbody tr,
+.ec-row {
+  transition: background 0.16s ease;
+}
+.ec-card,
+.nw-card {
+  padding: 24px 26px !important;
+}
+.nw-list li {
+  padding: 14px 16px !important;
+  margin-bottom: 8px;
+  border: 1px solid var(--border) !important;
+  border-radius: 16px !important;
+  background: var(--surface-2);
+  transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
+}
+.nw-list li:hover {
+  border-color: var(--gold-line) !important;
+  background: var(--surface);
+  transform: translateY(-1px);
+}
+.nw-time {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  text-align: center;
+  font-weight: 600;
+}
+
+/* =====================================================================
+   5. 9-TOOL TRADING CALCULATOR DESK (LUXURY EDITION)
+   ===================================================================== */
+
+.tl-page {
+  gap: 18px !important;
+}
+.tl-switch {
+  padding: 6px !important;
+  border-radius: 999px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow) !important;
+  gap: 4px !important;
+}
+.tl-switch button {
+  border-radius: 999px !important;
+  padding: 9px 15px !important;
+  font-family: var(--font-display);
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+.tl-switch button.on {
+  background: var(--v9-gold) !important;
+  color: var(--v9-gold-ink) !important;
+  box-shadow: 0 6px 16px rgba(255, 200, 21, 0.3) !important;
+}
+.tl-switch button.on svg {
+  color: var(--v9-gold-ink) !important;
+}
+
+.tl-tool-head {
+  padding: 4px 2px;
+}
+.tl-tool-head h2 {
+  font-family: var(--font-display);
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
+}
+.tl-tool-head p {
+  font-size: 14px !important;
+}
+
+.tl-split {
+  gap: 18px !important;
+}
+.tl-split > .v8-card,
+.tl-work > .v8-card {
+  padding: 24px 26px !important;
+}
+
+/* Executive Obsidian-Gold Result Hero inside Calculators */
+.tl-hero {
+  background: linear-gradient(140deg, #111520 0%, #1b2233 100%) !important;
+  border: 1px solid rgba(255, 200, 21, 0.28) !important;
+  border-radius: 22px !important;
+  padding: 22px 24px !important;
+  box-shadow: 0 18px 40px rgba(10, 14, 24, 0.2);
+}
+.tl-hero span {
+  color: rgba(244, 246, 250, 0.72) !important;
+  font-size: 12.5px !important;
+}
+.tl-hero b {
+  font-size: 42px !important;
+  font-weight: 700 !important;
+  color: var(--v9-gold) !important;
+  margin: 4px 0;
+}
+.tl-hero small {
+  color: rgba(244, 246, 250, 0.85) !important;
+  font-size: 13px !important;
+}
+
+/* Refined Calculator Inputs & Stat Cards */
+.tl-page .v8-input-wrap,
+.tl-page .v8-input,
+.tl-page input[type='number'],
+.tl-page input[type='text'],
+.tl-page select {
+  border-radius: 14px !important;
+  min-height: 42px;
+}
+.tl-stats .v8-stat {
+  border-radius: 18px !important;
+  padding: 15px 16px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--border) !important;
+}
+.tl-stats .v8-stat > b {
+  font-size: 20px !important;
+  font-weight: 700 !important;
+}
+.tl-chip {
+  padding: 6px 16px !important;
+  height: auto !important;
+  background: var(--surface-2) !important;
+}
+
+/* =====================================================================
+   6. TRAP TRAINER SIMULATOR & TLAB ACADEMY MAGAZINE
+   ===================================================================== */
+
+.trap-card,
+.v7-card:has(.trap-chart) {
+  padding: 26px 28px !important;
+}
+.trap-chart {
+  background: #0d111a !important;
+  border-radius: 20px !important;
+  padding: 14px;
+  border: 1px solid rgba(255, 200, 21, 0.2);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.35);
+}
+.trap-chart .grid-line {
+  stroke: rgba(255, 255, 255, 0.08) !important;
+}
+.trap-chart .decision-text {
+  fill: #ffc815 !important;
+  font-weight: 700;
+}
+.trap-actions button,
+.trap-choices button {
+  border-radius: 999px !important;
+  padding: 12px 22px !important;
+  font-family: var(--font-display);
+  font-weight: 600 !important;
+}
+
+/* TLaB Academy Magazine Look */
+.ac-hero {
+  border-radius: 28px !important;
+  padding: 30px 32px !important;
+  background: linear-gradient(140deg, #111520 0%, #1a2030 100%) !important;
+  color: #f8f9fb !important;
+  border: 1px solid rgba(255, 200, 21, 0.22) !important;
+  box-shadow: 0 24px 60px rgba(10, 14, 24, 0.2) !important;
+}
+.ac-hero h2 {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.8vw, 32px) !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+.ac-hero p {
+  color: rgba(244, 246, 250, 0.78) !important;
+}
+.ac-hero .v8-eyebrow {
+  color: var(--v9-gold) !important;
+}
+.ac-prog-box {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 20px !important;
+  color: #ffffff !important;
+}
+.ac-prog-top b {
+  color: var(--v9-gold) !important;
+}
+.ac-prog-bar {
+  background: rgba(255, 255, 255, 0.14) !important;
+}
+.ac-prog-bar i {
+  background: var(--v9-gold) !important;
+}
+.ac-jump,
+.ac-art-card,
+.ac-level-card {
+  border-radius: 24px !important;
+  padding: 22px 24px !important;
+  box-shadow: var(--shadow) !important;
+}
+.ac-jump:hover,
+.ac-art-card:hover {
+  transform: translateY(-3px) !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+.ac-jump b,
+.ac-art-card h3 {
+  font-family: var(--font-display);
+  font-weight: 600 !important;
+}
+
+/* =====================================================================
+   7. MODULE-INTERNAL TAB BAR (MapPage / ThaiPage / LabPage)
+   ===================================================================== */
+
+.v9-mod-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 5px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  width: fit-content;
+  max-width: 100%;
+}
+.v9-mod-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.v9-mod-tab:hover {
+  color: var(--fg);
+  background: var(--surface-2);
+}
+.v9-mod-tab.on {
+  background: var(--fg);
+  color: var(--bg);
+}
+:root[data-theme='dark'] .v9-mod-tab.on {
+  background: var(--v9-gold);
+  color: #121418;
+}
+
+@media (max-width: 720px) {
+  .tl-switch {
+    border-radius: 18px !important;
+  }
+  .ac-hero {
+    grid-template-columns: 1fr !important;
+    padding: 22px !important;
+  }
+  .ac-jump-grid,
+  .ac-art-grid,
+  .ac-levels {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* === V9.3.1 DARK PANEL CONTRAST LOCK === */
+.ac-hero button:not(.primary):not(.btn-primary),
+.ac-hero .v8-btn.ghost {
+  color: #f4f6fa !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-radius: 999px !important;
+}
+.ac-hero button:not(.primary):not(.btn-primary):hover {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(255, 200, 21, 0.5) !important;
+}
+
+.v9-dark-panel {
+  --fg: #f4f6fa;
+  --fg-2: #cbd5e1;
+  --muted: #9aa3b5;
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --surface: #131826;
+  --surface-2: rgba(255, 255, 255, 0.06);
+  color: #f4f6fa !important;
+}
+.v9-dark-panel h2,
+.v9-dark-panel h3,
+.v9-dark-panel strong,
+.v9-dark-panel .v8-btn.ghost {
+  color: #f4f6fa !important;
+}
+.v9-dark-panel .v8-muted {
+  color: #9aa3b5 !important;
+}
+.v9-dark-panel .card-soft {
+  background: rgba(255, 255, 255, 0.055) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #f4f6fa !important;
+}
+.v9-dark-panel .v8-btn.ghost {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 999px !important;
+}
+.v9-dark-panel .v8-btn.primary {
+  background: var(--v9-gold) !important;
+  color: var(--v9-gold-ink) !important;
+  border-radius: 999px !important;
+  font-weight: 700 !important;
+}

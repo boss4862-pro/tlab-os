@@ -38,6 +38,19 @@ LOCAL_OVERRIDE_CANDIDATES = [
 # Verified real published Facebook videos from Trade Like a Boss Queue (view-only Post IDs, zero MP4/Drive links).
 VERIFIED_REAL_VIDEOS: list[dict[str, Any]] = [
     {
+        "post_id": "1840607923916305",
+        "slug": "BOSS-BRIEF-2026-12-08",
+        "date_ict": "2026-12-08",
+        "published_at": "2026-12-08T09:42:00+07:00",
+        "kind": "morning_brief",
+        "kind_label_th": "เล่าข่าวเช้าประจำวัน",
+        "title": "เฟดจ่อขึ้นดอก 98.3% แต่ทองโลกดีด $3,791 ทองไทยเปิดบวก +100 บ.",
+        "summary_th": "เช้าอังคาร 8 ธ.ค. ตลาดให้โอกาส 98.3% ว่าเฟดขึ้นดอกเบี้ยคืนพฤหัสฯ และยีลด์ 10 ปีแตะ 5.0% แต่ทองโลกดีดจาก $3,761 มายืน $3,791 ทองแท่งไทยเปิดบวก +100 บ. ขายออก 60,700 บ. หลังธนาคารกลางจีน (PBOC) กวาดทองเพิ่มเดือนที่ 25 พร้อมแผนจับตาสองทาง",
+        "duration_sec": 132,
+        "direction": "up",
+        "tags": ["ข่าวเช้า", "XAU/USD", "ทองไทย", "Fed", "PBOC"],
+    },
+    {
         "post_id": "2191700231448358",
         "slug": "BOSS-BRIEF-2026-12-07",
         "date_ict": "2026-12-07",
@@ -267,6 +280,28 @@ def _fetch_from_csv_url(csv_url: str) -> list[dict[str, Any]]:
     return out
 
 
+def _fetch_from_supabase() -> list[dict[str, Any]]:
+    """Fetch latest cloud video_briefs from Supabase market_feeds (100% Cloud-Only, works when studio PC is off)."""
+    base = (os.getenv("SUPABASE_URL") or os.getenv("VITE_SUPABASE_URL") or "").strip().rstrip("/")
+    key = (os.getenv("SUPABASE_PUBLISHABLE_KEY") or os.getenv("VITE_SUPABASE_PUBLISHABLE_KEY") or "").strip()
+    if not base or not key:
+        return []
+    try:
+        r = httpx.get(
+            f"{base}/rest/v1/market_feeds",
+            params={"key": "eq.video_briefs", "select": "payload"},
+            headers={"apikey": key, "Accept": "application/json"},
+            timeout=14.0,
+        )
+        rows = r.json() if r.status_code == 200 else []
+        payload = rows[0].get("payload") if isinstance(rows, list) and rows and isinstance(rows[0], dict) else None
+        if isinstance(payload, dict) and isinstance(payload.get("items"), list):
+            return payload["items"]
+    except Exception as exc:
+        print(f"Warn: video_briefs Supabase fetch skipped ({type(exc).__name__})")
+    return []
+
+
 def build_video_briefs(
     out_path: Path,
     scrub_fn: Callable[[Any], Any],
@@ -310,6 +345,9 @@ def build_video_briefs(
                 ingest(entries)
             except Exception:
                 pass
+
+    # 3b. Cloud Supabase market_feeds.video_briefs (preserves cloud-pushed videos when PC is off)
+    ingest(_fetch_from_supabase())
 
     # 4. Optional live Queue CSV URL (highest priority when configured in GitHub Secrets)
     csv_url = (os.getenv("TLAB_QUEUE_CSV_URL") or "").strip()

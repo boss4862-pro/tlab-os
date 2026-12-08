@@ -295,8 +295,33 @@ export const DailyAnalysisReader: React.FC<{
 }> = ({ termData, persona = 'thai', thaiGoldCtx, goldFlow, isAdmin = false }) => {
   const intel = termData?.morning_intel;
   const ms = termData?.market_state;
-  const chain = termData?.active_plan_chain || ms?.active_plan_chain || intel?.plan_chain || {};
-  const rawSessions = chain?.sessions || {};
+  const chains = [ms?.active_plan_chain, termData?.active_plan_chain, intel?.plan_chain].filter(Boolean);
+  const newestDate = chains
+    .map((c: any) => String(c?.date_ict || ''))
+    .filter(Boolean)
+    .sort()
+    .at(-1);
+  const mergedSessions: Record<string, any> = {};
+  for (const c of chains) {
+    if (newestDate && c?.date_ict && String(c.date_ict) !== newestDate) continue;
+    const sc = c?.sessions || {};
+    for (const k of ['morning', 'london', 'postnews'] as const) {
+      if (sc[k]) mergedSessions[k] = { ...mergedSessions[k], ...sc[k] };
+    }
+  }
+  const latestActiveSession =
+    (mergedSessions.postnews && 'postnews') ||
+    (mergedSessions.london && 'london') ||
+    chains.at(-1)?.active_session ||
+    (mergedSessions.morning && 'morning');
+  const chain = {
+    ...chains[0],
+    ...chains.at(-1),
+    date_ict: newestDate || chains.at(-1)?.date_ict,
+    active_session: latestActiveSession,
+    sessions: mergedSessions,
+  };
+  const rawSessions = mergedSessions;
   const { items: newsItems } = useNewsWire();
   const [liqSnap, setLiqSnap] = useState<any>(null);
   const [readerNewsIdx, setReaderNewsIdx] = useState<number | null>(null);

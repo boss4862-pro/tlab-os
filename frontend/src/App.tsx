@@ -14,11 +14,16 @@ import { BossCopilotDrawer } from './components/BossCopilotDrawer';
 import { AuthModal } from './components/AuthModal';
 import { ComplianceFooter } from './components/ComplianceFooter';
 import { PrefsProvider, usePrefs } from './v7/prefs';
-import type { PageKey } from './v7/nav';
+import { hubGroupFor, type PageKey } from './v7/nav';
 import { BottomNav, Ticker, TopBar } from './v7/components/AppChrome';
 import { HomePage, LabPage, MapPage, PlanPage, ThaiPage } from './v7/pages';
+import { LandingShowcase } from './v9/LandingShowcase';
+import { SubHubBar } from './v9/SubHubBar';
 import './v7/v7.css';
 import './v8/v8.css';
+import './v9/v9-luxury.css';
+import './v9/v9-modules.css';
+import './v9/v10-liquid-binance.css';
 
 class PageErrorBoundary extends React.Component<
   { children: React.ReactNode; onReset: () => void },
@@ -55,12 +60,12 @@ class PageErrorBoundary extends React.Component<
   }
 }
 
-const PUBLIC_PAGES: PageKey[] = ['today', 'plan', 'thai', 'map', 'lab', 'market', 'academy', 'chart', 'tools'];
+const PUBLIC_PAGES: PageKey[] = ['welcome', 'today', 'plan', 'thai', 'map', 'lab', 'market', 'academy', 'chart', 'tools'];
 const MARKET_TABS: MarketTab[] = ['overview', 'news', 'insights', 'videos', 'calendar', 'compare', 'editorial'];
 const TOOL_IDS: ToolId[] = ['lot', 'atr', 'clock', 'prop', 'units', 'pivot', 'check', 'gamma', 'pwa'];
 
 function readUrlRoute(): { page: PageKey; marketTab?: MarketTab; toolId?: ToolId } {
-  if (typeof window === 'undefined') return { page: 'today' };
+  if (typeof window === 'undefined') return { page: 'welcome' };
   try {
     const sp = new URLSearchParams(window.location.search);
     const rawPage = (sp.get('p') || sp.get('page') || window.location.hash.replace(/^#\/?/, '')).trim().toLowerCase();
@@ -69,12 +74,12 @@ function readUrlRoute(): { page: PageKey; marketTab?: MarketTab; toolId?: ToolId
     if (rawPage === 'gamma') {
       return { page: 'tools', marketTab: undefined, toolId: 'gamma' };
     }
-    const page = (PUBLIC_PAGES as string[]).includes(rawPage) ? (rawPage as PageKey) : 'today';
+    const page = (PUBLIC_PAGES as string[]).includes(rawPage) ? (rawPage as PageKey) : 'welcome';
     const marketTab = (MARKET_TABS as string[]).includes(rawTab) ? (rawTab as MarketTab) : undefined;
     const toolId = (TOOL_IDS as string[]).includes(rawTool) ? (rawTool as ToolId) : undefined;
     return { page, marketTab, toolId };
   } catch {
-    return { page: 'today' };
+    return { page: 'welcome' };
   }
 }
 
@@ -83,7 +88,7 @@ function writeUrlRoute(page: PageKey, marketTab?: MarketTab, toolId?: ToolId) {
   try {
     const url = new URL(window.location.href);
     url.searchParams.delete('page');
-    if (page === 'today') {
+    if (page === 'welcome') {
       url.searchParams.delete('p');
       url.searchParams.delete('tab');
       url.searchParams.delete('tool');
@@ -242,11 +247,32 @@ function Shell() {
         loading={loading}
         connMode={connMode}
         lastTickAt={lastTickAt}
+        quote={xau}
+        termData={termData}
+        thaiGoldCtx={thaiGoldCtx}
+        onSelectTool={(t) => {
+          setToolId(t);
+          setPage('tools');
+          writeUrlRoute('tools', undefined, t);
+          if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
       />
-      <Ticker quote={xau} termData={termData} lastTickAt={lastTickAt} thaiGoldCtx={thaiGoldCtx} />
+      {page !== 'welcome' && <Ticker quote={xau} termData={termData} lastTickAt={lastTickAt} thaiGoldCtx={thaiGoldCtx} />}
 
-      <main className="v7-main">
+      <main className={`v7-main ${page === 'welcome' ? 'v9-main-wide' : ''}`}>
+        <SubHubBar group={hubGroupFor(page)} page={page} onNavigate={navigate} />
         <PageErrorBoundary key={`${page}-${persona}`} onReset={() => loadTerminal()}>
+          {page === 'welcome' && (
+            <LandingShowcase
+              termData={termData}
+              quote={xau}
+              thaiGoldCtx={thaiGoldCtx}
+              goldFlow={goldFlow}
+              user={user}
+              onNavigate={navigate}
+              onLogin={() => openAuthModal('login')}
+            />
+          )}
           {page === 'today' && <HomePage {...pageProps} />}
           {page === 'plan' && <PlanPage {...pageProps} />}
           {page === 'thai' && <ThaiPage {...pageProps} />}

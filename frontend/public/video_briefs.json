@@ -1,6 +1,6 @@
 {
   "schema": "tlab-video-briefs-v1",
-  "updated_at_ict": "2026-12-08T11:19:26+07:00",
+  "updated_at_ict": "2026-12-08T16:37:47+07:00",
   "member_safe": true,
   "view_only": true,
   "allow_download": false,
@@ -9,6 +9,30 @@
   "page_url": "https://www.facebook.com/1456371810882461",
   "count": 7,
   "items": [
+    {
+      "id": "fb-1840607923916305",
+      "post_id": "1840607923916305",
+      "slug": "BOSS-BRIEF-2026-12-08",
+      "date_ict": "2026-12-08",
+      "published_at": "2026-12-08T09:42:00+07:00",
+      "kind": "morning_brief",
+      "kind_label_th": "เล่าข่าวเช้าประจำวัน",
+      "title": "เฟดจ่อขึ้นดอก 98.3% แต่ทองโลกดีด $3,791 ทองไทยเปิดบวก +100 บ.",
+      "summary_th": "เช้าอังคาร 8 ธ.ค. ตลาดให้โอกาส 98.3% ว่าเฟดขึ้นดอกเบี้ยคืนพฤหัสฯ และยีลด์ 10 ปีแตะ 5.0% แต่ทองโลกดีดจาก $3,761 มายืน $3,791 ทองแท่งไทยเปิดบวก +100 บ. ขายออก 60,700 บ. หลังธนาคารกลางจีน (PBOC) กวาดทองเพิ่มเดือนที่ 25 พร้อมแผนจับตาสองทาง",
+      "duration_sec": 132,
+      "direction": "up",
+      "tags": [
+        "ข่าวเช้า",
+        "XAU/USD",
+        "ทองไทย",
+        "Fed",
+        "PBOC"
+      ],
+      "fb_url": "https://www.facebook.com/1456371810882461/videos/1840607923916305/",
+      "embed_url": "https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2F1456371810882461%2Fvideos%2F1840607923916305%2F&show_text=false&width=360&t=0",
+      "view_only": true,
+      "allow_download": false
+    },
     {
       "id": "fb-2191700231448358",
       "post_id": "2191700231448358",
@@ -145,28 +169,6 @@
       ],
       "fb_url": "https://www.facebook.com/1456371810882461/videos/2284021495873863/",
       "embed_url": "https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2F1456371810882461%2Fvideos%2F2284021495873863%2F&show_text=false&width=360&t=0",
-      "view_only": true,
-      "allow_download": false
-    },
-    {
-      "id": "fb-1719894666162788",
-      "post_id": "1719894666162788",
-      "slug": "BOSS-BRIEF-2026-11-30",
-      "date_ict": "2026-11-30",
-      "published_at": "2026-11-30T11:07:47+07:00",
-      "kind": "morning_brief",
-      "kind_label_th": "เล่าข่าวเช้าประจำวัน",
-      "title": "ทองโลกเปิดพุ่ง $3,720 ทองไทยจ่อ +550 บาท เช็ก 3 ตัวเลขสำคัญก่อนไล่",
-      "summary_th": "ทองโลกเปิดสัปดาห์พุ่งขึ้นทดสอบ $3,720 ดันทองไทยจ่อบวก +550 บาท สรุป 3 ตัวเลขสำคัญที่ต้องเช็กก่อนไล่ราคาและโซนรอจังหวะ",
-      "duration_sec": 98,
-      "direction": "up",
-      "tags": [
-        "ข่าวเช้า",
-        "XAU/USD",
-        "ทองไทย"
-      ],
-      "fb_url": "https://www.facebook.com/1456371810882461/videos/1719894666162788/",
-      "embed_url": "https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2F1456371810882461%2Fvideos%2F1719894666162788%2F&show_text=false&width=360&t=0",
       "view_only": true,
       "allow_download": false
     }

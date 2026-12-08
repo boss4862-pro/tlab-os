@@ -38,8 +38,8 @@ const toNum = (s: string) => parseFloat(s.replace(/,/g, ''));
 
 function parseSetup(text: string | undefined | null) {
   const t = String(text || '');
-  const entry = t.match(/Entry\s*\$?\s*([\d,\.]+)\s*[-–]\s*\$?\s*([\d,\.]+)/i);
-  const sl = t.match(/SL\s*\$?\s*([\d,\.]+)/i);
+  const entry = t.match(/Entry\s*\$?\s*([\d,.]+)\s*[-–]\s*\$?\s*([\d,.]+)/i);
+  const sl = t.match(/SL\s*\$?\s*([\d,.]+)/i);
   const tpPart = t.match(/TP\s*([^|(]*)/i);
   if (!entry || !sl) return null;
   const lo = Math.min(toNum(entry[1]), toNum(entry[2]));

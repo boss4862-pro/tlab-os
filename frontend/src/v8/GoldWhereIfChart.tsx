@@ -528,7 +528,7 @@ export const GoldWhereIfChart: React.FC<Props> = ({ livePrice, goldFlow }) => {
 
   return (
     <section
-      className="v8-card stack"
+      className="v8-card stack v9-dark-panel"
       style={{
         gap: 12,
         padding: 16,

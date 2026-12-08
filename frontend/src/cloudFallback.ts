@@ -829,13 +829,13 @@ function runRealBarByBarBacktest(candles: any[], presetId: string, customPrompt:
     const mSl = p.match(/(?:sl\s*)?(\d+(?:\.\d+)?)\s*(?:x|×)?\s*atr/);
     if (mSl) slMult = Math.max(0.5, Math.min(4.0, Number(mSl[1])));
 
-    const mEma = p.match(/ema\s*(\d+)\s*[/,\-]\s*(\d+)/);
+    const mEma = p.match(/ema\s*(\d+)\s*[/,-]\s*(\d+)/);
     if (mEma) {
       fastEmaP = Math.max(5, Math.min(50, Number(mEma[1])));
       slowEmaP = Math.max(fastEmaP + 5, Math.min(200, Number(mEma[2])));
     }
 
-    const mRsi = p.match(/rsi\s*(\d+)\s*[/,\-]\s*(\d+)/);
+    const mRsi = p.match(/rsi\s*(\d+)\s*[/,-]\s*(\d+)/);
     if (mRsi) {
       rsiLow = Math.max(15, Math.min(45, Number(mRsi[1])));
       rsiHigh = Math.max(55, Math.min(85, Number(mRsi[2])));

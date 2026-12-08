@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="th" data-theme="dark" data-visual="editorial" data-persona="thai">
+<html lang="th" data-theme="light" data-visual="editorial" data-persona="thai">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -8,7 +8,7 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.json" />
-    <meta name="theme-color" content="#090b10" />
+    <meta name="theme-color" content="#f3f3f3" />
     <script>
       // Apply the saved look before first paint (no flash): visual mode, theme and persona.
       (function () {
@@ -16,7 +16,7 @@
           var t = localStorage.getItem('tlab_v7_theme');
           var p = localStorage.getItem('tlab_v7_persona');
           var visual = 'editorial';
-          var theme = t === 'light' ? 'light' : 'dark';
+          var theme = t === 'dark' ? 'dark' : 'light';
           var root = document.documentElement;
           root.setAttribute('data-visual', visual);
           root.setAttribute('data-theme', theme);
@@ -26,7 +26,7 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700;800&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet" />
   </head>
   <body>
     <div id="root"></div>

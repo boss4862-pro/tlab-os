@@ -76,7 +76,7 @@ export const WhereIfLiveRadar: React.FC<Props> = ({ livePrice, goldFlow, onOpenC
 
   return (
     <section
-      className="v8-card stack"
+      className="v8-card stack v9-dark-panel"
       style={{
         gap: 14,
         border: '1px solid rgba(244,193,82,0.38)',

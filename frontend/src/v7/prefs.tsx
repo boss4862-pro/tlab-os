@@ -43,7 +43,7 @@ const Ctx = createContext<Prefs | null>(null);
 export function PrefsProvider({ children }: { children: React.ReactNode }) {
   // v8: one Minimal Premium visual. Defaults: dark (Obsidian) and the Thai bar-gold persona.
   const visual: Visual = 'editorial';
-  const [theme, setThemeState] = useState<Theme>(() => read<Theme>(K_THEME, ['light', 'dark'], 'dark'));
+  const [theme, setThemeState] = useState<Theme>(() => read<Theme>(K_THEME, ['light', 'dark'], 'light'));
   const [persona, setPersonaState] = useState<Persona>(() => read<Persona>(K_PERSONA, ['thai', 'xau'], 'thai'));
 
   const effectiveTheme: Theme = theme;
@@ -54,7 +54,7 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     root.setAttribute('data-theme', effectiveTheme);
     root.setAttribute('data-persona', persona);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', effectiveTheme === 'dark' ? '#090b10' : '#f8f7f4');
+    if (meta) meta.setAttribute('content', effectiveTheme === 'dark' ? '#080a0f' : '#f3f3f3');
   }, [visual, effectiveTheme, persona]);
 
   // Kept for compatibility: the terminal skin was retired in v8.

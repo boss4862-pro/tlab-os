@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LayoutGrid, LogIn, LogOut, Moon, RefreshCw, ShieldCheck, Sun, TrendingUp, User, X } from 'lucide-react';
+import { ChevronDown, LayoutGrid, LogIn, LogOut, Moon, RefreshCw, ShieldCheck, Sun, TrendingUp, User, X } from 'lucide-react';
 import { usePrefs, type Persona } from '../prefs';
-import { navFor, type NavDef, type PageKey } from '../nav';
+import { isNavActive, navFor, type NavDef, type PageKey } from '../nav';
 import { fmt2 } from '../lib/format';
 import { computeMacroBias } from '../lib/macroBias';
 import { currentSession, goldMarketState, ictClock, ictHm, useNow } from '../../v8/lib/market';
 import type { ThaiGoldCtx } from '../../v8/lib/thaiGold';
+import type { ToolId } from '../../components/ToolsPortfolioPage';
+import { MegaMenu, type MegaKey } from '../../v9/MegaMenu';
 
 interface TopBarProps {
   page: PageKey;
@@ -21,6 +23,9 @@ interface TopBarProps {
   /** Epoch ms of the last XAU/USD price change, for the honest "last price" label. */
   lastTickAt?: number | null;
   thaiGoldCtx?: ThaiGoldCtx;
+  quote?: any;
+  termData?: any;
+  onSelectTool?: (t: ToolId) => void;
 }
 
 export const PersonaSwitch: React.FC = () => {
@@ -73,27 +78,49 @@ export const LiveStatus: React.FC<{ connMode: TopBarProps['connMode']; lastTickA
   return <span className="v8-status stale" title={`ยังไม่ได้รับราคาสด${last || ' · แสดงข้อมูลล่าสุด'}`}><i />ข้อมูลล่าสุด</span>;
 };
 
-export const TopBar: React.FC<TopBarProps> = ({ page, onNavigate, isAdmin, user, onLogin, onLogout, onAccount, onRefresh, loading, connMode, lastTickAt }) => {
+export const TopBar: React.FC<TopBarProps> = ({ page, onNavigate, isAdmin, user, onLogin, onLogout, onAccount, onRefresh, loading, connMode, lastTickAt, thaiGoldCtx, quote, termData, onSelectTool }) => {
   const { effectiveTheme, setTheme, persona } = usePrefs();
   const nav = navFor(persona, isAdmin);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [megaOpen, setMegaOpen] = useState<MegaKey | null>(null);
   const ref = useRef<HTMLDivElement | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
+  const closeTimer = useRef<number | null>(null);
+
+  const scheduleClose = () => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => setMegaOpen(null), 160);
+  };
+  const cancelClose = () => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+  };
 
   useEffect(() => {
-    if (!moreOpen) return;
+    if (!moreOpen && !megaOpen) return;
     const h = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setMoreOpen(false);
+      if (navRef.current && !navRef.current.contains(e.target as Node)) setMegaOpen(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMoreOpen(false);
+        setMegaOpen(null);
+      }
     };
     document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [moreOpen]);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', h);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [moreOpen, megaOpen]);
 
   const moreActive = nav.more.some((m) => m.id === page);
 
   return (
     <header className="v7-top">
       <div className="v7-top-inner">
-        <button className="v7-brand" onClick={() => onNavigate('today')} aria-label="TLaB OS หน้าแรก">
+        <button className="v7-brand" onClick={() => onNavigate('welcome')} aria-label="TLaB OS หน้าแรก Showcase">
           <span className="v7-logo"><TrendingUp size={16} strokeWidth={2.4} /></span>
           <span className="v7-brand-text">
             <b>TLAB<i>OS</i></b>
@@ -101,20 +128,59 @@ export const TopBar: React.FC<TopBarProps> = ({ page, onNavigate, isAdmin, user,
           </span>
         </button>
 
-        <nav className="v7-tabs" aria-label="เมนูหลัก">
-          {nav.primary.map((it) => (
-            <button key={it.id} className={`v7-tab ${page === it.id ? 'on' : ''}`} onClick={() => onNavigate(it.id)}>
-              {it.icon}
-              <span>{it.label}</span>
-            </button>
-          ))}
-          <div className="v7-more-wrap" ref={ref}>
-            <button className={`v7-tab ${moreActive ? 'on' : ''}`} onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen}>
-              <LayoutGrid size={17} />
-              <span>เพิ่มเติม</span>
-            </button>
-            {moreOpen && <MoreMenu items={nav.more} page={page} onNavigate={onNavigate} onClose={() => setMoreOpen(false)} />}
-          </div>
+        <nav className="v7-tabs" ref={navRef} aria-label="เมนูหลัก" onMouseLeave={scheduleClose} onMouseEnter={cancelClose}>
+          {nav.primary.map((it) => {
+            const megaKind: MegaKey | null = it.id === 'plan' ? 'analyze' : it.id === 'tools' ? 'toolkit' : null;
+            const isOpen = megaKind !== null && megaOpen === megaKind;
+            return (
+              <div
+                key={it.id}
+                className="v10-nav-slot"
+                onMouseEnter={() => {
+                  cancelClose();
+                  if (megaKind) setMegaOpen(megaKind);
+                  else setMegaOpen(null);
+                }}
+              >
+                <button
+                  className={`v7-tab ${isNavActive(it, page) ? 'on' : ''} ${isOpen ? 'mega-open' : ''}`}
+                  aria-expanded={megaKind ? isOpen : undefined}
+                  aria-haspopup={megaKind ? 'menu' : undefined}
+                  onClick={() => {
+                    onNavigate(it.id);
+                    setMegaOpen(null);
+                  }}
+                >
+                  {it.icon}
+                  <span>{it.label}</span>
+                  {it.id === 'today' && <em className="v10-nav-new">LIVE</em>}
+                  {megaKind && <ChevronDown size={13} className={`v10-chev ${isOpen ? 'rot' : ''}`} />}
+                </button>
+                {isOpen && megaKind && (
+                  <div className="v10-mega-anchor" onMouseEnter={cancelClose} onMouseLeave={scheduleClose}>
+                    <MegaMenu
+                      kind={megaKind}
+                      quote={quote}
+                      termData={termData}
+                      thaiGoldCtx={thaiGoldCtx}
+                      onNavigate={onNavigate}
+                      onSelectTool={onSelectTool}
+                      onClose={() => setMegaOpen(null)}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {nav.more.length > 0 && (
+            <div className="v7-more-wrap" ref={ref}>
+              <button className={`v7-tab ${moreActive ? 'on' : ''}`} onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen}>
+                <LayoutGrid size={17} />
+                <span>ผู้ดูแล</span>
+              </button>
+              {moreOpen && <MoreMenu items={nav.more} page={page} onNavigate={onNavigate} onClose={() => setMoreOpen(false)} />}
+            </div>
+          )}
         </nav>
 
         <div className="v7-actions">
@@ -191,6 +257,19 @@ export const Ticker: React.FC<TickerProps> = ({ quote, termData, lastTickAt, tha
 
   return (
     <div className="v8-ticker" aria-label="ราคาตลาด">
+      {/* Dedicated Mobile Dual-Quote Strip (2 core prices only — zero clutter on phones) */}
+      <div className="v10-mob-ticker">
+        <span className={`v10-mt-cell ${flash}`}>
+          <em>XAU/USD</em>
+          <b className="mono">{price !== null ? `${fmt2(price)}` : '—'}</b>
+          <Chg v={quote?.change_24h_pct} />
+        </span>
+        <i className="v10-mt-sep" />
+        <span className="v10-mt-cell">
+          <em>ทองแท่ง 96.5%</em>
+          <b className="mono">{thaiSell !== null ? `${thaiSell.toLocaleString('en-US')} ฿` : '—'}</b>
+        </span>
+      </div>
       <div className="v8-ticker-inner">
         <span className={`v8-tk v8-tk-xau ${flash}`} title={quote?.source}>
           <em>XAU/USD</em>
@@ -235,15 +314,17 @@ export const BottomNav: React.FC<BottomNavProps> = ({ page, onNavigate, isAdmin 
       {open && <MoreMenu sheet items={nav.mobileMore} page={page} onNavigate={onNavigate} onClose={() => setOpen(false)} />}
       <nav className="v7-bottom" aria-label="เมนูมือถือ">
         {nav.mobilePrimary.map((it) => (
-          <button key={it.id} className={page === it.id ? 'on' : ''} onClick={() => { onNavigate(it.id); setOpen(false); }}>
+          <button key={it.id} className={isNavActive(it, page) ? 'on' : ''} onClick={() => { onNavigate(it.id); setOpen(false); }}>
             {it.icon}
             <span>{it.short}</span>
           </button>
         ))}
-        <button className={moreActive || open ? 'on' : ''} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-          <LayoutGrid size={18} />
-          <span>เมนู</span>
-        </button>
+        {nav.mobileMore.length > 0 && (
+          <button className={moreActive || open ? 'on' : ''} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+            <LayoutGrid size={18} />
+            <span>ผู้ดูแล</span>
+          </button>
+        )}
       </nav>
     </>
   );

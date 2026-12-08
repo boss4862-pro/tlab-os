@@ -46,6 +46,7 @@ jobs:
           SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
           TLAB_SYNC_SECRET: ${{ secrets.TLAB_SYNC_SECRET }}
+          TLAB_QUEUE_CSV_URL: ${{ secrets.TLAB_QUEUE_CSV_URL }}
           PYTHONPATH: .
         run: python scripts/sync_tlab_feeds.py
 
