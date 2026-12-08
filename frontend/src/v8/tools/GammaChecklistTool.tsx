@@ -235,7 +235,7 @@ export const GammaChecklistTool: React.FC<Props> = ({ onOpenMap, onOpenPlan }) =
           )}
         </div>
         <p className="v8-muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.6 }}>
-          ข้อมูล <b>Net Drift ออปชันรายวินาที</b> ของตลาดสหรัฐฯ เป็นฟีดเสียเงินรายเดือน (~$50–$150/เดือน) แต่คุณเช็กครบทั้ง 2 ครึ่ง (<b>WHERE + IF</b>) แบบเรียลไทม์ฟรี ฿0 บนเว็บ <b>tlabgold.com</b> หน้า <b>สภาพคล่อง &amp; รายใหญ่</b> ได้ทันทีตามตารางเทียบด้านล่างนี้:
+          ข้อมูล <b>Net Drift ออปชันรายวินาที</b> ของตลาดสหรัฐฯ เป็นฟีดเสียเงินรายเดือน (~$50–$150/เดือน) แต่คุณเช็กครบทั้ง 2 ครึ่ง (<b>WHERE + IF</b>) พร้อม <b>กราฟแท่งเทียนสด + ฟองวอลุ่ม (Volume Bubbles) + เส้นกำแพง + กราฟ CVD + สัญญาคงค้าง</b> ได้ครบในหน้าเดียวฟรี ฿0 บนเว็บ <b>tlabgold.com</b> หน้า <b>สภาพคล่อง &amp; รายใหญ่</b> โดยไม่ต้องสลับไปเปิดเว็บอื่น:
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10 }}>
           <div className="card-soft stack-sm" style={{ padding: 12, gap: 4 }}>

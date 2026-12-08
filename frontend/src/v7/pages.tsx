@@ -14,6 +14,7 @@ import { PastMacroCard } from '../v8/PastMacroCard';
 import { ThaiBrokerBoard } from '../v8/ThaiBrokerBoard';
 import { GoldOrderFlowPanel, GoldOrderFlowStrip } from '../v8/GoldOrderFlow';
 import { WhereIfLiveRadar } from '../v8/WhereIfLiveRadar';
+import { GoldWhereIfChart } from '../v8/GoldWhereIfChart';
 import { DailyAnalysisReader } from '../v8/DailyAnalysisReader';
 import { DailyVideoBriefs } from '../v8/DailyVideoBriefs';
 import type { GoldFlowState } from '../v8/lib/goldFlow';
@@ -173,8 +174,9 @@ export const MapPage: React.FC<PageProps> = ({ persona, termData, quote, thaiGol
   const m = useMarket(termData, quote);
   return (
     <div className="v7-page stack">
-      <SectionHead eyebrow="Institutional Liquidity & Smart Money" title="สภาพคล่อง จุดเปลี่ยนเกม และสถานะรายใหญ่" sub="ดูให้จบใน 10 วินาที: กำแพงอยู่ตรงไหน เหนือ/ใต้จุดเปลี่ยนเกม และแรงเคาะซื้อ–ขาย (CVD) จริงชี้ทางไหน" />
+      <SectionHead eyebrow="Institutional Liquidity & Smart Money" title="สภาพคล่อง จุดเปลี่ยนเกม และกราฟ Order Flow สด" sub="ดูครบในหน้าเดียวฟรี ฿0: กระดานเช็ก 4 ขั้น + กราฟแท่งเทียนสด ฟองวอลุ่ม เส้นกำแพง กราฟ CVD และสัญญาคงค้าง" />
       <WhereIfLiveRadar livePrice={m.price} goldFlow={goldFlow} onOpenChecklist={onOpenGamma} />
+      <GoldWhereIfChart livePrice={m.price} goldFlow={goldFlow} />
       {goldFlow && <GoldOrderFlowPanel flow={goldFlow} persona={persona} thaiGoldCtx={thaiGoldCtx} />}
       <LiquidityMap livePrice={m.price} />
       <SmartMoney />

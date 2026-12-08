@@ -20,7 +20,7 @@ function fmtCompactSignedUsd(v: number | null | undefined): string {
 
 export const WhereIfLiveRadar: React.FC<Props> = ({ livePrice, goldFlow, onOpenChecklist }) => {
   const { data: liq } = useFeed<LiquidityPayload>('liquidity_map.json', 60_000);
-  const [showGuide, setShowGuide] = useState(true);
+  const [showGuide, setShowGuide] = useState(false);
 
   const flow = goldFlow?.data;
   const spot = Number(livePrice) > 0 ? Number(livePrice) : flow?.consensus?.price || liq?.spot || 0;
