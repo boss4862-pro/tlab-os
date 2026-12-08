@@ -774,15 +774,21 @@ export const GoldWhereIfChart: React.FC<Props> = ({ livePrice, goldFlow }) => {
             <rect x={PAD_L} y={P2_TOP} width={PLOT_W} height={P2_H} fill="#080e1c" rx="6" />
             <rect x={PAD_L} y={P3_TOP} width={PLOT_W} height={P3_H} fill="#080e1c" rx="6" />
 
-            {/* Pane 1 Price Gridlines & Right Axis Labels */}
+            {/* Pane 1 Price Gridlines & Right Axis Labels (auto-hide tick labels that collide with wall/live pills) */}
             {priceTicks.map((tick, idx) => {
               const y = yPrice(tick);
+              const liveY = latestBar ? Math.max(P1_TOP + 8, Math.min(P1_BOT - 8, yPrice(latestBar.close))) : -999;
+              const collides =
+                Math.abs(y - liveY) < 15 ||
+                visibleOverlays.some((ov) => Math.abs(y - yPrice(ov.price)) < 15);
               return (
                 <g key={idx}>
                   <line x1={PAD_L} y1={y} x2={W - PAD_R} y2={y} stroke="rgba(148,163,184,0.10)" strokeWidth="1" />
-                  <text x={W - PAD_R + 8} y={y + 4} fill="#94a3b8" fontSize="11" fontFamily="monospace">
-                    {tick.toFixed(1)}
-                  </text>
+                  {!collides && (
+                    <text x={W - PAD_R + 8} y={y + 4} fill="#94a3b8" fontSize="11" fontFamily="monospace">
+                      {tick.toFixed(1)}
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -805,12 +811,14 @@ export const GoldWhereIfChart: React.FC<Props> = ({ livePrice, goldFlow }) => {
               })()
             )}
 
-            {/* Pane 1 Structural Liquidity Walls & POC */}
+            {/* Pane 1 Structural Liquidity Walls & POC (lines & zone bands under candles) */}
             {visibleOverlays.map((ov) => {
               const y = yPrice(ov.price);
               const bandTop = ov.high !== undefined ? Math.max(P1_TOP, Math.min(P1_BOT, yPrice(ov.high))) : y - 3;
               const bandBot = ov.low !== undefined ? Math.max(P1_TOP, Math.min(P1_BOT, yPrice(ov.low))) : y + 3;
               const bandH = Math.max(4, bandBot - bandTop);
+              const liveY = latestBar ? Math.max(P1_TOP + 8, Math.min(P1_BOT - 8, yPrice(latestBar.close))) : -999;
+              const hideRightPill = Math.abs(y - liveY) < 16;
               return (
                 <g key={ov.id}>
                   {ov.bg && ov.kind !== 'poc' && (
@@ -826,25 +834,14 @@ export const GoldWhereIfChart: React.FC<Props> = ({ livePrice, goldFlow }) => {
                     strokeDasharray={ov.dashed ? '6 4' : '3 3'}
                     opacity="0.92"
                   />
-                  {/* Left-side in-chart tag */}
-                  <rect
-                    x={PAD_L + 6}
-                    y={y - 11}
-                    width={Math.max(82, ov.shortLabel.length * 6.8 + 14)}
-                    height={17}
-                    rx="4"
-                    fill="rgba(6,10,20,0.88)"
-                    stroke={ov.color}
-                    strokeWidth="0.9"
-                  />
-                  <text x={PAD_L + 12} y={y + 1} fill={ov.color} fontSize="10.5" fontWeight="700">
-                    {ov.shortLabel}
-                  </text>
-                  {/* Right-axis price pill */}
-                  <rect x={W - PAD_R + 2} y={y - 9} width={78} height={18} rx="4" fill={ov.color} opacity="0.22" />
-                  <text x={W - PAD_R + 8} y={y + 4} fill={ov.color} fontSize="10.5" fontWeight="700" fontFamily="monospace">
-                    {ov.price.toFixed(0)}
-                  </text>
+                  {!hideRightPill && (
+                    <>
+                      <rect x={W - PAD_R + 2} y={y - 9} width={78} height={18} rx="4" fill="#0b1222" stroke={ov.color} strokeWidth="0.9" />
+                      <text x={W - PAD_R + 8} y={y + 4} fill={ov.color} fontSize="10.5" fontWeight="700" fontFamily="monospace">
+                        {ov.price.toFixed(0)}
+                      </text>
+                    </>
+                  )}
                 </g>
               );
             })}
@@ -916,6 +913,31 @@ export const GoldWhereIfChart: React.FC<Props> = ({ livePrice, goldFlow }) => {
                   </g>
                 );
               })}
+
+            {/* Pane 1 Wall Label Chips (rendered above candles/bubbles, auto-placed away from left-edge candles) */}
+            {visibleOverlays.map((ov) => {
+              const y = yPrice(ov.price);
+              const tagW = Math.max(84, ov.shortLabel.length * 6.8 + 16);
+              const leftBusy = bars.slice(0, 7).some((b) => Math.abs(yPrice(b.close) - y) < 24 || Math.abs(yPrice(b.high) - y) < 18);
+              const tagX = leftBusy ? W - PAD_R - tagW - 8 : PAD_L + 6;
+              return (
+                <g key={`lbl-${ov.id}`} style={{ pointerEvents: 'none' }}>
+                  <rect
+                    x={tagX}
+                    y={y - 10}
+                    width={tagW}
+                    height={18}
+                    rx="4"
+                    fill="rgba(6,10,20,0.92)"
+                    stroke={ov.color}
+                    strokeWidth="1"
+                  />
+                  <text x={tagX + 8} y={y + 2.5} fill={ov.color} fontSize="10.5" fontWeight="700">
+                    {ov.shortLabel}
+                  </text>
+                </g>
+              );
+            })}
 
             {/* Pane 1 Live Spot Price Line + Pill */}
             {latestBar && (

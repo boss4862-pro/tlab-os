@@ -42,14 +42,21 @@ export const WhereIfLiveRadar: React.FC<Props> = ({ livePrice, goldFlow, onOpenC
   const sellPct = flow?.taker_flow?.sell_pct ?? 50;
   const regimeCode = flow?.flow_regime?.code || 'balanced';
 
-  const buyFlowStrong = (cvd1h !== null && cvd1h > 500_000) || buyPct >= 53;
-  const sellFlowStrong = (cvd1h !== null && cvd1h < -500_000) || sellPct >= 53;
+  const cvdPos = cvd1h !== null && cvd1h > 500_000;
+  const cvdNeg = cvd1h !== null && cvd1h < -500_000;
+  const buyFlowStrong = cvdPos || (cvd1h === null && buyPct >= 53) || (!cvdNeg && buyPct >= 55);
+  const sellFlowStrong = cvdNeg || (cvd1h === null && sellPct >= 53) || (!cvdPos && sellPct >= 55);
+  const mixedFlow = (cvdNeg && buyPct >= 53) || (cvdPos && sellPct >= 53);
 
   let verdictTone: 'green' | 'red' | 'gold' = 'gold';
   let verdictTitle = 'แรงซื้อ–ขายยังสมดุล · รอราคาเข้าโซนกำแพงก่อนค่อยตัดสินใจ';
   let verdictDetail = 'ยังไม่เห็นแรงเคาะนำชัดเจนฝั่งใดฝั่งหนึ่ง ให้รอราคาแตะโซนจุดกลับตัวสถาบันหรือขอบ Value Area แล้วค่อยเช็ก CVD + แท่งปิดยืนยัน';
 
-  if (buyFlowStrong && abovePivot !== false) {
+  if (mixedFlow) {
+    verdictTone = 'gold';
+    verdictTitle = 'สัญญาณแรงเงินยังสวนทาง · รอ CVD และแรงเคาะชี้ทางเดียวกัน';
+    verdictDetail = 'แรงเคาะระยะสั้นกับ CVD 1 ชม. ยังขัดแย้งกัน ให้ดูฟองวอลุ่มบนกราฟสดด้านล่าง รอจนทั้ง CVD และแท่งปิดยืนยันตรงกันก่อนค่อยเข้าออเดอร์';
+  } else if (buyFlowStrong && abovePivot !== false) {
     verdictTone = 'green';
     verdictTitle = 'ฝั่งรับได้เปรียบ · โหมดนิ่ง + แรงซื้อสดและ CVD นำ';
     verdictDetail = 'ราคาอยู่เหนือจุดเปลี่ยนเกมและแรงเคาะซื้อจริงไหลเข้าหนุน หากราคาย่อแตะแนวรับหรือ POC แล้วไม่หลุด มีลุ้นตั้งฐานรับอยู่ (รอแท่งเทียนปิดยืนยัน + วาง SL เสมอ)';
