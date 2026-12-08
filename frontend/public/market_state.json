@@ -3,153 +3,54 @@
   "pipeline_version": "v4.7",
   "strategy_version": "TLAB Adaptive v4.0",
   "member_safe": true,
-  "date_ict": "2026-12-08",
-  "updated_at_ict": "2026-12-08 11:19 น.",
+  "date_ict": "2026-12-09",
+  "updated_at_ict": "2026-12-09 06:38 น.",
   "active_plan_chain": {
     "pipeline_version": "v4.9",
     "strategy_version": "TLAB Adaptive v4.2",
-    "date_ict": "2026-12-08",
+    "date_ict": "2026-12-09",
     "active_session": "morning",
-    "sessions": {
-      "morning": {
-        "session": "morning",
-        "spot_ref": 3769.23,
-        "switches": [
-          {
-            "be": 15,
-            "sl": 3774,
-            "tps": [
-              3814,
-              3834
-            ],
-            "newSide": "Buy",
-            "trigger": 3794,
-            "zoneLow": 3788,
-            "zoneHigh": 3793,
-            "condition": "H1_CLOSE_ABOVE"
-          }
-        ],
-        "buy_setup": "Entry $3,758-$3,765 | SL $3,747 | TP $3,785 / $3,804 (BE +$14) · เก็บสั้น (Scalp)",
-        "daily_bias": "แกว่งในกรอบรอผลเฟด น้ำหนักขึ้น 60% เน้นเก็บสั้น Buy $3,758-$3,765 (รอยืนยัน 15 นาที) คู่ดัก Sell สไนเปอร์ $3,787.5-$3,793.5",
-        "sell_setup": "Entry $3,787.5-$3,793.5 | SL $3,803 | TP $3,768 / $3,753 / $3,745 (BE +$14) · สไนเปอร์ (Sniper)",
-        "swing_plan": {
-          "biasUpPct": 55,
-          "timeframe": "H4/D1",
-          "biasDownPct": 45,
-          "summaryThai": "ภาพรวม 2-5 วันยังประคองเหนือเส้นค่าเฉลี่ยหลัก 4 ชั่วโมง ($3,688) โดยได้แรงซื้อธนาคารกลางจีนและกองทุน SPDR หนุน แต่ต้องระวังแรงเหวี่ยงจากประชุมเฟดและเงินเฟ้อสหรัฐฯ คืนวันพุธ-พฤหัสบดี",
-          "invalidationLevel": 3688
-        },
-        "bias_up_pct": 60,
-        "bias_down_pct": 40,
-        "headline_hook": "จีนตุนทองคำเพิ่มเป็นเดือนที่ 25 ติดต่อกัน แต่ทำไมทองโลกยังดีดไม่ผ่าน $3,800?",
-        "thai_gold_bar": "รับซื้อ 60,400 / ขายออก 60,600 บาท",
-        "updated_at_ict": "2026-12-08 07:44",
-        "short_term_plan": {
-          "guard": {
-            "buyMode": "CONFIRM_ONLY",
-            "sellMode": "ALLOW"
-          },
-          "biasUpPct": 60,
-          "timeframe": "H1/M15",
-          "biasDownPct": 40,
-          "summaryThai": "เน้นเก็บสั้น Buy โซน $3,758-$3,765 เมื่อแท่ง 15 นาทีปิดยืนยัน และตั้งดัก Sell สไนเปอร์ที่ $3,787.5-$3,793.5 จุดเปลี่ยนหน้าฝั่งขึ้นอยู่ที่ $3,754",
-          "invalidationLevel": 3754
-        },
-        "market_regime_v4": "RANGE_MEAN_REVERT",
-        "no_trade_windows": [],
-        "prior_plan_status": "",
-        "invalidation_level": 3754
-      }
-    },
-    "active_plan": {
-      "session": "morning",
-      "spot_ref": 3769.23,
-      "switches": [
-        {
-          "be": 15,
-          "sl": 3774,
-          "tps": [
-            3814,
-            3834
-          ],
-          "newSide": "Buy",
-          "trigger": 3794,
-          "zoneLow": 3788,
-          "zoneHigh": 3793,
-          "condition": "H1_CLOSE_ABOVE"
-        }
-      ],
-      "buy_setup": "Entry $3,758-$3,765 | SL $3,747 | TP $3,785 / $3,804 (BE +$14) · เก็บสั้น (Scalp)",
-      "daily_bias": "แกว่งในกรอบรอผลเฟด น้ำหนักขึ้น 60% เน้นเก็บสั้น Buy $3,758-$3,765 (รอยืนยัน 15 นาที) คู่ดัก Sell สไนเปอร์ $3,787.5-$3,793.5",
-      "sell_setup": "Entry $3,787.5-$3,793.5 | SL $3,803 | TP $3,768 / $3,753 / $3,745 (BE +$14) · สไนเปอร์ (Sniper)",
-      "swing_plan": {
-        "biasUpPct": 55,
-        "timeframe": "H4/D1",
-        "biasDownPct": 45,
-        "summaryThai": "ภาพรวม 2-5 วันยังประคองเหนือเส้นค่าเฉลี่ยหลัก 4 ชั่วโมง ($3,688) โดยได้แรงซื้อธนาคารกลางจีนและกองทุน SPDR หนุน แต่ต้องระวังแรงเหวี่ยงจากประชุมเฟดและเงินเฟ้อสหรัฐฯ คืนวันพุธ-พฤหัสบดี",
-        "invalidationLevel": 3688
-      },
-      "bias_up_pct": 60,
-      "bias_down_pct": 40,
-      "headline_hook": "จีนตุนทองคำเพิ่มเป็นเดือนที่ 25 ติดต่อกัน แต่ทำไมทองโลกยังดีดไม่ผ่าน $3,800?",
-      "thai_gold_bar": "รับซื้อ 60,400 / ขายออก 60,600 บาท",
-      "updated_at_ict": "2026-12-08 07:44",
-      "short_term_plan": {
-        "guard": {
-          "buyMode": "CONFIRM_ONLY",
-          "sellMode": "ALLOW"
-        },
-        "biasUpPct": 60,
-        "timeframe": "H1/M15",
-        "biasDownPct": 40,
-        "summaryThai": "เน้นเก็บสั้น Buy โซน $3,758-$3,765 เมื่อแท่ง 15 นาทีปิดยืนยัน และตั้งดัก Sell สไนเปอร์ที่ $3,787.5-$3,793.5 จุดเปลี่ยนหน้าฝั่งขึ้นอยู่ที่ $3,754",
-        "invalidationLevel": 3754
-      },
-      "market_regime_v4": "RANGE_MEAN_REVERT",
-      "no_trade_windows": [],
-      "prior_plan_status": "",
-      "invalidation_level": 3754
-    }
+    "sessions": {}
   },
   "thai_gold_decomposer": {
-    "spot_xau_usd": 3776.19,
-    "spot_change_usd": -4.88,
-    "spot_change_pct": -0.13,
-    "usdthb": 33.9,
-    "usdthb_change": 0.048,
-    "bar_sell": 60700,
-    "bar_buy": 60500,
+    "spot_xau_usd": 3754.86,
+    "spot_change_usd": -4.04,
+    "spot_change_pct": -0.11,
+    "usdthb": 33.82,
+    "usdthb_change": 0.005,
+    "bar_sell": 60650,
+    "bar_buy": 60450,
     "update_date": "08/12/2569",
-    "update_time": "เวลา 11:15 น. (ครั้งที่ 11)",
-    "theoretical_baht": 60544,
-    "local_premium_baht": 156,
-    "spot_driver_baht": -78,
-    "fx_driver_baht": 86,
-    "net_model_move_baht": 8,
+    "update_time": "เวลา 16:40 น. (ครั้งที่ 24)",
+    "theoretical_baht": 60060,
+    "local_premium_baht": 590,
+    "spot_driver_baht": -65,
+    "fx_driver_baht": 9,
+    "net_model_move_baht": -56,
     "baht_per_10usd": 160,
-    "baht_per_010thb": 179,
-    "primary_driver_th": "ค่าเงินบาท USD/THB เป็นตัวขับเคลื่อนหลัก",
-    "shanghai_cny_g": 807.98,
-    "shanghai_usd_oz": 3766.07,
-    "shanghai_premium_usd": -10.12,
-    "shanghai_as_of": "2026-12-08",
-    "shanghai_verdict_th": "พรีเมียมติดลบ → แรงซื้อทองจริงฝั่งจีนยังชะลอ"
+    "baht_per_010thb": 178,
+    "primary_driver_th": "ราคาทองโลก XAU/USD เป็นตัวนำหลัก",
+    "shanghai_cny_g": 811.46,
+    "shanghai_usd_oz": 3781.84,
+    "shanghai_premium_usd": 26.99,
+    "shanghai_as_of": "2026-12-09",
+    "shanghai_verdict_th": "พรีเมียมบวก → แรงซื้อทองคำกายภาพฝั่งจีน/เอเชียหนุนฐาน"
   },
   "macro_divergence": {
     "status": "STRUCTURAL_DIVERGENCE",
     "title_th": "ทองคำยืนสูงสวนทางดอกเบี้ยแท้จริง (Structural Bid)",
-    "description_th": "ดอกเบี้ยแท้จริงสหรัฐ 10 ปี (Real Yield) สูงที่ 2.90% แต่ทองคำยังยืนระดับ $3,776 สะท้อนแรงซื้อเชิงโครงสร้างจากธนาคารกลางและความเสี่ยงมหภาค มากกว่าเล่นตามดอกเบี้ยอย่างเดียว",
-    "real_yield_10y": 2.9,
-    "real_yield_as_of": "2026-12-04",
-    "us10y": 4.99,
-    "breakeven_10y": 2.12,
-    "yield_curve_10y2y": 0.22,
+    "description_th": "ดอกเบี้ยแท้จริงสหรัฐ 10 ปี (Real Yield) สูงที่ 2.89% แต่ทองคำยังยืนระดับ $3,755 สะท้อนแรงซื้อเชิงโครงสร้างจากธนาคารกลางและความเสี่ยงมหภาค มากกว่าเล่นตามดอกเบี้ยอย่างเดียว",
+    "real_yield_10y": 2.89,
+    "real_yield_as_of": "2026-12-07",
+    "us10y": 5.02,
+    "breakeven_10y": 2.13,
+    "yield_curve_10y2y": 0.18,
     "fed_balance_sheet_trillion": 6.74,
-    "vix": 23.25,
-    "gold_silver_ratio": 82.61
+    "vix": 21.84,
+    "gold_silver_ratio": 83.75
   },
   "confluence": {
-    "score": 49,
+    "score": 57,
     "bias": "MIXED",
     "verdict_th": "ฐานข้อมูลยังคานกัน — เน้นรอจังหวะในโซนสำคัญ",
     "factors": [
@@ -158,8 +59,8 @@
         "label": "มหภาค FRED (Real Yield · US10Y · VIX · DXY)",
         "score": 54,
         "signal": "NEUTRAL",
-        "value": "Real 2.90% · VIX 23.2 · DXY 104.691",
-        "as_of": "2026-12-04",
+        "value": "Real 2.89% · VIX 21.8 · DXY 104.753",
+        "as_of": "2026-12-07",
         "freshness": "สด/รายวัน"
       },
       {
@@ -183,10 +84,10 @@
       {
         "id": "asia_physical",
         "label": "แรงซื้อทองจริงเอเชีย & พรีเมียมไทย",
-        "score": 35,
-        "signal": "BEARISH",
-        "value": "เซี่ยงไฮ้ -10.1$/oz · พรีเมียมไทย +156 บ.",
-        "as_of": "2026-12-08",
+        "score": 72,
+        "signal": "BULLISH",
+        "value": "เซี่ยงไฮ้ +27.0$/oz · พรีเมียมไทย +590 บ.",
+        "as_of": "2026-12-09",
         "freshness": "รายวัน"
       }
     ]
@@ -194,90 +95,90 @@
   "order_flow_intel": {
     "ok": true,
     "perp_venue": "Hyperliquid",
-    "perp_price": 3778.45,
-    "futures_active_value_usd": 244440293,
-    "funding_rate_8h_pct": 0.0114,
-    "bid_ask_wall_ratio": 0.87,
+    "perp_price": 3754.65,
+    "futures_active_value_usd": 244058597,
+    "funding_rate_8h_pct": 0.005,
+    "bid_ask_wall_ratio": 0.8,
     "bid_liquidity_walls": [
       {
-        "price": 3770,
-        "size_oz": 886.39,
-        "notional_usd": 3341700
+        "price": 3750,
+        "size_oz": 891.3,
+        "notional_usd": 3342385
       },
       {
-        "price": 3710.0,
-        "size_oz": 589.25,
-        "notional_usd": 2186102
+        "price": 3660.0,
+        "size_oz": 650.45,
+        "notional_usd": 2380651
       },
       {
-        "price": 3775,
-        "size_oz": 526.83,
-        "notional_usd": 1988776
+        "price": 3740,
+        "size_oz": 553.19,
+        "notional_usd": 2068938
       }
     ],
     "ask_liquidity_walls": [
       {
-        "price": 3780,
-        "size_oz": 1016.78,
-        "notional_usd": 3843442
-      },
-      {
         "price": 3830.0,
-        "size_oz": 775.25,
-        "notional_usd": 2969209
+        "size_oz": 980.47,
+        "notional_usd": 3755182
       },
       {
-        "price": 3790,
-        "size_oz": 491.87,
-        "notional_usd": 1864202
+        "price": 3755,
+        "size_oz": 856.23,
+        "notional_usd": 3215128
+      },
+      {
+        "price": 3760,
+        "size_oz": 733.49,
+        "notional_usd": 2757928
       }
     ],
     "polymarket_fed": [
       {
         "title": "Fed Decision in December?",
-        "total_volume_usd": 121975429,
+        "total_volume_usd": 134301288,
         "dominant_action": "HIKE",
         "dominant_action_th": "ขึ้นดอกเบี้ย",
-        "dominant_pct": 98.5,
+        "dominant_pct": 98.7,
         "outcomes": [
           {
             "label": "25 bps increase",
             "action": "HIKE",
-            "last_traded_pct": 97.65
+            "last_traded_pct": 97.95
           },
           {
             "label": "No change",
             "action": "HOLD",
-            "last_traded_pct": 1.45
+            "last_traded_pct": 1.25
           },
           {
             "label": "50+ bps increase",
             "action": "HIKE",
-            "last_traded_pct": 0.85
+            "last_traded_pct": 0.75
           }
         ]
       },
       {
         "title": "Fed Decision in January?",
-        "total_volume_usd": 7051134,
+        "total_volume_usd": 7280969,
         "dominant_action": "HIKE",
         "dominant_action_th": "ขึ้นดอกเบี้ย",
-        "dominant_pct": 55.05,
+        "dominant_pct": 52.7,
         "outcomes": [
           {
             "label": "25 bps increase",
             "action": "HIKE",
-            "last_traded_pct": 53.5
+            "last_traded_pct": 51.5
           },
           {
             "label": "No change",
             "action": "HOLD",
-            "last_traded_pct": 41.5
+            "last_traded_pct": 43.5
           },
           {
             "label": "25 bps decrease",
             "action": "CUT",
-            "last_traded_pct": 1.65
+            "last_traded_pct": 1.85
           }
         ]
       }
@@ -285,21 +186,21 @@
   },
   "cross_assets": {
     "dxy": {
-      "price": 104.691,
-      "change_pct": 0.02,
-      "change_abs": 0.016,
-      "high": 104.737,
+      "price": 104.753,
+      "change_pct": 0.07,
+      "change_abs": 0.078,
+      "high": 104.943,
       "low": 104.61
     },
-    "us10y": 4.99,
-    "vix": 23.25,
-    "silver": 45.71,
-    "gold_silver_ratio": 82.61,
-    "oil_wti": 81.22,
+    "us10y": 5.02,
+    "vix": 21.84,
+    "silver": 44.84,
+    "gold_silver_ratio": 83.75,
+    "oil_wti": 82.16,
     "spdr_tonnes": 1034.4
   },
   "morning_summary_safe": "จีนตุนทองคำเพิ่มเป็นเดือนที่ 25 ติดต่อกัน แต่ทำไมทองโลกยังดีดไม่ผ่าน $3,800?",
-  "history_days_count": 8,
+  "history_days_count": 9,
   "recent_history": [
     {
       "date_ict": "2026-12-01",
@@ -444,9 +345,27 @@
       "spdr_tonnes": 1034.4,
       "confluence_score": 49,
       "morning_bias": "ขึ้น 60% / ลง 40%"
+    },
+    {
+      "date_ict": "2026-12-09",
+      "synced_at_ict": "2026-12-09 06:38 น.",
+      "spot_xau": 3754.86,
+      "thai_bar_sell": 60650,
+      "usdthb": 33.82,
+      "local_premium_baht": 590,
+      "shanghai_premium_usd": 26.99,
+      "dxy": 104.75,
+      "us10y": 5.02,
+      "real_yield_10y": 2.89,
+      "vix": 21.84,
+      "gold_silver_ratio": 83.75,
+      "cot_net": 92294,
+      "spdr_tonnes": 1034.4,
+      "confluence_score": 57,
+      "morning_bias": "ขึ้น 60% / ลง 40%"
     }
   ],
-  "share_summary_th": "สรุปสถานะทองคำ Trade Like a Boss (2026-12-08)\nทองโลก Spot: $3,776.19 (-4.9$) | ทองแท่งไทย 96.5%: 60,700 บาท\nตัวแยกแรงขับวันนี้: ทองโลก -78 บ. | เงินบาท +86 บ. (ค่าเงินบาท USD/THB เป็นตัวขับเคลื่อนหลัก)\nคะแนนสอดคล้อง 4 ฐานข้อมูล: 49/100 (ฐานข้อมูลยังคานกัน — เน้นรอจังหวะในโซนสำคัญ)\nเช็กแผนและคำนวณ Lot ฟรี: https://tradelikeaboss.pages.dev/?utm_source=share_card\nข้อมูลเพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำการลงทุน",
+  "share_summary_th": "สรุปสถานะทองคำ Trade Like a Boss (2026-12-09)\nทองโลก Spot: $3,754.86 (-4.0$) | ทองแท่งไทย 96.5%: 60,650 บาท\nตัวแยกแรงขับวันนี้: ทองโลก -65 บ. | เงินบาท +9 บ. (ราคาทองโลก XAU/USD เป็นตัวนำหลัก)\nคะแนนสอดคล้อง 4 ฐานข้อมูล: 57/100 (ฐานข้อมูลยังคานกัน — เน้นรอจังหวะในโซนสำคัญ)\nเช็กแผนและคำนวณ Lot ฟรี: https://tradelikeaboss.pages.dev/?utm_source=share_card\nข้อมูลเพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำการลงทุน",
   "sources": [
     "Federal Reserve Economic Data (FRED Official CSV/API)",
     "Official CFTC Commitments of Traders (COT)",
@@ -455,23 +374,34 @@
     "TradingView Global Spot Scanner"
   ],
   "past_macro_analysis": {
-    "updated_at_ict": "2026-12-08T11:19:20+07:00",
+    "updated_at_ict": "2026-12-09T06:37:57+07:00",
     "released_count": 10,
-    "bullish_count": 3,
-    "bearish_count": 6,
-    "neutral_count": 1,
-    "net_gold_bias": "bearish",
-    "summary_th": "รอบ 7 วันที่ผ่านมา ตัวเลขสหรัฐฯ ระดับสูงออกแล้ว 10 รายการ (หนุนทอง 3 · กดดันทอง 6 · เป็นกลาง 1) ภาพรวมมหภาคเอียงกดดันทองคำ — ไฮไลต์ล่าสุด: Non Farm Payrolls จริง -6K (คาด 90K) · Nonfarm Payrolls Private จริง 6K (คาด 86K) · U6 Unemployment Rate จริง 7.5%",
+    "bullish_count": 4,
+    "bearish_count": 4,
+    "neutral_count": 2,
+    "net_gold_bias": "mixed",
+    "summary_th": "รอบ 7 วันที่ผ่านมา ตัวเลขสหรัฐฯ ระดับสูงออกแล้ว 10 รายการ (หนุนทอง 4 · กดดันทอง 4 · เป็นกลาง 2) ภาพรวมมหภาคคละกันสองฝั่ง (ตลาดรอดูตัวเลขถัดไป) — ไฮไลต์ล่าสุด: ADP Employment Change Weekly จริง 16500 · Non Farm Payrolls จริง -6K (คาด 90K) · Nonfarm Payrolls Private จริง 6K (คาด 86K)",
     "next_major_event": {
-      "title": "ADP Employment Change Weekly",
-      "date": "2026-12-08T20:15:00+07:00",
-      "thai_date": "08/12",
-      "thai_time": "20:15",
-      "forecast": "",
-      "previous": "21000",
+      "title": "CPI",
+      "date": "2026-12-10T20:30:00+07:00",
+      "thai_date": "10/12",
+      "thai_time": "20:30",
+      "forecast": "335.947",
+      "previous": "337.511",
       "country": "USD"
     },
     "items": [
+      {
+        "title": "ADP Employment Change Weekly",
+        "date": "2026-12-08T19:15:00+07:00",
+        "thai_date": "08/12",
+        "thai_time": "19:15",
+        "actual": "16500",
+        "forecast": "",
+        "previous": "21000",
+        "gold_bias": "neutral",
+        "gold_note_th": "จริง 16500 (คาด —)"
+      },
       {
         "title": "Non Farm Payrolls",
         "date": "2026-12-04T20:30:00+07:00",
@@ -550,28 +480,6 @@
         "gold_note_th": "จริง 76K ต่ำกว่าคาด 80K → ดอลลาร์อ่อน หนุนทองคำ"
       },
       {
-        "title": "ISM Manufacturing PMI",
-        "date": "2026-12-01T22:00:00+07:00",
-        "thai_date": "01/12",
-        "thai_time": "22:00",
-        "actual": "55.4",
-        "forecast": "55",
-        "previous": "55.5",
-        "gold_bias": "bearish",
-        "gold_note_th": "จริง 55.4 สูงกว่าคาด 55 → ดอลลาร์แข็ง กดดันทองคำ"
-      },
-      {
-        "title": "JOLTs Job Openings",
-        "date": "2026-12-01T22:00:00+07:00",
-        "thai_date": "01/12",
-        "thai_time": "22:00",
-        "actual": "7.739M",
-        "forecast": "7.45M",
-        "previous": "7.525M",
-        "gold_bias": "bearish",
-        "gold_note_th": "จริง 7.739M สูงกว่าคาด 7.45M → ดอลลาร์แข็ง กดดันทองคำ"
-      },
-      {
         "title": "Michigan Consumer Sentiment Prel",
         "date": "2026-12-04T22:00:00+07:00",
         "thai_date": "04/12",
@@ -581,249 +489,260 @@
         "previous": "51",
         "gold_bias": "bearish",
         "gold_note_th": "จริง 55.7 สูงกว่าคาด 53 → ดอลลาร์แข็ง กดดันทองคำ"
+      },
+      {
+        "title": "Average Hourly Earnings MoM",
+        "date": "2026-12-04T20:30:00+07:00",
+        "thai_date": "04/12",
+        "thai_time": "20:30",
+        "actual": "0.2%",
+        "forecast": "0.3%",
+        "previous": "0.4%",
+        "gold_bias": "bullish",
+        "gold_note_th": "จริง 0.2% ต่ำกว่าคาด 0.3% → ดอลลาร์อ่อน หนุนทองคำ"
       }
     ]
   },
   "thai_gold_brokers": {
-    "updated_at_ict": "2026-12-08T11:19:28+07:00",
-    "broker_buy": 60575,
-    "broker_sell": 60645,
-    "broker_mid": 60610.0,
-    "broker_spread": 70,
-    "theoretical_fair_thb": 60662,
-    "basis_thb": -17,
-    "thb_per_usd": 16.0171,
-    "spot_ref": 3787.3,
-    "usd_thb_ref": 33.87,
+    "updated_at_ict": "2026-12-09T06:38:06+07:00",
+    "broker_buy": 60115,
+    "broker_sell": 60190,
+    "broker_mid": 60152.5,
+    "broker_spread": 75,
+    "theoretical_fair_thb": 60113,
+    "basis_thb": 77,
+    "thb_per_usd": 16.0077,
+    "spot_ref": 3755.25,
+    "usd_thb_ref": 33.85,
     "brokers": [
       {
         "id": "hsh",
         "name": "ฮั่วเซ่งเฮง (HSH 96.5%)",
         "short": "HSH",
-        "buy": 60490,
-        "sell": 60570,
+        "buy": 60130,
+        "sell": 60210,
         "spread": 80,
-        "updated_at": "2026-12-08T11:18:54",
+        "updated_at": "2026-12-09T06:37:34",
         "source_type": "broker"
       },
       {
         "id": "ylg",
         "name": "YLG Bullion (96.5%)",
         "short": "YLG",
-        "buy": 60660,
-        "sell": 60720,
-        "spread": 60,
-        "updated_at": "2026-12-08 10:56:38",
+        "buy": 60100,
+        "sell": 60170,
+        "spread": 70,
+        "updated_at": "2026-12-09 06:37:59",
         "source_type": "broker"
       },
       {
         "id": "gta",
         "name": "สมาคมค้าทองคำ (GTA 96.5%)",
         "short": "สมาคมฯ",
-        "buy": 60500,
-        "sell": 60700,
+        "buy": 60450,
+        "sell": 60650,
         "spread": 200,
-        "updated_at": "เวลา 11:15 น. (ครั้งที่ 11)",
+        "updated_at": "เวลา 16:40 น. (ครั้งที่ 24)",
         "source_type": "association"
       }
     ],
     "ylg_9999": {
-      "buy": 62860,
-      "sell": 62925
+      "buy": 62280,
+      "sell": 62350
     }
   },
   "gold_orderflow": {
-    "updated_at_ict": "2026-12-08T11:19:41+07:00",
+    "updated_at_ict": "2026-12-09T06:38:19+07:00",
     "member_safe": true,
     "venues": [
       {
         "id": "gate",
         "name": "Gate.io Futures",
         "symbol": "XAU_USDT",
-        "last": 3781.25,
-        "mark": 3781.25,
-        "index": 3779.91,
-        "change_24h_pct": 0.21,
+        "last": 3758.56,
+        "mark": 3758.57,
+        "index": 3757.56,
+        "change_24h_pct": -0.66,
         "high_24h": 3805.95,
-        "low_24h": 3750.3,
-        "volume_24h_usd": 398300440.0,
+        "low_24h": 3756.01,
+        "volume_24h_usd": 304478420.0,
         "funding_rate": 0.0,
-        "pos_usd": 174330623.44,
-        "pos_oz": 46103.97
+        "pos_usd": 195212224.48,
+        "pos_oz": 51938.04
       }
     ],
     "consensus": {
-      "price": 3781.25,
-      "change_24h_pct": 0.21,
+      "price": 3758.56,
+      "change_24h_pct": -0.66,
       "high_24h": 3805.95,
-      "low_24h": 3750.3,
-      "total_volume_24h_usd": 398300440.0,
-      "total_pos_usd": 174330623.44,
-      "total_pos_oz": 46103.97,
-      "pos_change_pct": -6.85,
+      "low_24h": 3756.01,
+      "total_volume_24h_usd": 304478420.0,
+      "total_pos_usd": 195212224.48,
+      "total_pos_oz": 51938.04,
+      "pos_change_pct": 3.94,
       "funding_rate_8h": 0.0,
       "funding_annualized_pct": 0.0,
       "gap_vs_spot_usd": null
     },
     "pos_series": [
       {
-        "ts": 1796662800000,
-        "usd": 187146690.32
+        "ts": 1796731200000,
+        "usd": 187816615.73
       },
       {
-        "ts": 1796666400000,
-        "usd": 185098860.49
+        "ts": 1796734800000,
+        "usd": 193216249.1
       },
       {
-        "ts": 1796670000000,
-        "usd": 181751990.97
+        "ts": 1796738400000,
+        "usd": 196574030.36
       },
       {
-        "ts": 1796673600000,
-        "usd": 186094062.62
+        "ts": 1796742000000,
+        "usd": 196801652.79
       },
       {
-        "ts": 1796677200000,
-        "usd": 185477556.74
+        "ts": 1796745600000,
+        "usd": 194785654.62
       },
       {
-        "ts": 1796680800000,
-        "usd": 187664399.53
+        "ts": 1796749200000,
+        "usd": 190886031.2
       },
       {
-        "ts": 1796684400000,
-        "usd": 183688549.13
+        "ts": 1796752800000,
+        "usd": 189716287.98
       },
       {
-        "ts": 1796688000000,
-        "usd": 183492199.78
+        "ts": 1796756400000,
+        "usd": 192040231.74
       },
       {
-        "ts": 1796691600000,
-        "usd": 185216752.59
+        "ts": 1796760000000,
+        "usd": 194545348.87
       },
       {
-        "ts": 1796695200000,
-        "usd": 173157067.01
+        "ts": 1796763600000,
+        "usd": 194004236.0
       },
       {
-        "ts": 1796698800000,
-        "usd": 174203663.61
+        "ts": 1796767200000,
+        "usd": 195198489.81
       },
       {
-        "ts": 1796702400000,
-        "usd": 174330623.44
+        "ts": 1796770800000,
+        "usd": 195212224.48
       }
     ],
     "positioning": {
-      "whale_long_pct": 50.6,
-      "whale_short_pct": 49.4,
-      "whale_ratio": 1.02,
-      "retail_long_pct": 55.5,
-      "retail_short_pct": 44.5,
-      "retail_ratio": 1.25,
-      "divergence_th": "สัดส่วนรายใหญ่และรายย่อยเคลื่อนไหวไปในทิศทางใกล้เคียงกัน"
+      "whale_long_pct": 49.2,
+      "whale_short_pct": 50.8,
+      "whale_ratio": 0.97,
+      "retail_long_pct": 59.1,
+      "retail_short_pct": 40.9,
+      "retail_ratio": 1.44,
+      "divergence_th": "รายย่อยถือฝั่งซื้อนำรายใหญ่ +9.9% (ระวังกับดักไล่ซื้อของรายย่อย)"
     },
     "taker_flow": {
-      "latest_ratio": 1.397,
-      "buy_pct": 58.3,
-      "sell_pct": 41.7,
+      "latest_ratio": 3.23,
+      "buy_pct": 76.4,
+      "sell_pct": 23.6,
       "net_delta_label_th": "แรงเคาะซื้อนำ (Aggressive Buyers)",
       "series": [
         {
-          "ts": 1796662800000,
-          "buy_vol": 14902946.0,
-          "sell_vol": 30184853.0,
-          "ratio": 0.494
+          "ts": 1796731200000,
+          "buy_vol": 11525243.0,
+          "sell_vol": 14297320.0,
+          "ratio": 0.806
         },
         {
-          "ts": 1796666400000,
-          "buy_vol": 6626731.0,
-          "sell_vol": 16256826.0,
-          "ratio": 0.408
+          "ts": 1796734800000,
+          "buy_vol": 18189075.0,
+          "sell_vol": 15750249.0,
+          "ratio": 1.155
         },
         {
-          "ts": 1796670000000,
-          "buy_vol": 14543347.0,
-          "sell_vol": 8705108.0,
-          "ratio": 1.671
+          "ts": 1796738400000,
+          "buy_vol": 0.0,
+          "sell_vol": 0.0,
+          "ratio": 0.0
         },
         {
-          "ts": 1796673600000,
-          "buy_vol": 12973863.0,
-          "sell_vol": 10356892.0,
-          "ratio": 1.253
+          "ts": 1796742000000,
+          "buy_vol": 27389713.0,
+          "sell_vol": 29443924.0,
+          "ratio": 0.93
         },
         {
-          "ts": 1796677200000,
-          "buy_vol": 3795620.0,
-          "sell_vol": 4335505.0,
-          "ratio": 0.875
+          "ts": 1796745600000,
+          "buy_vol": 16784269.0,
+          "sell_vol": 18961519.0,
+          "ratio": 0.885
         },
         {
-          "ts": 1796680800000,
-          "buy_vol": 3667082.0,
-          "sell_vol": 4153911.0,
-          "ratio": 0.883
+          "ts": 1796749200000,
+          "buy_vol": 12348900.0,
+          "sell_vol": 11205262.0,
+          "ratio": 1.102
         },
         {
-          "ts": 1796684400000,
-          "buy_vol": 20633762.0,
-          "sell_vol": 19701013.0,
-          "ratio": 1.047
+          "ts": 1796752800000,
+          "buy_vol": 10217219.0,
+          "sell_vol": 10092080.0,
+          "ratio": 1.012
         },
         {
-          "ts": 1796688000000,
-          "buy_vol": 14681653.0,
-          "sell_vol": 16767058.0,
-          "ratio": 0.876
+          "ts": 1796756400000,
+          "buy_vol": 14136637.0,
+          "sell_vol": 14820719.0,
+          "ratio": 0.954
         },
         {
-          "ts": 1796691600000,
-          "buy_vol": 32212837.0,
-          "sell_vol": 24312879.0,
-          "ratio": 1.325
+          "ts": 1796760000000,
+          "buy_vol": 3796075.0,
+          "sell_vol": 9883183.0,
+          "ratio": 0.384
         },
         {
-          "ts": 1796695200000,
-          "buy_vol": 38085978.0,
-          "sell_vol": 57167553.0,
-          "ratio": 0.666
+          "ts": 1796763600000,
+          "buy_vol": 8125133.0,
+          "sell_vol": 7220019.0,
+          "ratio": 1.125
         },
         {
-          "ts": 1796698800000,
-          "buy_vol": 14881803.0,
-          "sell_vol": 17940866.0,
-          "ratio": 0.829
+          "ts": 1796767200000,
+          "buy_vol": 4760103.0,
+          "sell_vol": 3315156.0,
+          "ratio": 1.436
         },
         {
-          "ts": 1796702400000,
-          "buy_vol": 17718.0,
-          "sell_vol": 12683.0,
-          "ratio": 1.397
+          "ts": 1796770800000,
+          "buy_vol": 8101.0,
+          "sell_vol": 2508.0,
+          "ratio": 3.23
         }
       ]
     },
     "liquidations_24h": {
-      "long_usd": 36508.06,
-      "short_usd": 170476.97,
-      "total_usd": 206985.03,
+      "long_usd": 62370.41,
+      "short_usd": 102815.12,
+      "total_usd": 165185.53,
       "dominant_side": "short"
     },
     "flow_regime": {
-      "code": "balanced",
-      "label_th": "สะสมกำลังสมดุล (Balanced)",
-      "detail_th": "ราคาและปริมาณสัญญาคงค้างเคลื่อนไหวในกรอบแคบ ยังไม่เห็นการเร่งเปิดสถานะฝ่ายเดียวชัดเจน"
+      "code": "new_shorts",
+      "label_th": "แรงขายใหม่กดลง (New Shorts)",
+      "detail_th": "ราคาปรับลงพร้อมสัญญาคงค้างเพิ่ม สะท้อนแรงเปิดฝั่งขายใหม่เข้ากดดันตลาด"
     },
     "crowding": {
       "level": "normal",
       "label_th": "ค่า Funding สมดุล (ตลาดไม่เอียงสุดขีด)"
     },
-    "verdict_th": "ทองคำ 24/7 เคลื่อนไหวในโหมดสะสมกำลังสมดุล (Balanced) (สัญญาคงค้างรวม $174.3M, เปลี่ยน -6.85%) โดยแรงเคาะซื้อนำ (Aggressive Buyers) (58%/42%) และฝั่งขายถูกบังคับปิดเด่นกว่า ($170K เทียบฝั่งซื้อ $37K) — ค่า Funding สมดุล (ตลาดไม่เอียงสุดขีด)"
+    "verdict_th": "ทองคำ 24/7 เคลื่อนไหวในโหมดแรงขายใหม่กดลง (New Shorts) (สัญญาคงค้างรวม $195.2M, เปลี่ยน +3.94%) โดยแรงเคาะซื้อนำ (Aggressive Buyers) (76%/24%) และฝั่งขายถูกบังคับปิดเด่นกว่า ($103K เทียบฝั่งซื้อ $62K) — ค่า Funding สมดุล (ตลาดไม่เอียงสุดขีด)"
   },
   "video_briefs": {
     "schema": "tlab-video-briefs-v1",
-    "updated_at_ict": "2026-12-08T11:19:26+07:00",
+    "updated_at_ict": "2026-12-09T06:38:04+07:00",
     "member_safe": true,
     "view_only": true,
     "allow_download": false,
@@ -832,6 +751,30 @@
     "page_url": "https://www.facebook.com/1456371810882461",
     "count": 7,
     "items": [
+      {
+        "id": "fb-1840607923916305",
+        "post_id": "1840607923916305",
+        "slug": "BOSS-BRIEF-2026-12-08",
+        "date_ict": "2026-12-08",
+        "published_at": "2026-12-08T09:42:00+07:00",
+        "kind": "morning_brief",
+        "kind_label_th": "เล่าข่าวเช้าประจำวัน",
+        "title": "เฟดจ่อขึ้นดอก 98.3% แต่ทองโลกดีด $3,791 ทองไทยเปิดบวก +100 บ.",
+        "summary_th": "เช้าอังคาร 8 ธ.ค. ตลาดให้โอกาส 98.3% ว่าเฟดขึ้นดอกเบี้ยคืนพฤหัสฯ และยีลด์ 10 ปีแตะ 5.0% แต่ทองโลกดีดจาก $3,761 มายืน $3,791 ทองแท่งไทยเปิดบวก +100 บ. ขายออก 60,700 บ. หลังธนาคารกลางจีน (PBOC) กวาดทองเพิ่มเดือนที่ 25 พร้อมแผนจับตาสองทาง",
+        "duration_sec": 132,
+        "direction": "up",
+        "tags": [
+          "ข่าวเช้า",
+          "XAU/USD",
+          "ทองไทย",
+          "Fed",
+          "PBOC"
+        ],
+        "fb_url": "https://www.facebook.com/1456371810882461/videos/1840607923916305/",
+        "embed_url": "https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2F1456371810882461%2Fvideos%2F1840607923916305%2F&show_text=false&width=360&t=0",
+        "view_only": true,
+        "allow_download": false
+      },
       {
         "id": "fb-2191700231448358",
         "post_id": "2191700231448358",
@@ -968,28 +911,6 @@
         ],
         "fb_url": "https://www.facebook.com/1456371810882461/videos/2284021495873863/",
         "embed_url": "https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2F1456371810882461%2Fvideos%2F2284021495873863%2F&show_text=false&width=360&t=0",
-        "view_only": true,
-        "allow_download": false
-      },
-      {
-        "id": "fb-1719894666162788",
-        "post_id": "1719894666162788",
-        "slug": "BOSS-BRIEF-2026-11-30",
-        "date_ict": "2026-11-30",
-        "published_at": "2026-11-30T11:07:47+07:00",
-        "kind": "morning_brief",
-        "kind_label_th": "เล่าข่าวเช้าประจำวัน",
-        "title": "ทองโลกเปิดพุ่ง $3,720 ทองไทยจ่อ +550 บาท เช็ก 3 ตัวเลขสำคัญก่อนไล่",
-        "summary_th": "ทองโลกเปิดสัปดาห์พุ่งขึ้นทดสอบ $3,720 ดันทองไทยจ่อบวก +550 บาท สรุป 3 ตัวเลขสำคัญที่ต้องเช็กก่อนไล่ราคาและโซนรอจังหวะ",
-        "duration_sec": 98,
-        "direction": "up",
-        "tags": [
-          "ข่าวเช้า",
-          "XAU/USD",
-          "ทองไทย"
-        ],
-        "fb_url": "https://www.facebook.com/1456371810882461/videos/1719894666162788/",
-        "embed_url": "https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2F1456371810882461%2Fvideos%2F1719894666162788%2F&show_text=false&width=360&t=0",
         "view_only": true,
         "allow_download": false
       }

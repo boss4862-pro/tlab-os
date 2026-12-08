@@ -2292,10 +2292,10 @@
     "impact": "Medium",
     "forecast": "-2.1%",
     "previous": "-6.8%",
-    "actual": "-1.5%",
+    "actual": "-1.4%",
     "source": "TradingView",
     "gold_bias": "neutral",
-    "gold_note_th": "จริง -1.5% สูงกว่าคาด -2.1% (JPY กระทบทองทางอ้อมผ่าน DXY)"
+    "gold_note_th": "จริง -1.4% สูงกว่าคาด -2.1% (JPY กระทบทองทางอ้อมผ่าน DXY)"
   },
   {
     "title": "Overtime Pay YoY",
@@ -2540,7 +2540,7 @@
     "impact": "Low",
     "forecast": "",
     "previous": "46.1",
-    "actual": "",
+    "actual": "45.7",
     "source": "TradingView"
   },
   {
@@ -2550,7 +2550,17 @@
     "impact": "Low",
     "forecast": "",
     "previous": "97.8",
-    "actual": "",
+    "actual": "95.2",
+    "source": "TradingView"
+  },
+  {
+    "title": "ADP Employment Change Weekly",
+    "country": "USD",
+    "date": "2026-12-08T19:15:00+07:00",
+    "impact": "High",
+    "forecast": "",
+    "previous": "21000",
+    "actual": "16500",
     "source": "TradingView"
   },
   {
@@ -2559,8 +2569,8 @@
     "date": "2026-12-08T20:15:00+07:00",
     "impact": "High",
     "forecast": "",
-    "previous": "21000",
-    "actual": "",
+    "previous": "16500",
+    "actual": "9000",
     "source": "TradingView"
   },
   {
@@ -2568,10 +2578,12 @@
     "country": "USD",
     "date": "2026-12-08T20:30:00+07:00",
     "impact": "Medium",
-    "forecast": "-119.3B",
-    "previous": "-105B",
-    "actual": "",
-    "source": "TradingView"
+    "forecast": "-119.4B",
+    "previous": "-104.5B",
+    "actual": "-120.3B",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง -120.3B ต่ำกว่าคาด -119.4B → รอดูปฏิกิริยาบอนด์และดอลลาร์"
   },
   {
     "title": "Exports",
@@ -2580,7 +2592,7 @@
     "impact": "Medium",
     "forecast": "",
     "previous": "321.511B",
-    "actual": "",
+    "actual": "331.355B",
     "source": "TradingView"
   },
   {
@@ -2590,7 +2602,7 @@
     "impact": "Medium",
     "forecast": "",
     "previous": "-135.08B",
-    "actual": "",
+    "actual": "-149.68B",
     "source": "TradingView"
   },
   {
@@ -2600,8 +2612,10 @@
     "impact": "Low",
     "forecast": "4.5%",
     "previous": "2.1%",
-    "actual": "",
-    "source": "TradingView"
+    "actual": "4.9%",
+    "source": "TradingView",
+    "gold_bias": "bearish",
+    "gold_note_th": "จริง 4.9% สูงกว่าคาด 4.5% → ดอลลาร์แข็ง กดดันทองคำ"
   },
   {
     "title": "Unit Labour Costs QoQ Revised",
@@ -2610,8 +2624,10 @@
     "impact": "Medium",
     "forecast": "-1.5%",
     "previous": "1.9%",
-    "actual": "",
-    "source": "TradingView"
+    "actual": "-2%",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง -2% ต่ำกว่าคาด -1.5% → รอดูปฏิกิริยาบอนด์และดอลลาร์"
   },
   {
     "title": "Balance of Trade",
@@ -2619,9 +2635,11 @@
     "date": "2026-12-08T20:30:00+07:00",
     "impact": "Medium",
     "forecast": "4.95B",
-    "previous": "5.35B",
-    "actual": "",
-    "source": "TradingView"
+    "previous": "5.72B",
+    "actual": "4.55B",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 4.55B ต่ำกว่าคาด 4.95B (CAD กระทบทองทางอ้อมผ่าน DXY)"
   },
   {
     "title": "Exports",
@@ -2629,8 +2647,8 @@
     "date": "2026-12-08T20:30:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "78.55B",
-    "actual": "",
+    "previous": "78.68B",
+    "actual": "77.39B",
     "source": "TradingView"
   },
   {
@@ -2639,8 +2657,8 @@
     "date": "2026-12-08T20:30:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "73.2B",
-    "actual": "",
+    "previous": "72.96B",
+    "actual": "72.85B",
     "source": "TradingView"
   },
   {
@@ -2650,7 +2668,7 @@
     "impact": "Low",
     "forecast": "",
     "previous": "13%",
-    "actual": "",
+    "actual": "9.6%",
     "source": "TradingView"
   },
   {
@@ -2659,8 +2677,8 @@
     "date": "2026-12-09T01:00:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "",
-    "actual": "",
+    "previous": "5.02%",
+    "actual": "4.977%",
     "source": "TradingView"
   },
   {
@@ -2669,8 +2687,8 @@
     "date": "2026-12-09T01:00:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "",
-    "actual": "",
+    "previous": "95.17%",
+    "actual": "14.77%",
     "source": "TradingView"
   },
   {
@@ -2679,8 +2697,8 @@
     "date": "2026-12-09T01:00:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "",
-    "actual": "",
+    "previous": "2.46",
+    "actual": "2.64",
     "source": "TradingView"
   },
   {
@@ -2689,8 +2707,8 @@
     "date": "2026-12-09T01:00:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "",
-    "actual": "",
+    "previous": "42B",
+    "actual": "39B",
     "source": "TradingView"
   },
   {
@@ -2700,7 +2718,7 @@
     "impact": "Low",
     "forecast": "",
     "previous": "-0.842M",
-    "actual": "",
+    "actual": "1.199M",
     "source": "TradingView"
   },
   {
@@ -2710,8 +2728,10 @@
     "impact": "Medium",
     "forecast": "1.5M",
     "previous": "-1.191M",
-    "actual": "",
-    "source": "TradingView"
+    "actual": "2.231M",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 2.231M สูงกว่าคาด 1.5M → รอดูปฏิกิริยาบอนด์และดอลลาร์"
   },
   {
     "title": "API Crude Runs",
@@ -2720,7 +2740,7 @@
     "impact": "Low",
     "forecast": "",
     "previous": "-0.129M",
-    "actual": "",
+    "actual": "0.082M",
     "source": "TradingView"
   },
   {
@@ -2730,7 +2750,7 @@
     "impact": "Low",
     "forecast": "",
     "previous": "-0.775M",
-    "actual": "",
+    "actual": "-0.42M",
     "source": "TradingView"
   },
   {
@@ -2738,10 +2758,12 @@
     "country": "USD",
     "date": "2026-12-09T04:30:00+07:00",
     "impact": "Low",
-    "forecast": "1.62M",
+    "forecast": "1.753M",
     "previous": "1.6M",
-    "actual": "",
-    "source": "TradingView"
+    "actual": "5.064M",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 5.064M สูงกว่าคาด 1.753M → รอดูปฏิกิริยาบอนด์และดอลลาร์"
   },
   {
     "title": "API Gasoline Stocks",
@@ -2750,8 +2772,10 @@
     "impact": "Low",
     "forecast": "1.681M",
     "previous": "2.908M",
-    "actual": "",
-    "source": "TradingView"
+    "actual": "5.146M",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 5.146M สูงกว่าคาด 1.681M → รอดูปฏิกิริยาบอนด์และดอลลาร์"
   },
   {
     "title": "API Heating Oil",
@@ -2760,7 +2784,7 @@
     "impact": "Low",
     "forecast": "",
     "previous": "0.109M",
-    "actual": "",
+    "actual": "-0.646M",
     "source": "TradingView"
   },
   {
@@ -2770,7 +2794,7 @@
     "impact": "Low",
     "forecast": "",
     "previous": "0.062M",
-    "actual": "",
+    "actual": "-0.187M",
     "source": "TradingView"
   },
   {
@@ -2780,7 +2804,7 @@
     "impact": "Low",
     "forecast": "",
     "previous": "27",
-    "actual": "",
+    "actual": "23",
     "source": "TradingView"
   },
   {
@@ -2790,7 +2814,7 @@
     "impact": "Medium",
     "forecast": "",
     "previous": "35",
-    "actual": "",
+    "actual": "35",
     "source": "TradingView"
   },
   {
@@ -2958,7 +2982,7 @@
     "country": "CAD",
     "date": "2026-12-09T21:45:00+07:00",
     "impact": "High",
-    "forecast": "",
+    "forecast": "2.75%",
     "previous": "",
     "actual": "",
     "source": "TradingView"
@@ -2998,7 +3022,7 @@
     "country": "USD",
     "date": "2026-12-09T22:00:00+07:00",
     "impact": "Low",
-    "forecast": "",
+    "forecast": "2.4%",
     "previous": "2.8%",
     "actual": "",
     "source": "TradingView"
@@ -3058,7 +3082,7 @@
     "country": "USD",
     "date": "2026-12-09T22:30:00+07:00",
     "impact": "Low",
-    "forecast": "1.62M",
+    "forecast": "1.753M",
     "previous": "1.193M",
     "actual": "",
     "source": "TradingView"
@@ -3388,7 +3412,7 @@
     "country": "USD",
     "date": "2026-12-10T20:30:00+07:00",
     "impact": "High",
-    "forecast": "335.892",
+    "forecast": "335.947",
     "previous": "337.511",
     "actual": "",
     "source": "TradingView"
@@ -4078,7 +4102,7 @@
     "country": "USD",
     "date": "2026-12-11T02:00:00+07:00",
     "impact": "Medium",
-    "forecast": "-257.5B",
+    "forecast": "-250B",
     "previous": "-404B",
     "actual": "",
     "source": "TradingView"
@@ -4919,8 +4943,8 @@
     "date": "2026-12-15T20:15:00+07:00",
     "impact": "High",
     "forecast": "",
-    "previous": "",
-    "actual": "",
+    "previous": "9000",
+    "actual": "9000",
     "source": "TradingView"
   },
   {
@@ -5049,7 +5073,7 @@
     "date": "2026-12-15T20:55:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "",
+    "previous": "9.6%",
     "actual": "",
     "source": "TradingView"
   },
@@ -5109,7 +5133,7 @@
     "date": "2026-12-16T04:30:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "",
+    "previous": "1.199M",
     "actual": "",
     "source": "TradingView"
   },
@@ -5119,7 +5143,7 @@
     "date": "2026-12-16T04:30:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "",
+    "previous": "2.231M",
     "actual": "",
     "source": "TradingView"
   },
@@ -5129,7 +5153,7 @@
     "date": "2026-12-16T04:30:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "",
+    "previous": "0.082M",
     "actual": "",
     "source": "TradingView"
   },
@@ -5139,7 +5163,7 @@
     "date": "2026-12-16T04:30:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "",
+    "previous": "-0.42M",
     "actual": "",
     "source": "TradingView"
   },
@@ -5149,7 +5173,7 @@
     "date": "2026-12-16T04:30:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "",
+    "previous": "5.064M",
     "actual": "",
     "source": "TradingView"
   },
@@ -5159,7 +5183,7 @@
     "date": "2026-12-16T04:30:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "",
+    "previous": "5.146M",
     "actual": "",
     "source": "TradingView"
   },
@@ -5169,7 +5193,7 @@
     "date": "2026-12-16T04:30:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "",
+    "previous": "-0.646M",
     "actual": "",
     "source": "TradingView"
   },
@@ -5179,7 +5203,7 @@
     "date": "2026-12-16T04:30:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "",
+    "previous": "-0.187M",
     "actual": "",
     "source": "TradingView"
   },
