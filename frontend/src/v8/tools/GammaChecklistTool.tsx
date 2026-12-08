@@ -225,7 +225,7 @@ export const GammaChecklistTool: React.FC<Props> = ({ onOpenMap, onOpenPlan }) =
       <section className="v8-card stack" style={{ gap: 12, padding: 18, border: '1px solid rgba(56,189,248,0.35)' }}>
         <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
           <div>
-            <div className="v8-eyebrow">How to Read Live · ฟรี ฿0</div>
+            <div className="v8-eyebrow">How to Read Live</div>
             <h3 style={{ margin: '4px 0 0', fontSize: 17 }}>ดูเงื่อนไข 4 ข้อนี้จริงตรงไหน? (ไม่ต้องเสียเงินค่าฟีดออปชันรายเดือน)</h3>
           </div>
           {onOpenMap && (
@@ -235,7 +235,7 @@ export const GammaChecklistTool: React.FC<Props> = ({ onOpenMap, onOpenPlan }) =
           )}
         </div>
         <p className="v8-muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.6 }}>
-          ข้อมูล <b>Net Drift ออปชันรายวินาที</b> ของตลาดสหรัฐฯ เป็นฟีดเสียเงินรายเดือน (~$50–$150/เดือน) แต่คุณเช็กครบทั้ง 2 ครึ่ง (<b>WHERE + IF</b>) พร้อม <b>กราฟแท่งเทียนสด + ฟองวอลุ่ม (Volume Bubbles) + เส้นกำแพง + กราฟ CVD + สัญญาคงค้าง</b> ได้ครบในหน้าเดียวฟรี ฿0 บนเว็บ <b>tlabgold.com</b> หน้า <b>สภาพคล่อง &amp; รายใหญ่</b> โดยไม่ต้องสลับไปเปิดเว็บอื่น:
+          ข้อมูล <b>Net Drift ออปชันรายวินาที</b> ของตลาดสหรัฐฯ เป็นฟีดเสียเงินรายเดือน (~$50–$150/เดือน) แต่คุณเช็กครบทั้ง 2 ครึ่ง (<b>WHERE + IF</b>) พร้อม <b>กราฟแท่งเทียนสด + ฟองวอลุ่ม (Volume Bubbles) + เส้นกำแพง + กราฟ CVD + สัญญาคงค้าง</b> ได้ครบในหน้าเดียวบนเว็บ <b>tlabgold.com</b> หน้า <b>สภาพคล่อง &amp; รายใหญ่</b> โดยไม่ต้องสลับไปเปิดเว็บอื่น:
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10 }}>
           <div className="card-soft stack-sm" style={{ padding: 12, gap: 4 }}>

@@ -541,7 +541,7 @@ export const GoldWhereIfChart: React.FC<Props> = ({ livePrice, goldFlow }) => {
       <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div className="stack-sm" style={{ gap: 4 }}>
           <div className="v8-row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <span className="of-live-pill"><i />LIVE 24/7 · ฿0</span>
+            <span className="of-live-pill"><i />LIVE 24/7</span>
             <span className="mono" style={{ fontSize: 13, fontWeight: 800, color: '#f8fafc' }}>
               XAU/USD (XAUUSDT)
             </span>
@@ -966,7 +966,7 @@ export const GoldWhereIfChart: React.FC<Props> = ({ livePrice, goldFlow }) => {
 
             {/* Pane 2 Header — CVD */}
             <text x={PAD_L + 4} y={P2_TOP - 10} fill="#cbd5e1" fontSize="11.5" fontWeight="700">
-              2. CVD สด (แรงเคาะซื้อลบขายสะสม · ใช้แทน Net Drift ฟรี ฿0)
+              2. CVD สด (แรงเคาะซื้อลบขายสะสม · อ่านแรงเงินแทน Net Drift)
             </text>
             <text
               x={W - PAD_R}

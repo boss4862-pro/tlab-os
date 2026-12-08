@@ -174,7 +174,7 @@ export const MapPage: React.FC<PageProps> = ({ persona, termData, quote, thaiGol
   const m = useMarket(termData, quote);
   return (
     <div className="v7-page stack">
-      <SectionHead eyebrow="Institutional Liquidity & Smart Money" title="สภาพคล่อง จุดเปลี่ยนเกม และกราฟ Order Flow สด" sub="ดูครบในหน้าเดียวฟรี ฿0: กระดานเช็ก 4 ขั้น + กราฟแท่งเทียนสด ฟองวอลุ่ม เส้นกำแพง กราฟ CVD และสัญญาคงค้าง" />
+      <SectionHead eyebrow="Institutional Liquidity & Smart Money" title="สภาพคล่อง จุดเปลี่ยนเกม และกราฟ Order Flow สด" sub="ดูครบในหน้าเดียว: กระดานเช็ก 4 ขั้น + กราฟแท่งเทียนสด ฟองวอลุ่ม เส้นกำแพง กราฟ CVD และสัญญาคงค้าง" />
       <WhereIfLiveRadar livePrice={m.price} goldFlow={goldFlow} onOpenChecklist={onOpenGamma} />
       <GoldWhereIfChart livePrice={m.price} goldFlow={goldFlow} />
       {goldFlow && <GoldOrderFlowPanel flow={goldFlow} persona={persona} thaiGoldCtx={thaiGoldCtx} />}

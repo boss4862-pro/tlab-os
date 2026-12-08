@@ -82,12 +82,12 @@ export const WhereIfLiveRadar: React.FC<Props> = ({ livePrice, goldFlow, onOpenC
         border: '1px solid rgba(244,193,82,0.38)',
         background: 'linear-gradient(135deg, rgba(13,20,38,0.96) 0%, rgba(9,14,28,0.98) 70%, rgba(56,189,248,0.08) 100%)',
       }}
-      aria-label="เรดาร์เช็กเงื่อนไข 4 ขั้นแบบสดฟรี"
+      aria-label="เรดาร์เช็กเงื่อนไข 4 ขั้นแบบสด"
     >
       <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div>
           <div className="v8-row" style={{ gap: 8 }}>
-            <span className="v8-badge gold">WHERE + IF · LIVE ฿0</span>
+            <span className="v8-badge gold">WHERE + IF · LIVE</span>
             <span className="v8-muted v8-small">อ่านเงื่อนไขแบบในคลิปได้จริงจากข้อมูลสด 24/7</span>
           </div>
           <h2 style={{ margin: '6px 0 0', fontSize: 19 }}>
@@ -228,7 +228,7 @@ export const WhereIfLiveRadar: React.FC<Props> = ({ livePrice, goldFlow, onOpenC
           </ol>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, marginTop: 4 }} className="v8-muted">
             <ShieldAlert size={13} style={{ color: 'var(--gold)', flex: 'none' }} />
-            <span>CVD และ Volume Profile คำนวณสดจากกระดานสัญญาซื้อขายทองคำ 24/7 (ฟรี ฿0 อัปเดตทุก 15 วินาที) ใช้ประกอบการบริหารความเสี่ยง ไม่ใช่สัญญาณซื้อขายอัตโนมัติ</span>
+            <span>CVD และ Volume Profile คำนวณสดจากกระดานสัญญาซื้อขายทองคำ 24/7 (อัปเดตทุก 15 วินาที) ใช้ประกอบการบริหารความเสี่ยง ไม่ใช่สัญญาณซื้อขายอัตโนมัติ</span>
           </div>
         </div>
       )}
