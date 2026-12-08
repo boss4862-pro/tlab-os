@@ -1,495 +1,5 @@
 [
   {
-    "title": "Business Inventories QoQ",
-    "country": "AUD",
-    "date": "2026-11-30T07:30:00+07:00",
-    "impact": "Low",
-    "forecast": "-0.4%",
-    "previous": "-0.1%",
-    "actual": "0.4%",
-    "source": "TradingView",
-    "gold_bias": "neutral",
-    "gold_note_th": "จริง 0.4% สูงกว่าคาด -0.4% (AUD กระทบทองทางอ้อมผ่าน DXY)"
-  },
-  {
-    "title": "Company Gross Profits QoQ",
-    "country": "AUD",
-    "date": "2026-11-30T07:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "1.5%",
-    "previous": "3.2%",
-    "actual": "1.5%",
-    "source": "TradingView",
-    "gold_bias": "neutral",
-    "gold_note_th": "จริง 1.5% ตามคาด 1.5% → ผลต่อทองเป็นกลาง"
-  },
-  {
-    "title": "Company Pre-Tax Profits QoQ",
-    "country": "AUD",
-    "date": "2026-11-30T07:30:00+07:00",
-    "impact": "Low",
-    "forecast": "",
-    "previous": "12.5%",
-    "actual": "-6.6%",
-    "source": "TradingView"
-  },
-  {
-    "title": "Household Spending MoM",
-    "country": "AUD",
-    "date": "2026-11-30T07:30:00+07:00",
-    "impact": "Low",
-    "forecast": "",
-    "previous": "0.5%",
-    "actual": "0.1%",
-    "source": "TradingView"
-  },
-  {
-    "title": "Housing Credit MoM",
-    "country": "AUD",
-    "date": "2026-11-30T07:30:00+07:00",
-    "impact": "Low",
-    "forecast": "",
-    "previous": "0.4%",
-    "actual": "0.4%",
-    "source": "TradingView"
-  },
-  {
-    "title": "Money Supply M3",
-    "country": "AUD",
-    "date": "2026-11-30T07:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "",
-    "previous": "3500B",
-    "actual": "3513B",
-    "source": "TradingView"
-  },
-  {
-    "title": "Private Sector Credit MoM",
-    "country": "AUD",
-    "date": "2026-11-30T07:30:00+07:00",
-    "impact": "Low",
-    "forecast": "",
-    "previous": "0.6%",
-    "actual": "0.4%",
-    "source": "TradingView"
-  },
-  {
-    "title": "Private Sector Credit YoY",
-    "country": "AUD",
-    "date": "2026-11-30T07:30:00+07:00",
-    "impact": "Low",
-    "forecast": "",
-    "previous": "8.4%",
-    "actual": "8.1%",
-    "source": "TradingView"
-  },
-  {
-    "title": "NBS General PMI",
-    "country": "CNY",
-    "date": "2026-11-30T08:30:00+07:00",
-    "impact": "Low",
-    "forecast": "",
-    "previous": "49.7",
-    "actual": "50",
-    "source": "TradingView"
-  },
-  {
-    "title": "NBS Manufacturing PMI",
-    "country": "CNY",
-    "date": "2026-11-30T08:30:00+07:00",
-    "impact": "High",
-    "forecast": "49.4",
-    "previous": "49.3",
-    "actual": "49.4",
-    "source": "TradingView",
-    "gold_bias": "neutral",
-    "gold_note_th": "จริง 49.4 ตามคาด 49.4 → ผลต่อทองเป็นกลาง"
-  },
-  {
-    "title": "NBS Non Manufacturing PMI",
-    "country": "CNY",
-    "date": "2026-11-30T08:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "",
-    "previous": "49.7",
-    "actual": "49.7",
-    "source": "TradingView"
-  },
-  {
-    "title": "Construction Orders YoY",
-    "country": "JPY",
-    "date": "2026-11-30T12:00:00+07:00",
-    "impact": "Low",
-    "forecast": "",
-    "previous": "-11.056%",
-    "actual": "39.897%",
-    "source": "TradingView"
-  },
-  {
-    "title": "Housing Starts YoY",
-    "country": "JPY",
-    "date": "2026-11-30T12:00:00+07:00",
-    "impact": "Medium",
-    "forecast": "-6.9%",
-    "previous": "-2.7%",
-    "actual": "-10%",
-    "source": "TradingView",
-    "gold_bias": "neutral",
-    "gold_note_th": "จริง -10% ต่ำกว่าคาด -6.9% (JPY กระทบทองทางอ้อมผ่าน DXY)"
-  },
-  {
-    "title": "GDP Growth Rate QoQ Final",
-    "country": "CHF",
-    "date": "2026-11-30T15:00:00+07:00",
-    "impact": "Low",
-    "forecast": "0.2%",
-    "previous": "1.7%",
-    "actual": "-0.1%",
-    "source": "TradingView",
-    "gold_bias": "neutral",
-    "gold_note_th": "จริง -0.1% ต่ำกว่าคาด 0.2% (CHF กระทบทองทางอ้อมผ่าน DXY)"
-  },
-  {
-    "title": "GDP Growth Rate QoQ Final (Sport-Adjusted)",
-    "country": "CHF",
-    "date": "2026-11-30T15:00:00+07:00",
-    "impact": "Medium",
-    "forecast": "",
-    "previous": "1.5%",
-    "actual": "0.2%",
-    "source": "TradingView"
-  },
-  {
-    "title": "GDP Growth Rate YoY",
-    "country": "CHF",
-    "date": "2026-11-30T15:00:00+07:00",
-    "impact": "Medium",
-    "forecast": "3.2%",
-    "previous": "2.5%",
-    "actual": "2.7%",
-    "source": "TradingView",
-    "gold_bias": "neutral",
-    "gold_note_th": "จริง 2.7% ต่ำกว่าคาด 3.2% (CHF กระทบทองทางอ้อมผ่าน DXY)"
-  },
-  {
-    "title": "KOF Leading Indicators",
-    "country": "CHF",
-    "date": "2026-11-30T15:00:00+07:00",
-    "impact": "Medium",
-    "forecast": "108",
-    "previous": "107.6",
-    "actual": "106.1",
-    "source": "TradingView",
-    "gold_bias": "neutral",
-    "gold_note_th": "จริง 106.1 ต่ำกว่าคาด 108 (CHF กระทบทองทางอ้อมผ่าน DXY)"
-  },
-  {
-    "title": "Official Reserve Assets",
-    "country": "CHF",
-    "date": "2026-11-30T15:00:00+07:00",
-    "impact": "Medium",
-    "forecast": "",
-    "previous": "899.4B",
-    "actual": "878.8B",
-    "source": "TradingView"
-  },
-  {
-    "title": "BoE Consumer Credit",
-    "country": "GBP",
-    "date": "2026-11-30T16:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "2B",
-    "previous": "1.873B",
-    "actual": "1.917B",
-    "source": "TradingView",
-    "gold_bias": "neutral",
-    "gold_note_th": "จริง 1.917B ต่ำกว่าคาด 2B (GBP กระทบทองทางอ้อมผ่าน DXY)"
-  },
-  {
-    "title": "M4 Money Supply MoM",
-    "country": "GBP",
-    "date": "2026-11-30T16:30:00+07:00",
-    "impact": "Low",
-    "forecast": "",
-    "previous": "0%",
-    "actual": "0.2%",
-    "source": "TradingView"
-  },
-  {
-    "title": "Money Supply M4",
-    "country": "GBP",
-    "date": "2026-11-30T16:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "",
-    "previous": "3309.1B",
-    "actual": "3314.9B",
-    "source": "TradingView"
-  },
-  {
-    "title": "Mortgage Approvals",
-    "country": "GBP",
-    "date": "2026-11-30T16:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "53K",
-    "previous": "53.668K",
-    "actual": "54.419K",
-    "source": "TradingView",
-    "gold_bias": "neutral",
-    "gold_note_th": "จริง 54.419K สูงกว่าคาด 53K (GBP กระทบทองทางอ้อมผ่าน DXY)"
-  },
-  {
-    "title": "Mortgage Lending",
-    "country": "GBP",
-    "date": "2026-11-30T16:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "3.6B",
-    "previous": "3.833B",
-    "actual": "3.987B",
-    "source": "TradingView",
-    "gold_bias": "neutral",
-    "gold_note_th": "จริง 3.987B สูงกว่าคาด 3.6B (GBP กระทบทองทางอ้อมผ่าน DXY)"
-  },
-  {
-    "title": "Net Lending to Individuals MoM",
-    "country": "GBP",
-    "date": "2026-11-30T16:30:00+07:00",
-    "impact": "Low",
-    "forecast": "",
-    "previous": "5.78B",
-    "actual": "5.904B",
-    "source": "TradingView"
-  },
-  {
-    "title": "GDP Growth Rate Annualized",
-    "country": "CAD",
-    "date": "2026-11-30T20:30:00+07:00",
-    "impact": "High",
-    "forecast": "1.5%",
-    "previous": "4.1%",
-    "actual": "2.2%",
-    "source": "TradingView",
-    "gold_bias": "neutral",
-    "gold_note_th": "จริง 2.2% สูงกว่าคาด 1.5% (CAD กระทบทองทางอ้อมผ่าน DXY)"
-  },
-  {
-    "title": "GDP Growth Rate QoQ",
-    "country": "CAD",
-    "date": "2026-11-30T20:30:00+07:00",
-    "impact": "High",
-    "forecast": "",
-    "previous": "1%",
-    "actual": "0.5%",
-    "source": "TradingView"
-  },
-  {
-    "title": "GDP Implicit Price QoQ",
-    "country": "CAD",
-    "date": "2026-11-30T20:30:00+07:00",
-    "impact": "Low",
-    "forecast": "",
-    "previous": "2.6%",
-    "actual": "-0.1%",
-    "source": "TradingView"
-  },
-  {
-    "title": "GDP YoY",
-    "country": "CAD",
-    "date": "2026-11-30T20:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "",
-    "previous": "1.4%",
-    "actual": "1.62%",
-    "source": "TradingView"
-  },
-  {
-    "title": "Monthly GDP MoM",
-    "country": "CAD",
-    "date": "2026-11-30T20:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "-0.1%",
-    "previous": "0%",
-    "actual": "-0.3%",
-    "source": "TradingView",
-    "gold_bias": "neutral",
-    "gold_note_th": "จริง -0.3% ต่ำกว่าคาด -0.1% (CAD กระทบทองทางอ้อมผ่าน DXY)"
-  },
-  {
-    "title": "Chicago PMI",
-    "country": "USD",
-    "date": "2026-11-30T21:45:00+07:00",
-    "impact": "Medium",
-    "forecast": "55.1",
-    "previous": "55.3",
-    "actual": "57.4",
-    "source": "TradingView",
-    "gold_bias": "bearish",
-    "gold_note_th": "จริง 57.4 สูงกว่าคาด 55.1 → ดอลลาร์แข็ง กดดันทองคำ"
-  },
-  {
-    "title": "Dallas Fed Manufacturing Index",
-    "country": "USD",
-    "date": "2026-11-30T22:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "",
-    "previous": "13.4",
-    "actual": "6.8",
-    "source": "TradingView"
-  },
-  {
-    "title": "USDA Corn Export Inspections",
-    "country": "USD",
-    "date": "2026-11-30T23:00:00+07:00",
-    "impact": "Low",
-    "forecast": "",
-    "previous": "1203.875K",
-    "actual": "704.96K",
-    "source": "TradingView"
-  },
-  {
-    "title": "USDA Soybean Export Inspections",
-    "country": "USD",
-    "date": "2026-11-30T23:00:00+07:00",
-    "impact": "Low",
-    "forecast": "",
-    "previous": "1631.43K",
-    "actual": "1123.659K",
-    "source": "TradingView"
-  },
-  {
-    "title": "USDA Wheat Export Inspections",
-    "country": "USD",
-    "date": "2026-11-30T23:00:00+07:00",
-    "impact": "Low",
-    "forecast": "",
-    "previous": "350.266K",
-    "actual": "129.218K",
-    "source": "TradingView"
-  },
-  {
-    "title": "3-Month Bill Auction",
-    "country": "USD",
-    "date": "2026-11-30T23:30:00+07:00",
-    "impact": "Low",
-    "forecast": "",
-    "previous": "4.18%",
-    "actual": "4.22%",
-    "source": "TradingView"
-  },
-  {
-    "title": "3-Month Bill Auction Allotted at High",
-    "country": "USD",
-    "date": "2026-11-30T23:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "",
-    "previous": "20.69%",
-    "actual": "13.5%",
-    "source": "TradingView"
-  },
-  {
-    "title": "3-Month Bill Auction Bid-to-Cover",
-    "country": "USD",
-    "date": "2026-11-30T23:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "",
-    "previous": "2.74",
-    "actual": "2.7",
-    "source": "TradingView"
-  },
-  {
-    "title": "3-Month Bill Auction Total Accepted",
-    "country": "USD",
-    "date": "2026-11-30T23:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "",
-    "previous": "",
-    "actual": "",
-    "source": "TradingView"
-  },
-  {
-    "title": "6-Month Bill Auction",
-    "country": "USD",
-    "date": "2026-11-30T23:30:00+07:00",
-    "impact": "Low",
-    "forecast": "",
-    "previous": "4.34%",
-    "actual": "4.37%",
-    "source": "TradingView"
-  },
-  {
-    "title": "6-Month Bill Auction Allotted at High",
-    "country": "USD",
-    "date": "2026-11-30T23:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "",
-    "previous": "53.42%",
-    "actual": "67.43%",
-    "source": "TradingView"
-  },
-  {
-    "title": "6-Month Bill Auction Bid-to-Cover",
-    "country": "USD",
-    "date": "2026-11-30T23:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "",
-    "previous": "2.6",
-    "actual": "2.97",
-    "source": "TradingView"
-  },
-  {
-    "title": "6-Month Bill Auction Total Accepted",
-    "country": "USD",
-    "date": "2026-11-30T23:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "",
-    "previous": "88.243B",
-    "actual": "87.259B",
-    "source": "TradingView"
-  },
-  {
-    "title": "S&P Global Manufacturing PMI Final",
-    "country": "AUD",
-    "date": "2026-12-01T05:00:00+07:00",
-    "impact": "Low",
-    "forecast": "",
-    "previous": "",
-    "actual": "",
-    "source": "TradingView"
-  },
-  {
-    "title": "Jobs/applications ratio",
-    "country": "JPY",
-    "date": "2026-12-01T06:30:00+07:00",
-    "impact": "Low",
-    "forecast": "1.19",
-    "previous": "1.19",
-    "actual": "1.19",
-    "source": "TradingView",
-    "gold_bias": "neutral",
-    "gold_note_th": "จริง 1.19 ตามคาด 1.19 → ผลต่อทองเป็นกลาง"
-  },
-  {
-    "title": "Unemployment Rate",
-    "country": "JPY",
-    "date": "2026-12-01T06:30:00+07:00",
-    "impact": "Medium",
-    "forecast": "2.4%",
-    "previous": "2.4%",
-    "actual": "2.4%",
-    "source": "TradingView",
-    "gold_bias": "neutral",
-    "gold_note_th": "จริง 2.4% ตามคาด 2.4% → ผลต่อทองเป็นกลาง"
-  },
-  {
-    "title": "Capital Spending YoY",
-    "country": "JPY",
-    "date": "2026-12-01T06:50:00+07:00",
-    "impact": "Medium",
-    "forecast": "",
-    "previous": "1.6%",
-    "actual": "5.4%",
-    "source": "TradingView"
-  },
-  {
     "title": "Australia-Building permits-Building Approvals",
     "country": "AUD",
     "date": "2026-12-01T07:30:00+07:00",
@@ -2804,7 +2314,7 @@
     "impact": "Medium",
     "forecast": "",
     "previous": "-701.94B",
-    "actual": "",
+    "actual": "-896.35B",
     "source": "TradingView"
   },
   {
@@ -2813,8 +2323,8 @@
     "date": "2026-12-08T06:50:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "5.2%",
-    "actual": "",
+    "previous": "5.1%",
+    "actual": "5.1%",
     "source": "TradingView"
   },
   {
@@ -2824,8 +2334,10 @@
     "impact": "Medium",
     "forecast": "2769.1B",
     "previous": "2372.3B",
-    "actual": "",
-    "source": "TradingView"
+    "actual": "1903.4B",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 1903.4B ต่ำกว่าคาด 2769.1B (JPY กระทบทองทางอ้อมผ่าน DXY)"
   },
   {
     "title": "Current Account Goods",
@@ -2834,7 +2346,7 @@
     "impact": "Medium",
     "forecast": "",
     "previous": "-187.53B",
-    "actual": "",
+    "actual": "-542.06B",
     "source": "TradingView"
   },
   {
@@ -2844,7 +2356,7 @@
     "impact": "Medium",
     "forecast": "",
     "previous": "1817.7B",
-    "actual": "",
+    "actual": "1183.4B",
     "source": "TradingView"
   },
   {
@@ -2853,9 +2365,11 @@
     "date": "2026-12-08T06:50:00+07:00",
     "impact": "Medium",
     "forecast": "1.7%",
-    "previous": "-0.4%",
-    "actual": "",
-    "source": "TradingView"
+    "previous": "-0.3%",
+    "actual": "1.8%",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 1.8% สูงกว่าคาด 1.7% (JPY กระทบทองทางอ้อมผ่าน DXY)"
   },
   {
     "title": "GDP External Demand QoQ Final",
@@ -2863,8 +2377,8 @@
     "date": "2026-12-08T06:50:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "0.6%",
-    "actual": "",
+    "previous": "0.8%",
+    "actual": "-0.7%",
     "source": "TradingView"
   },
   {
@@ -2873,9 +2387,11 @@
     "date": "2026-12-08T06:50:00+07:00",
     "impact": "Medium",
     "forecast": "0%",
-    "previous": "1.7%",
-    "actual": "",
-    "source": "TradingView"
+    "previous": "2.2%",
+    "actual": "-0.8%",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง -0.8% ต่ำกว่าคาด 0% (JPY กระทบทองทางอ้อมผ่าน DXY)"
   },
   {
     "title": "GDP Growth Rate QoQ Final",
@@ -2883,9 +2399,11 @@
     "date": "2026-12-08T06:50:00+07:00",
     "impact": "Medium",
     "forecast": "0%",
-    "previous": "0.4%",
-    "actual": "",
-    "source": "TradingView"
+    "previous": "0.6%",
+    "actual": "-0.2%",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง -0.2% ต่ำกว่าคาด 0% (JPY กระทบทองทางอ้อมผ่าน DXY)"
   },
   {
     "title": "GDP Price Index YoY Final",
@@ -2893,8 +2411,8 @@
     "date": "2026-12-08T06:50:00+07:00",
     "impact": "Low",
     "forecast": "",
-    "previous": "2.6%",
-    "actual": "",
+    "previous": "2.5%",
+    "actual": "2.5%",
     "source": "TradingView"
   },
   {
@@ -2903,8 +2421,8 @@
     "date": "2026-12-08T06:50:00+07:00",
     "impact": "Medium",
     "forecast": "",
-    "previous": "-0.3%",
-    "actual": "",
+    "previous": "-0.4%",
+    "actual": "-0.2%",
     "source": "TradingView"
   },
   {
@@ -2914,7 +2432,7 @@
     "impact": "Medium",
     "forecast": "",
     "previous": "1.1%",
-    "actual": "",
+    "actual": "0.2%",
     "source": "TradingView"
   },
   {
@@ -2924,7 +2442,7 @@
     "impact": "Medium",
     "forecast": "",
     "previous": "-2",
-    "actual": "",
+    "actual": "-11",
     "source": "TradingView"
   },
   {
@@ -2934,7 +2452,7 @@
     "impact": "High",
     "forecast": "",
     "previous": "-15",
-    "actual": "",
+    "actual": "-19",
     "source": "TradingView"
   },
   {
@@ -2944,8 +2462,10 @@
     "impact": "High",
     "forecast": "122B",
     "previous": "105.28B",
-    "actual": "",
-    "source": "TradingView"
+    "actual": "117.54B",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 117.54B ต่ำกว่าคาด 122B (CNY กระทบทองทางอ้อมผ่าน DXY)"
   },
   {
     "title": "Balance of Trade Yuan",
@@ -2954,7 +2474,7 @@
     "impact": "Low",
     "forecast": "",
     "previous": "712.8B",
-    "actual": "",
+    "actual": "791B",
     "source": "TradingView"
   },
   {
@@ -2964,8 +2484,10 @@
     "impact": "High",
     "forecast": "30.5%",
     "previous": "35.2%",
-    "actual": "",
-    "source": "TradingView"
+    "actual": "30.2%",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 30.2% ต่ำกว่าคาด 30.5% (CNY กระทบทองทางอ้อมผ่าน DXY)"
   },
   {
     "title": "Exports YoY (CNY)",
@@ -2974,7 +2496,7 @@
     "impact": "Medium",
     "forecast": "",
     "previous": "28.7%",
-    "actual": "",
+    "actual": "23.4%",
     "source": "TradingView"
   },
   {
@@ -2984,8 +2506,10 @@
     "impact": "High",
     "forecast": "40%",
     "previous": "41.6%",
-    "actual": "",
-    "source": "TradingView"
+    "actual": "41.8%",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 41.8% สูงกว่าคาด 40% (CNY กระทบทองทางอ้อมผ่าน DXY)"
   },
   {
     "title": "Imports YoY (CNY)",
@@ -2994,7 +2518,7 @@
     "impact": "Medium",
     "forecast": "",
     "previous": "34.7%",
-    "actual": "",
+    "actual": "34.3%",
     "source": "TradingView"
   },
   {
@@ -3004,8 +2528,10 @@
     "impact": "High",
     "forecast": "4.85%",
     "previous": "4.85%",
-    "actual": "",
-    "source": "TradingView"
+    "actual": "4.85%",
+    "source": "TradingView",
+    "gold_bias": "neutral",
+    "gold_note_th": "จริง 4.85% ตามคาด 4.85% → ผลต่อทองเป็นกลาง"
   },
   {
     "title": "Eco Watchers Survey Current",
@@ -5164,6 +4690,576 @@
     "impact": "Medium",
     "forecast": "",
     "previous": "-2.7%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "House Price Index MoM",
+    "country": "CNY",
+    "date": "2026-12-15T08:30:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "-0.1%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "House Price Index YoY",
+    "country": "CNY",
+    "date": "2026-12-15T08:30:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "-2.4%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Fixed Asset Investment (YTD) YoY",
+    "country": "CNY",
+    "date": "2026-12-15T09:00:00+07:00",
+    "impact": "Medium",
+    "forecast": "-8.3%",
+    "previous": "-8.1%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Industrial Production YTD YoY",
+    "country": "CNY",
+    "date": "2026-12-15T09:00:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "5.3%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Industrial Production YoY",
+    "country": "CNY",
+    "date": "2026-12-15T09:00:00+07:00",
+    "impact": "High",
+    "forecast": "5%",
+    "previous": "4.8%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Retail Sales YTD YoY",
+    "country": "CNY",
+    "date": "2026-12-15T09:00:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "1.04%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Retail Sales YoY",
+    "country": "CNY",
+    "date": "2026-12-15T09:00:00+07:00",
+    "impact": "High",
+    "forecast": "0.7%",
+    "previous": "0.4%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Unemployment Rate",
+    "country": "CNY",
+    "date": "2026-12-15T09:00:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "5.1%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Average Earnings Excluding Bonus",
+    "country": "GBP",
+    "date": "2026-12-15T14:00:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "3.5%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Average Earnings incl. Bonus (3Mo/Yr)",
+    "country": "GBP",
+    "date": "2026-12-15T14:00:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "3.6%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Claimant Count Change",
+    "country": "GBP",
+    "date": "2026-12-15T14:00:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "33.2K",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Employment Change",
+    "country": "GBP",
+    "date": "2026-12-15T14:00:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "156K",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Foreign Direct Investment (YTD) YoY",
+    "country": "CNY",
+    "date": "2026-12-15T14:00:00+07:00",
+    "impact": "High",
+    "forecast": "",
+    "previous": "-2.4%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "HMRC Payrolls Change",
+    "country": "GBP",
+    "date": "2026-12-15T14:00:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "-34K",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Private Sector Pay Growth (3Mo/Yr)",
+    "country": "GBP",
+    "date": "2026-12-15T14:00:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "3.1%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Unemployment Rate",
+    "country": "GBP",
+    "date": "2026-12-15T14:00:00+07:00",
+    "impact": "High",
+    "forecast": "",
+    "previous": "4.6%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Producer & Import Prices MoM",
+    "country": "CHF",
+    "date": "2026-12-15T14:30:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "0.9%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Producer & Import Prices YoY",
+    "country": "CHF",
+    "date": "2026-12-15T14:30:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "0.9%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Industrial Production MoM",
+    "country": "EUR",
+    "date": "2026-12-15T17:00:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "0.2%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Industrial Production YoY",
+    "country": "EUR",
+    "date": "2026-12-15T17:00:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "-1.5%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "ZEW Economic Sentiment Index",
+    "country": "EUR",
+    "date": "2026-12-15T17:00:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "26.5",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Reserve Assets",
+    "country": "EUR",
+    "date": "2026-12-15T18:00:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "1762.5B",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "ADP Employment Change Weekly",
+    "country": "USD",
+    "date": "2026-12-15T20:15:00+07:00",
+    "impact": "High",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Housing Starts",
+    "country": "CAD",
+    "date": "2026-12-15T20:15:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "244.6K",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Core PPI MoM",
+    "country": "USD",
+    "date": "2026-12-15T20:30:00+07:00",
+    "impact": "High",
+    "forecast": "0.2%",
+    "previous": "0.3%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Core PPI YoY",
+    "country": "USD",
+    "date": "2026-12-15T20:30:00+07:00",
+    "impact": "High",
+    "forecast": "",
+    "previous": "5%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "NY Empire State Manufacturing Index",
+    "country": "USD",
+    "date": "2026-12-15T20:30:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "7.8",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "PPI",
+    "country": "USD",
+    "date": "2026-12-15T20:30:00+07:00",
+    "impact": "High",
+    "forecast": "",
+    "previous": "160.254",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "PPI Ex Food Energy and Trade Services MoM",
+    "country": "USD",
+    "date": "2026-12-15T20:30:00+07:00",
+    "impact": "High",
+    "forecast": "",
+    "previous": "0.5%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "PPI Ex Food Energy and Trade Services YoY",
+    "country": "USD",
+    "date": "2026-12-15T20:30:00+07:00",
+    "impact": "High",
+    "forecast": "",
+    "previous": "4.9%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "PPI Machinery Manufacturing",
+    "country": "USD",
+    "date": "2026-12-15T20:30:00+07:00",
+    "impact": "High",
+    "forecast": "",
+    "previous": "200.8",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "PPI MoM",
+    "country": "USD",
+    "date": "2026-12-15T20:30:00+07:00",
+    "impact": "High",
+    "forecast": "-0.1%",
+    "previous": "0.3%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "PPI YoY",
+    "country": "USD",
+    "date": "2026-12-15T20:30:00+07:00",
+    "impact": "High",
+    "forecast": "",
+    "previous": "6.5%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Job Vacancies",
+    "country": "CAD",
+    "date": "2026-12-15T20:30:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "510220",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Wholesale Sales MoM Final",
+    "country": "CAD",
+    "date": "2026-12-15T20:30:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "0.7%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Redbook YoY",
+    "country": "USD",
+    "date": "2026-12-15T20:55:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "NOPA Crush Report",
+    "country": "USD",
+    "date": "2026-12-16T00:00:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "234.191M",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "NOPA Soybean Oil Stocks",
+    "country": "USD",
+    "date": "2026-12-16T00:00:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "1.171B",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Foreign Bond Investment",
+    "country": "USD",
+    "date": "2026-12-16T04:00:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "80.8B",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Net Long-term TIC Flows",
+    "country": "USD",
+    "date": "2026-12-16T04:00:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "155.3B",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Overall Net Capital Flows",
+    "country": "USD",
+    "date": "2026-12-16T04:00:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "261B",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "API Crude Imports",
+    "country": "USD",
+    "date": "2026-12-16T04:30:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "API Crude Oil Stock Change",
+    "country": "USD",
+    "date": "2026-12-16T04:30:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "API Crude Runs",
+    "country": "USD",
+    "date": "2026-12-16T04:30:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "API Cushing Number",
+    "country": "USD",
+    "date": "2026-12-16T04:30:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "API Distillate Stocks",
+    "country": "USD",
+    "date": "2026-12-16T04:30:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "API Gasoline Stocks",
+    "country": "USD",
+    "date": "2026-12-16T04:30:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "API Heating Oil",
+    "country": "USD",
+    "date": "2026-12-16T04:30:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "API Product Imports",
+    "country": "USD",
+    "date": "2026-12-16T04:30:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "S&P Global Composite PMI Flash",
+    "country": "AUD",
+    "date": "2026-12-16T05:00:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "S&P Global Manufacturing PMI Flash",
+    "country": "AUD",
+    "date": "2026-12-16T05:00:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "S&P Global Services PMI Flash",
+    "country": "AUD",
+    "date": "2026-12-16T05:00:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Balance of Trade",
+    "country": "JPY",
+    "date": "2026-12-16T06:50:00+07:00",
+    "impact": "High",
+    "forecast": "",
+    "previous": "-480.7B",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Exports YoY",
+    "country": "JPY",
+    "date": "2026-12-16T06:50:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "20.5%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Imports YoY",
+    "country": "JPY",
+    "date": "2026-12-16T06:50:00+07:00",
+    "impact": "Low",
+    "forecast": "",
+    "previous": "21.6%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Machinery Orders MoM",
+    "country": "JPY",
+    "date": "2026-12-16T06:50:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "-0.3%",
+    "actual": "",
+    "source": "TradingView"
+  },
+  {
+    "title": "Machinery Orders YoY",
+    "country": "JPY",
+    "date": "2026-12-16T06:50:00+07:00",
+    "impact": "Medium",
+    "forecast": "",
+    "previous": "13.4%",
     "actual": "",
     "source": "TradingView"
   }
