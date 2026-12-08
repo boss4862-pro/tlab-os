@@ -51,6 +51,15 @@ export interface GoldOrderFlowData {
     net_delta_label_th: string;
     series: { ts: number; buy_vol: number; sell_vol: number; ratio: number }[];
   };
+  cvd_profile?: {
+    cvd_1h_usd: number;
+    cvd_4h_usd: number;
+    cvd_6h_usd: number;
+    poc: number;
+    vah: number;
+    val: number;
+    series: { ts: number; delta_usd: number; cum_usd: number }[];
+  };
   liquidations_24h: {
     long_usd: number;
     short_usd: number;
@@ -133,8 +142,77 @@ function diagnoseCrowding(funding8h: number, whaleLong: number, retailLong: numb
   return { level: 'normal', label_th: 'ค่า Funding สมดุล (ตลาดไม่เอียงสุดขีด)' };
 }
 
+function computeCvdAndProfile(klines: any[]): GoldOrderFlowData['cvd_profile'] | undefined {
+  if (!Array.isArray(klines) || klines.length < 4) return undefined;
+  let cum = 0;
+  const series: { ts: number; delta_usd: number; cum_usd: number }[] = [];
+  const bins = new Map<number, number>();
+  let totalBinVol = 0;
+
+  for (const k of klines) {
+    if (!Array.isArray(k) || k.length < 11) continue;
+    const ts = Math.round(f(k[0]));
+    const hi = f(k[2]);
+    const lo = f(k[3]);
+    const cl = f(k[4]);
+    const qVol = f(k[7]);
+    const buyQVol = f(k[10]);
+    const delta = 2 * buyQVol - qVol;
+    cum += delta;
+    series.push({ ts, delta_usd: Math.round(delta), cum_usd: Math.round(cum) });
+
+    if (hi > 0 && lo > 0 && qVol > 0) {
+      const tp = (hi + lo + cl) / 3;
+      const bucket = Math.round(tp);
+      bins.set(bucket, (bins.get(bucket) || 0) + qVol);
+      totalBinVol += qVol;
+    }
+  }
+  if (series.length < 4 || bins.size === 0) return undefined;
+
+  const sumLast = (n: number) => Math.round(series.slice(-n).reduce((s, r) => s + r.delta_usd, 0));
+  const sortedPrices = Array.from(bins.keys()).sort((a, b) => a - b);
+  let pocIdx = 0;
+  let pocVol = -1;
+  for (let i = 0; i < sortedPrices.length; i++) {
+    const v = bins.get(sortedPrices[i]) || 0;
+    if (v > pocVol) {
+      pocVol = v;
+      pocIdx = i;
+    }
+  }
+  const poc = sortedPrices[pocIdx];
+  let acc = pocVol;
+  let loIdx = pocIdx;
+  let hiIdx = pocIdx;
+  const target = totalBinVol * 0.7;
+  while (acc < target && (loIdx > 0 || hiIdx < sortedPrices.length - 1)) {
+    const upVol = hiIdx < sortedPrices.length - 1 ? bins.get(sortedPrices[hiIdx + 1]) || 0 : -1;
+    const dnVol = loIdx > 0 ? bins.get(sortedPrices[loIdx - 1]) || 0 : -1;
+    if (upVol >= dnVol && hiIdx < sortedPrices.length - 1) {
+      hiIdx++;
+      acc += upVol;
+    } else if (loIdx > 0) {
+      loIdx--;
+      acc += dnVol;
+    } else {
+      break;
+    }
+  }
+
+  return {
+    cvd_1h_usd: sumLast(4),
+    cvd_4h_usd: sumLast(16),
+    cvd_6h_usd: Math.round(cum),
+    poc,
+    vah: sortedPrices[hiIdx],
+    val: sortedPrices[loIdx],
+    series,
+  };
+}
+
 async function pollExchangesLive(): Promise<GoldOrderFlowData | null> {
-  const [b24, bprem, bpos, bposh, bgls, btls, btak, gtk, gst, btk, bls] = await Promise.all([
+  const [b24, bprem, bpos, bposh, bgls, btls, btak, bkl, gtk, gst, btk, bls] = await Promise.all([
     fetchJson('https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=XAUUSDT'),
     fetchJson('https://fapi.binance.com/fapi/v1/premiumIndex?symbol=XAUUSDT'),
     fetchJson('https://fapi.binance.com/fapi/v1/openInterest?symbol=XAUUSDT'),
@@ -142,11 +220,13 @@ async function pollExchangesLive(): Promise<GoldOrderFlowData | null> {
     fetchJson('https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=XAUUSDT&period=1h&limit=6'),
     fetchJson('https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol=XAUUSDT&period=1h&limit=6'),
     fetchJson('https://fapi.binance.com/futures/data/takerlongshortRatio?symbol=XAUUSDT&period=1h&limit=12'),
+    fetchJson('https://fapi.binance.com/fapi/v1/klines?symbol=XAUUSDT&interval=15m&limit=24'),
     fetchJson('https://api.gateio.ws/api/v4/futures/usdt/tickers?contract=XAU_USDT'),
     fetchJson('https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=XAU_USDT&interval=1h&limit=24'),
     fetchJson('https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAUUSDT'),
     fetchJson('https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=XAUUSDT&period=1h&limit=6'),
   ]);
+  const cvdProfile = computeCvdAndProfile(bkl);
 
   const venues: FlowVenue[] = [];
   const posHist = Array.isArray(bposh) ? bposh : [];
@@ -347,6 +427,7 @@ async function pollExchangesLive(): Promise<GoldOrderFlowData | null> {
       net_delta_label_th: netDeltaTh,
       series: takerSeries,
     },
+    cvd_profile: cvdProfile,
     liquidations_24h: {
       long_usd: liqLong,
       short_usd: liqShort,

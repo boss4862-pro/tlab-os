@@ -13,6 +13,7 @@ import { BiasMeter, LineCta, NextNews, PriceHeadline } from './components/Cards'
 import { PastMacroCard } from '../v8/PastMacroCard';
 import { ThaiBrokerBoard } from '../v8/ThaiBrokerBoard';
 import { GoldOrderFlowPanel, GoldOrderFlowStrip } from '../v8/GoldOrderFlow';
+import { WhereIfLiveRadar } from '../v8/WhereIfLiveRadar';
 import { DailyAnalysisReader } from '../v8/DailyAnalysisReader';
 import { DailyVideoBriefs } from '../v8/DailyVideoBriefs';
 import type { GoldFlowState } from '../v8/lib/goldFlow';
@@ -24,6 +25,7 @@ interface PageProps {
   loading?: boolean;
   quote?: any;
   onNavigate: (p: PageKey) => void;
+  onOpenGamma?: () => void;
   thaiGoldCtx?: ThaiGoldCtx;
   goldFlow?: GoldFlowState;
 }
@@ -167,11 +169,12 @@ export const ThaiPage: React.FC<PageProps> = ({ termData, quote, thaiGoldCtx }) 
   );
 };
 
-export const MapPage: React.FC<PageProps> = ({ persona, termData, quote, thaiGoldCtx, goldFlow }) => {
+export const MapPage: React.FC<PageProps> = ({ persona, termData, quote, thaiGoldCtx, goldFlow, onOpenGamma }) => {
   const m = useMarket(termData, quote);
   return (
     <div className="v7-page stack">
-      <SectionHead eyebrow="Institutional Liquidity & Smart Money" title="สภาพคล่อง จุดเปลี่ยนเกม และสถานะรายใหญ่" sub="ดูให้จบใน 5 วินาที: ราคาอยู่ตรงไหน ใกล้โซนดักสภาพคล่องหรือจุดกลับตัวแค่ไหน และรายใหญ่ถือฝั่งไหน" />
+      <SectionHead eyebrow="Institutional Liquidity & Smart Money" title="สภาพคล่อง จุดเปลี่ยนเกม และสถานะรายใหญ่" sub="ดูให้จบใน 10 วินาที: กำแพงอยู่ตรงไหน เหนือ/ใต้จุดเปลี่ยนเกม และแรงเคาะซื้อ–ขาย (CVD) จริงชี้ทางไหน" />
+      <WhereIfLiveRadar livePrice={m.price} goldFlow={goldFlow} onOpenChecklist={onOpenGamma} />
       {goldFlow && <GoldOrderFlowPanel flow={goldFlow} persona={persona} thaiGoldCtx={thaiGoldCtx} />}
       <LiquidityMap livePrice={m.price} />
       <SmartMoney />

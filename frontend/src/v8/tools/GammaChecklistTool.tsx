@@ -221,6 +221,46 @@ export const GammaChecklistTool: React.FC<Props> = ({ onOpenMap, onOpenPlan }) =
         </div>
       </section>
 
+      {/* How to Check Live for FREE on tlabgold.com & OpenMarket */}
+      <section className="v8-card stack" style={{ gap: 12, padding: 18, border: '1px solid rgba(56,189,248,0.35)' }}>
+        <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <div>
+            <div className="v8-eyebrow">How to Read Live · ฟรี ฿0</div>
+            <h3 style={{ margin: '4px 0 0', fontSize: 17 }}>ดูเงื่อนไข 4 ข้อนี้จริงตรงไหน? (ไม่ต้องเสียเงินค่าฟีดออปชันรายเดือน)</h3>
+          </div>
+          {onOpenMap && (
+            <button type="button" className="v8-btn sm primary" onClick={onOpenMap}>
+              เปิดหน้าดูค่าสดตอนนี้ (?p=map)
+            </button>
+          )}
+        </div>
+        <p className="v8-muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.6 }}>
+          ข้อมูล <b>Net Drift ออปชันรายวินาที</b> ของตลาดสหรัฐฯ เป็นฟีดเสียเงินรายเดือน (~$50–$150/เดือน) แต่คุณเช็กครบทั้ง 2 ครึ่ง (<b>WHERE + IF</b>) แบบเรียลไทม์ฟรี ฿0 บนเว็บ <b>tlabgold.com</b> หน้า <b>สภาพคล่อง &amp; รายใหญ่</b> ได้ทันทีตามตารางเทียบด้านล่างนี้:
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10 }}>
+          <div className="card-soft stack-sm" style={{ padding: 12, gap: 4 }}>
+            <span className="mono" style={{ fontSize: 11, fontWeight: 800, color: 'var(--gold)' }}>ข้อ 1 · Put Wall / Call Wall</span>
+            <strong style={{ fontSize: 13.5 }}>ดูป้าย "จุดกลับตัวสถาบัน" + POC / VA</strong>
+            <span className="v8-muted" style={{ fontSize: 12, lineHeight: 1.5 }}>โซนบน = กำแพงต้าน · โซนล่าง = กำแพงรับ · POC/VA = จุดวอลุ่มหนาแน่นสุดรอบ 6 ชม.</span>
+          </div>
+          <div className="card-soft stack-sm" style={{ padding: 12, gap: 4 }}>
+            <span className="mono" style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8' }}>ข้อ 2 · Gamma Flip</span>
+            <strong style={{ fontSize: 13.5 }}>ดูป้าย "จุดเปลี่ยนเกม"</strong>
+            <span className="v8-muted" style={{ fontSize: 12, lineHeight: 1.5 }}>เว็บเช็กให้อัตโนมัติว่าราคาสดอยู่เหนือเส้น (โหมดนิ่ง) หรือใต้เส้น (เหวี่ยงแรง)</span>
+          </div>
+          <div className="card-soft stack-sm" style={{ padding: 12, gap: 4 }}>
+            <span className="mono" style={{ fontSize: 11, fontWeight: 800, color: '#34d399' }}>ข้อ 3 · Net Drift (IF)</span>
+            <strong style={{ fontSize: 13.5 }}>ดู "CVD 1 ชม." + "แรงเคาะซื้อ/ขาย"</strong>
+            <span className="v8-muted" style={{ fontSize: 12, lineHeight: 1.5 }}>อัปเดตสดทุก 15 วิ จากตลาดทองคำ 24/7 บอกชัดว่าเงินจริงกำลังเคาะซื้อหรือเคาะขาย</span>
+          </div>
+          <div className="card-soft stack-sm" style={{ padding: 12, gap: 4 }}>
+            <span className="mono" style={{ fontSize: 11, fontWeight: 800, color: '#fb7185' }}>ข้อ 4 · แยก Grade A vs กับดัก</span>
+            <strong style={{ fontSize: 13.5 }}>ดู "กระดานเช็ก 4 ขั้น" + แท่งปิดยืนยัน</strong>
+            <span className="v8-muted" style={{ fontSize: 12, lineHeight: 1.5 }}>CVD บวก + แรงซื้อ ≥ 53% + New Longs = มีลุ้นรับอยู่ · CVD ลบหนัก + แรงขายนำ = ห้ามรับมีด</span>
+          </div>
+        </div>
+      </section>
+
       {/* Mobile Cheat-Sheet Preview + Next Steps */}
       <section className="v8-card" style={{ padding: 18 }}>
         <div className="row-between" style={{ flexWrap: 'wrap', gap: 14 }}>

@@ -194,6 +194,14 @@ function Shell() {
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const openGammaChecklist = useCallback(() => {
+    setMarketTab(undefined);
+    setToolId('gamma');
+    setPage('tools');
+    writeUrlRoute('tools', undefined, 'gamma');
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   const handleMarketTabChange = useCallback((t: MarketTab) => {
     setMarketTab(t);
     writeUrlRoute('market', t, undefined);
@@ -218,7 +226,7 @@ function Shell() {
   const xau = quotes.XAUUSD;
   const thaiGoldCtx = useThaiGoldBenchmark(termData, xau?.price, xau?.usdthb ?? termData?.global_macro?.usdthb);
   const goldFlow = useGoldOrderFlow(termData, xau?.price ?? termData?.market?.price, thaiGoldCtx);
-  const pageProps = { persona, termData, loading: loading && !termData, quote: xau, onNavigate: navigate, thaiGoldCtx, goldFlow };
+  const pageProps = { persona, termData, loading: loading && !termData, quote: xau, onNavigate: navigate, onOpenGamma: openGammaChecklist, thaiGoldCtx, goldFlow };
 
   return (
     <div className="v7-shell">
