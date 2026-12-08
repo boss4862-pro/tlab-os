@@ -352,7 +352,7 @@ const FORBIDDEN_MAIN_CAPTION: string[] = [
 ].map(unveil);
 
 const DISCLAIMER = 'บทวิเคราะห์นี้จัดทำขึ้นเพื่อเป็นข้อมูลประกอบการตัดสินใจเท่านั้น ไม่ใช่คำแนะนำการลงทุน';
-const FIRST_COMMENT_CTA = '💬 ติดตามแผนทองคำรายวันและแจ้งเตือนข่าวแรง ทัก LINE ได้เลยครับ 👉 https://lin.ee/S8m3XSx';
+const FIRST_COMMENT_CTA = '💬 พิมพ์ "แผน" หรือ "ทอง" ใต้โพสต์ เดี๋ยวระบบส่งให้ทางแชท (Inbox) ทันที · หากมีข้อสงสัย สอบถามผมได้โดยตรงทาง LINE OA 👉 https://lin.ee/S8m3XSx';
 
 export function generateTlabCompliancePost(
   mode: 'morning_post' | 'boss_brief_script' | 'post_news_wrap',

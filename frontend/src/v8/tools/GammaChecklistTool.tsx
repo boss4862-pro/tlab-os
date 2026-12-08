@@ -290,7 +290,7 @@ export const GammaChecklistTool: React.FC<Props> = ({ onOpenMap, onOpenPlan }) =
                 className="v8-btn sm ghost"
                 style={{ textDecoration: 'none' }}
               >
-                <ExternalLink size={14} /> ห้องข่าว & ดูแลบัญชีทาง LINE OA
+                <ExternalLink size={14} /> สงสัยตรงไหน สอบถามบอสโดยตรงทาง LINE OA
               </a>
             </div>
           </div>

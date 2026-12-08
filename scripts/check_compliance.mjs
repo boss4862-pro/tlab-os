@@ -27,6 +27,7 @@ const FORBIDDEN_PATTERNS = [
   { label: 'Forbidden Phrase (ดูแลพอร์ต)', re: /ดูแลพอร์ต/ },
   { label: 'Forbidden Phrase (เปิดพอร์ต)', re: /เปิดพอร์ต/ },
   { label: 'Forbidden Handle (@tradelikeaboss)', re: /@tradelikeaboss/i },
+  { label: 'Forbidden LINE Group Phrase', re: /กลุ่มไลน์|ห้องไลน์|เข้าห้องไลน์|ห้องข่าวทาง\s*LINE|รับแจ้งเตือนทาง\s*LINE|ส่งแผนทาง\s*LINE|ห้องข่าว/i },
   { label: 'Supabase Secret Key', re: /sb_secret_[A-Za-z0-9_-]{8,}/ },
   { label: 'Signed Token (JWT)', re: /eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}/ },
 ];

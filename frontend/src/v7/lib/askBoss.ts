@@ -192,7 +192,7 @@ export function buildShareCard(ctx: AskContext): string {
     fv ? fv.predictionPlain : '',
     '',
     DISCLAIMER,
-    `ติดตามแผนทองทุกเช้าผ่าน LINE: ${LINE_CTA}`,
+    `หากมีข้อสงสัย สอบถามบอสโดยตรงทาง LINE OA: ${LINE_CTA}`,
   ];
   return lines.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
 }

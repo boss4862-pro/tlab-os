@@ -69,11 +69,11 @@ export const NextNews: React.FC<{ event: any; plain?: boolean }> = ({ event, pla
 export const LineCta: React.FC<{ onTrack?: () => void }> = ({ onTrack }) => (
   <section className="v7-card cta">
     <div>
-      <b>รับแผนทองทุกเช้าและแจ้งเตือนข่าวแรง</b>
-      <p className="plain">ติดตามผ่าน LINE ฟรี ใช้ได้ทั้งมือใหม่และสายเทรด</p>
+      <b>สงสัยเรื่องแผนทองหรือการเทรด สอบถามบอสได้โดยตรง</b>
+      <p className="plain">ทักสอบถามส่วนตัวกับบอสผ่าน LINE OA ได้เลยครับ ใช้ได้ทั้งมือใหม่และสายเทรด</p>
     </div>
     <a className="btn-v7 primary" href={LINE_URL} target="_blank" rel="noreferrer" onClick={onTrack}>
-      เข้า LINE <ExternalLink size={14} />
+      สอบถามทาง LINE OA <ExternalLink size={14} />
     </a>
   </section>
 );
