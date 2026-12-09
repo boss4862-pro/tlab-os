@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, BarChart3, CandlestickChart, Coins, Crosshair, Layers, PlayCircle } from 'lucide-react';
+import { ArrowRight, BarChart3, CandlestickChart, Coins, Crosshair, Layers, PlayCircle, Radar } from 'lucide-react';
 import { apiPost } from '../api';
 import type { PageKey } from './nav';
 import type { Persona } from './prefs';
@@ -17,6 +17,7 @@ import { WhereIfLiveRadar } from '../v8/WhereIfLiveRadar';
 import { GoldWhereIfChart } from '../v8/GoldWhereIfChart';
 import { DailyAnalysisReader } from '../v8/DailyAnalysisReader';
 import { DailyVideoBriefs } from '../v8/DailyVideoBriefs';
+import { CuratedNewsRadar } from '../v8/CuratedNewsRadar';
 import type { GoldFlowState } from '../v8/lib/goldFlow';
 import { fmtThb, type ThaiGoldCtx } from '../v8/lib/thaiGold';
 import { MarketPulseStrip } from '../v9/MarketPulseStrip';
@@ -67,19 +68,21 @@ const QuickLink: React.FC<{ label: string; sub: string; onClick: () => void }> =
 
 export const HomePage: React.FC<PageProps> = ({ persona, termData, loading, quote, onNavigate, thaiGoldCtx, goldFlow }) => {
   const m = useMarket(termData, quote);
-  const [wsTab, setWsTab] = useState<'analysis' | 'secondary' | 'videos' | 'macro'>('analysis');
+  const [wsTab, setWsTab] = useState<'analysis' | 'radar' | 'secondary' | 'videos' | 'macro'>('analysis');
   const isThai = persona === 'thai';
   const thaiSell = thaiGoldCtx?.anchorSell || m.thaiGold?.bar_sell;
 
   const wsTabs = isThai
     ? [
         { id: 'analysis' as const, label: 'บทวิเคราะห์ & 3 กลยุทธ์', icon: <Crosshair size={14} /> },
+        { id: 'radar' as const, label: 'เรดาร์ข่าวเด่น', icon: <Radar size={14} /> },
         { id: 'secondary' as const, label: 'เทียบโบรคทองไทย 96.5%', icon: <Coins size={14} /> },
         { id: 'videos' as const, label: 'คลิปสรุปตลาด', icon: <PlayCircle size={14} /> },
         { id: 'macro' as const, label: 'ผลข่าวรอบล่าสุด', icon: <BarChart3 size={14} /> },
       ]
     : [
         { id: 'analysis' as const, label: 'บทวิเคราะห์ & 3 กลยุทธ์', icon: <Crosshair size={14} /> },
+        { id: 'radar' as const, label: 'เรดาร์ข่าวเด่น', icon: <Radar size={14} /> },
         { id: 'secondary' as const, label: 'แผนที่สภาพคล่องย่อ', icon: <Layers size={14} /> },
         { id: 'videos' as const, label: 'คลิปสรุปตลาด', icon: <PlayCircle size={14} /> },
         { id: 'macro' as const, label: 'ผลข่าวรอบล่าสุด', icon: <BarChart3 size={14} /> },
@@ -213,6 +216,9 @@ export const HomePage: React.FC<PageProps> = ({ persona, termData, loading, quot
         <div className="v9-ws-body">
           {wsTab === 'analysis' && (
             <DailyAnalysisReader termData={termData} persona={persona} thaiGoldCtx={thaiGoldCtx} goldFlow={goldFlow} />
+          )}
+          {wsTab === 'radar' && (
+            <CuratedNewsRadar termData={termData} compact onOpenFull={() => onNavigate('market')} />
           )}
           {wsTab === 'secondary' &&
             (isThai ? (

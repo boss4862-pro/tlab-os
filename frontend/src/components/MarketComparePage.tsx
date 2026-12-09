@@ -5,6 +5,7 @@ import { MAJOR_CENTRAL_BANKS, fetchGlobalMarketBoard, type GlobalBoardItem } fro
 import { TermHint } from './TermHint';
 import { ArrowRight, BookOpen } from 'lucide-react';
 import { EconomicCalendar } from '../v8/EconomicCalendar';
+import { CuratedNewsRadar } from '../v8/CuratedNewsRadar';
 import { NewsReaderModal, NewsWire, useNewsWire, agoTh } from '../v8/NewsWire';
 import { PastMacroCard } from '../v8/PastMacroCard';
 import { EditorialTeam } from '../v8/EditorialTeam';
@@ -844,6 +845,8 @@ const MarketOverviewTab: React.FC<{
 
       <DailyVideoBriefs termData={termData} isAdmin={isAdmin} compact />
 
+      <CuratedNewsRadar termData={termData} isAdmin={isAdmin} compact onOpenFull={() => onSwitch('news')} />
+
       <NewsWire isAdmin={isAdmin} mode="compact" limit={5} persona={persona} thaiGoldCtx={thaiGoldCtx} />
 
       {readerIdx !== null && items[readerIdx] && (
@@ -927,7 +930,12 @@ export const MarketComparePage: React.FC<Props & { initialTab?: MarketTab; onTab
       </div>
 
       {tab === 'overview' && <MarketOverviewTab termData={termData} isAdmin={isAdmin} persona={persona} thaiGoldCtx={thaiGoldCtx} onSwitch={setTab} />}
-      {tab === 'news' && <NewsWire isAdmin={isAdmin} mode="full" persona={persona} thaiGoldCtx={thaiGoldCtx} />}
+      {tab === 'news' && (
+        <div className="v8-page">
+          <CuratedNewsRadar termData={termData} isAdmin={isAdmin} />
+          <NewsWire isAdmin={isAdmin} mode="full" persona={persona} thaiGoldCtx={thaiGoldCtx} />
+        </div>
+      )}
       {tab === 'insights' && <MarketInsightsTab termData={termData} isAdmin={isAdmin} persona={persona} thaiGoldCtx={thaiGoldCtx} goldFlow={goldFlow} />}
       {tab === 'videos' && <DailyVideoBriefs termData={termData} isAdmin={isAdmin} />}
       {tab === 'calendar' && <EconomicCalendar isAdmin={isAdmin} termData={termData} showNews persona={persona} thaiGoldCtx={thaiGoldCtx} />}

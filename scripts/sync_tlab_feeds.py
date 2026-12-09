@@ -46,6 +46,7 @@ MORNING_ANALYSIS_CANDIDATES = [
     Path(r"C:\Users\boss-\Projects\Trade-Like-a-Boss\cloud-automation\handoff\market_snapshot_latest.json"),
 ]
 ACTIVE_PLAN_CHAIN_PATH = Path(r"C:\Users\boss-\Projects\Trade-Like-a-Boss\cloud-automation\handoff\active_plan_latest.json")
+NEWS_RADAR_HANDOFF_PATH = Path(r"C:\Users\boss-\Projects\Trade-Like-a-Boss\cloud-automation\handoff\news_radar_latest.json")
 SESSION_HANDOFF_PATHS = {
     "morning": Path(r"C:\Users\boss-\Projects\Trade-Like-a-Boss\cloud-automation\handoff\latest.json"),
     "london": Path(r"C:\Users\boss-\Projects\Trade-Like-a-Boss\cloud-automation\handoff\latest_london.json"),
@@ -489,6 +490,57 @@ def build_morning_intel_snapshot() -> dict[str, Any]:
             MORNING_SOURCE["value"] = "local-file"
     if latest_data and isinstance(latest_data, dict):
         MORNING_SOURCE["value"] = "handoff"
+
+    # Attach curated news_radar (local handoff on studio PC, else cloud copy from Supabase/existing public file)
+    if NEWS_RADAR_HANDOFF_PATH.exists():
+        try:
+            raw_nr = json.loads(NEWS_RADAR_HANDOFF_PATH.read_text(encoding="utf-8-sig"))
+            src_list = raw_nr.get("webFeatured") or (raw_nr.get("items") or [])[:8]
+            featured = [
+                {
+                    "rank": int(it.get("rank") or (i + 1)),
+                    "published_ict": str(it.get("publishedICT") or ""),
+                    "published_at": str(it.get("publishedIso") or ""),
+                    "source": str(it.get("source") or "Market News"),
+                    "source_count": max(1, int(it.get("sourceCount") or 1)),
+                    "confirming_sources": [str(s) for s in (it.get("confirmingSources") or [])[:4]],
+                    "category": str(it.get("category") or "GOLD_WIRE"),
+                    "thai_category": str(it.get("thaiCategory") or "ตลาดทองคำโลก"),
+                    "impact": str(it.get("impact") or "MEDIUM"),
+                    "impact_dir": str(it.get("impactDir") or "WATCH"),
+                    "gold_score": max(0, min(100, int(round(float(it.get("goldScore") or 0))))),
+                    "title": str(it.get("title") or "").strip(),
+                    "why_it_matters_th": str(it.get("whyItMattersTh") or "").strip(),
+                    "url": str(it.get("url") or "").strip(),
+                    "entities": [str(e) for e in (it.get("entities") or [])[:5]],
+                    "hash": str(it.get("hash") or ""),
+                }
+                for i, it in enumerate(src_list[:8])
+                if isinstance(it, dict) and it.get("title") and str(it.get("url") or "").startswith("http")
+            ]
+            if featured:
+                fs_raw = raw_nr.get("filterStats") or {}
+                out["news_radar"] = {
+                    "schema": "tlab-news-radar-v2",
+                    "updated_at_ict": str(raw_nr.get("updatedIso") or raw_nr.get("updatedICT") or out["updated_at"]),
+                    "updated_label_ict": str(raw_nr.get("updatedICT") or ""),
+                    "fetched_feeds": int(raw_nr.get("fetchedFeeds") or 12),
+                    "ok_feeds": int(raw_nr.get("okFeeds") or 0),
+                    "filter_stats": {
+                        "raw_fetched": int(fs_raw.get("rawFetched") or 0),
+                        "passed_time_window": int(fs_raw.get("passedTimeWindow") or 0),
+                        "blocked_noise_spam": int(fs_raw.get("blockedNoiseSpam") or 0),
+                        "rejected_off_topic": int(fs_raw.get("rejectedOffTopic") or 0),
+                        "after_event_clustering": int(fs_raw.get("afterEventClustering") or 0),
+                        "clustered_duplicates": int(fs_raw.get("clusteredDuplicates") or 0),
+                        "top_items_count": int(fs_raw.get("topItemsCount") or len(featured)),
+                        "web_featured_count": len(featured),
+                        "min_web_gold_score": int(fs_raw.get("minWebGoldScore") or 58),
+                    },
+                    "featured": featured,
+                }
+        except Exception as exc:
+            print(f"Warning: local news_radar_latest.json skipped ({type(exc).__name__})")
 
     # Resolve bias_up_pct / bias_down_pct once (explicit fields -> real bull/bear split -> prose in daily_bias).
     out = normalize_morning_bias(out) or out
