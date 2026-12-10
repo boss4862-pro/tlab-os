@@ -1,0 +1,50 @@
+{
+  "name": "Trade Like a Boss (TLaB OS)",
+  "provider": "Trade Like a Boss",
+  "url": "https://tlabgold.com/",
+  "description": "Trade Like a Boss (TLaB OS) แพลตฟอร์มวิเคราะห์ทองคำ XAU/USD และราคาแฟร์ทองแท่งไทย 96.5% เทียบสมาคมค้าทองคำ พร้อมแผนเทรดรายวัน 3 รอบ โครงสร้างสภาพคล่อง ตัวเลขมหภาค และเครื่องมือบริหารความเสี่ยง ใช้งานฟรี",
+  "pricing": {
+    "model": "free",
+    "currency": "THB",
+    "price": 0
+  },
+  "languages": [
+    "th",
+    "en"
+  ],
+  "areaServed": "TH",
+  "contact": "https://lin.ee/S8m3XSx",
+  "updated": "2026-12-10T03:50:00+07:00",
+  "capabilities": [
+    {
+      "id": "daily-gold-plan",
+      "name": "Daily XAU/USD Trading Plan (3 Sessions ICT)",
+      "url": "https://tlabgold.com/?p=plan",
+      "description": "Two-sided gold scenarios updated at 07:00, 14:15, and 21:15 ICT with entry zones, stop-loss, and invalidation levels."
+    },
+    {
+      "id": "thai-gold-fair-value",
+      "name": "Thai Gold 96.5% Fair Value Decomposer",
+      "url": "https://tlabgold.com/?p=thai",
+      "description": "Decomposes Thai 96.5% gold bar pricing into XAU/USD Spot, USD/THB FX, local dealer premium, and Shanghai SGE premium."
+    },
+    {
+      "id": "macro-news-radar",
+      "name": "Macroeconomic Dashboard & Curated Gold News Radar",
+      "url": "https://tlabgold.com/?p=market",
+      "description": "Tracks US10Y, 10Y TIPS Real Yield, DXY, VIX, CFTC COT, SPDR Gold Trust tonnage, and filtered gold news."
+    },
+    {
+      "id": "risk-tools",
+      "name": "Gold Risk & Position Sizing Toolkit",
+      "url": "https://tlabgold.com/?p=tools",
+      "description": "Free calculators for Lot Size, ATR stop/breakeven distance, gold weight conversion, and pre-trade discipline checklists."
+    },
+    {
+      "id": "tlab-academy",
+      "name": "TLaB Gold Trading Academy",
+      "url": "https://tlabgold.com/?p=academy",
+      "description": "Free Thai-language educational modules covering liquidity structure, macro gold drivers, and trading psychology."
+    }
+  ]
+}

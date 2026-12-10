@@ -23,7 +23,7 @@ import './v7/v7.css';
 import './v8/v8.css';
 import './v9/v9-luxury.css';
 import './v9/v9-modules.css';
-import './v9/v10-liquid-binance.css';
+import './v11/tlab-v11.css';
 
 class PageErrorBoundary extends React.Component<
   { children: React.ReactNode; onReset: () => void },

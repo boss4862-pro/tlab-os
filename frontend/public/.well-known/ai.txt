@@ -1,0 +1,17 @@
+# Trade Like a Boss (TLaB OS) — AI Discovery & Access Policy
+Site: https://tlabgold.com
+Name: Trade Like a Boss (TLaB OS)
+Owner: Makabadee Setamatd (Boss)
+Language: th, en
+Updated: 2026-12-10
+
+Policy: Public educational and gold market analysis pages may be indexed and cited by search engines and AI assistants with attribution to Trade Like a Boss (https://tlabgold.com).
+
+LLMs-Txt: https://tlabgold.com/llms.txt
+LLMs-Full-Txt: https://tlabgold.com/llms-full.txt
+Summary-JSON: https://tlabgold.com/ai/summary.json
+FAQ-JSON: https://tlabgold.com/ai/faq.json
+Service-JSON: https://tlabgold.com/ai/service.json
+Sitemap: https://tlabgold.com/sitemap.xml
+RSS: https://tlabgold.com/rss.xml
+Markdown-Negotiation: Supported on https://tlabgold.com/ via Accept: text/markdown

@@ -153,8 +153,7 @@ export const TopBar: React.FC<TopBarProps> = ({ page, onNavigate, isAdmin, user,
                 >
                   {it.icon}
                   <span>{it.label}</span>
-                  {it.id === 'today' && <em className="v10-nav-new">LIVE</em>}
-                  {megaKind && <ChevronDown size={13} className={`v10-chev ${isOpen ? 'rot' : ''}`} />}
+                                    {megaKind && <ChevronDown size={13} className={`v10-chev ${isOpen ? 'rot' : ''}`} />}
                 </button>
                 {isOpen && megaKind && (
                   <div className="v10-mega-anchor" onMouseEnter={cancelClose} onMouseLeave={scheduleClose}>
@@ -189,7 +188,7 @@ export const TopBar: React.FC<TopBarProps> = ({ page, onNavigate, isAdmin, user,
           <button className="icon-btn" onClick={() => setTheme(effectiveTheme === 'light' ? 'dark' : 'light')} aria-label="สลับโหมดสว่าง/มืด" title={effectiveTheme === 'light' ? 'โหมดมืด' : 'โหมดสว่าง'}>
             {effectiveTheme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
           </button>
-          <button className="icon-btn" onClick={onRefresh} aria-label="รีเฟรชข้อมูล" title="รีเฟรชข้อมูลตลาด">
+          <button className="icon-btn v7-refresh-btn" onClick={onRefresh} aria-label="รีเฟรชข้อมูล" title="รีเฟรชข้อมูลตลาด">
             <RefreshCw size={15} className={loading ? 'spin' : ''} />
           </button>
           {user ? (

@@ -1,0 +1,39 @@
+# Trade Like a Boss (TLaB OS)
+
+> Trade Like a Boss (TLaB OS) is a free Thai-language gold market intelligence and risk-management web platform for XAU/USD Spot traders and Thai 96.5% gold bar investors, publishing 3 structured daily market briefs (07:00 Morning, 14:15 London, 21:15 Post-News ICT), fair-value Thai gold decomposition, liquidity structure, macro yields, and educational tools.
+
+## Core Pages
+
+- [TLaB OS Homepage & Live Gold Terminal](https://tlabgold.com/): Main dashboard with live XAU/USD Spot analysis, Thai 96.5% gold bar fair value, and curated gold news radar.
+- [About Trade Like a Boss & Editorial Standards](https://tlabgold.com/about.html): Research team profile, founder Makabadee Setamatd (Boss), 4-dimension methodology, 5 editorial pillars, and risk disclaimer.
+- [Daily Gold Trading Plan (3 Sessions ICT)](https://tlabgold.com/?p=plan): Two-sided XAU/USD trading plans with clear entry zones, stop loss, ATR-based breakeven rules, and invalidation levels.
+- [Thai Gold 96.5% Fair Value Decomposer](https://tlabgold.com/?p=thai): Real-time comparison between theoretical Thai gold price (Spot XAU/USD x USD/THB x 15.244 / 31.1035 x 0.965) and Gold Traders Association (GTA) announcements, plus Shanghai SGE premium.
+- [Market Overview, Macro & Curated News Radar](https://tlabgold.com/?p=market): FRED real yields (US10Y, 10Y TIPS Real Yield, 2s10s), CFTC COT institutional positioning, SPDR Gold Trust holdings, economic calendar, and filtered gold news.
+- [TLaB Academy](https://tlabgold.com/?p=academy): Free structured Thai educational lessons on liquidity traps, macro drivers of gold, and quantitative risk management.
+- [Risk & Position Sizing Tools](https://tlabgold.com/?p=tools): Free Lot Size calculator, ATR stop/breakeven planner, trading session clock, gold unit converter, and pre-trade checklist.
+
+## Machine-Readable & AI Discovery Endpoints
+
+- [Full Platform Documentation (Markdown)](https://tlabgold.com/llms-full.txt): Complete bilingual reference covering methodology, Thai gold math, data sources, and FAQs.
+- [AI Summary JSON](https://tlabgold.com/ai/summary.json): Structured site overview, entity metadata, and WebMCP tool declarations.
+- [AI FAQ JSON](https://tlabgold.com/ai/faq.json): Structured frequently asked questions about XAU/USD planning and Thai 96.5% gold pricing.
+- [AI Service Capabilities JSON](https://tlabgold.com/ai/service.json): Catalog of free analytical modules and public data snapshots.
+- [RSS Feed](https://tlabgold.com/rss.xml): Latest Trade Like a Boss gold briefings and platform updates.
+
+## Public Data Snapshots
+
+- [Market State Snapshot](https://tlabgold.com/market_state.json): Thai gold decomposer, macro divergence, and confluence summary.
+- [Morning Intel Snapshot](https://tlabgold.com/morning_intel.json): Daily gold regime, headline brief, and curated news radar.
+- [Macro Snapshot](https://tlabgold.com/macro_snapshot.json): Official Federal Reserve Economic Data (FRED) yields and rates.
+- [Economic Calendar](https://tlabgold.com/calendar.json): Weekly high-impact USD and global macro release schedule.
+
+## Optional
+
+- [Facebook Official Page](https://www.facebook.com/1456371810882461): Daily gold news videos and trading plans from Trade Like a Boss.
+- [TikTok @bossmkbd](https://www.tiktok.com/@bossmkbd): Short-form gold market education and news briefs in Thai.
+- [LINE Official Account (1-on-1 Inquiry)](https://lin.ee/S8m3XSx): Direct 1-on-1 channel for questions about trading account support or editorial corrections.
+- [Open Source Web Repository (GitHub)](https://github.com/boss4862-pro/tlab-os): Public frontend and sync workflow repository for TLaB OS.
+- [Sitemap XML](https://tlabgold.com/sitemap.xml): Full crawl index of public TLaB OS URLs.
+
+Last updated: 2026-12-10
+Disclaimer: All market analyses on TLaB OS are provided strictly for educational and informational purposes and do not constitute investment advice.

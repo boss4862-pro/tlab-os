@@ -1,0 +1,61 @@
+{
+  "name": "Trade Like a Boss",
+  "alternateName": "TLaB OS",
+  "url": "https://tlabgold.com/",
+  "description": "Trade Like a Boss (TLaB OS) แพลตฟอร์มวิเคราะห์ทองคำ XAU/USD และราคาแฟร์ทองแท่งไทย 96.5% เทียบสมาคมค้าทองคำ พร้อมแผนเทรดรายวัน 3 รอบ โครงสร้างสภาพคล่อง ตัวเลขมหภาค และเครื่องมือบริหารความเสี่ยง ใช้งานฟรี",
+  "language": [
+    "th",
+    "en"
+  ],
+  "country": "TH",
+  "category": "Financial Education & Gold Market Intelligence",
+  "pricing": "Free",
+  "author": {
+    "name": "Makabadee Setamatd (Boss)",
+    "role": "Founder & Lead Gold Market Researcher",
+    "aboutUrl": "https://tlabgold.com/about.html"
+  },
+  "updated": "2026-12-10T03:50:00+07:00",
+  "topics": [
+    "XAU/USD Spot Gold Analysis",
+    "Thai Gold Bar 96.5% Fair Value",
+    "USD/THB Gold Decomposition",
+    "US Macro & Real Yields (FRED)",
+    "CFTC COT Institutional Positioning",
+    "Gold Trading Risk Management"
+  ],
+  "endpoints": {
+    "llms": "https://tlabgold.com/llms.txt",
+    "llms_full": "https://tlabgold.com/llms-full.txt",
+    "faq": "https://tlabgold.com/ai/faq.json",
+    "service": "https://tlabgold.com/ai/service.json",
+    "rss": "https://tlabgold.com/rss.xml",
+    "sitemap": "https://tlabgold.com/sitemap.xml",
+    "about": "https://tlabgold.com/about.html"
+  },
+  "webmcp": {
+    "available": true,
+    "protocol": "read-only-public-snapshots",
+    "tools": [
+      {
+        "name": "get_market_state",
+        "description": "Read current Thai 96.5% gold fair-value decomposer, macro divergence, and confluence snapshot.",
+        "endpoint": "https://tlabgold.com/market_state.json",
+        "method": "GET"
+      },
+      {
+        "name": "get_morning_intel",
+        "description": "Read daily gold trading regime, bias summary, and curated gold news radar.",
+        "endpoint": "https://tlabgold.com/morning_intel.json",
+        "method": "GET"
+      },
+      {
+        "name": "get_economic_calendar",
+        "description": "Read weekly high-impact macroeconomic calendar affecting XAU/USD.",
+        "endpoint": "https://tlabgold.com/calendar.json",
+        "method": "GET"
+      }
+    ]
+  },
+  "disclaimer": "บทวิเคราะห์นี้จัดทำขึ้นเพื่อเป็นข้อมูลประกอบการตัดสินใจเท่านั้น ไม่ใช่คำแนะนำการลงทุน"
+}

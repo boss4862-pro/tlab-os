@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Trade Like a Boss (TLaB OS) — แผนทองคำสด &amp; ทองแท่งไทย 96.5%</title>
+    <link>https://tlabgold.com/</link>
+    <description>Trade Like a Boss (TLaB OS) แพลตฟอร์มวิเคราะห์ทองคำ XAU/USD และราคาแฟร์ทองแท่งไทย 96.5% เทียบสมาคมค้าทองคำ พร้อมแผนเทรดรายวัน 3 รอบ โครงสร้างสภาพคล่อง ตัวเลขมหภาค และเครื่องมือบริหารความเสี่ยง ใช้งานฟรี</description>
+    <language>th</language>
+    <lastBuildDate>Thu, 10 Dec 2026 03:50:00 +0700</lastBuildDate>
+    <atom:link href="https://tlabgold.com/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>แผนวิเคราะห์ทองคำ XAU/USD รายวัน 3 รอบ (07:00 · 14:15 · 21:15 ICT)</title>
+      <link>https://tlabgold.com/?p=plan</link>
+      <guid isPermaLink="true">https://tlabgold.com/?p=plan</guid>
+      <pubDate>Thu, 10 Dec 2026 03:50:00 +0700</pubDate>
+      <description>ติดตามแผนเทรดทองคำสองฝั่งพร้อมโซนเข้า จุดตัดขาดทุน จุดบังหน้าทุนตาม ATR และจุดเปลี่ยนหน้าเล่น อัปเดตต่อเนื่อง 3 รอบต่อวัน</description>
+    </item>
+    <item>
+      <title>วิเคราะห์ราคาแฟร์ทองแท่งไทย 96.5% เทียบสมาคมค้าทองคำและพรีเมียมเซี่ยงไฮ้</title>
+      <link>https://tlabgold.com/?p=thai</link>
+      <guid isPermaLink="true">https://tlabgold.com/?p=thai</guid>
+      <pubDate>Thu, 10 Dec 2026 03:50:00 +0700</pubDate>
+      <description>แยกองค์ประกอบราคาทองแท่งไทย 96.5% จากทองโลก XAU/USD ค่าเงินบาท USD/THB และพรีเมียมในประเทศแบบเรียลไทม์</description>
+    </item>
+    <item>
+      <title>เรดาร์ข่าวทองคำคัดกรองและตัวเลขมหภาค FRED · CFTC COT</title>
+      <link>https://tlabgold.com/?p=market</link>
+      <guid isPermaLink="true">https://tlabgold.com/?p=market</guid>
+      <pubDate>Thu, 10 Dec 2026 03:50:00 +0700</pubDate>
+      <description>สรุปข่าวสำคัญที่มีผลต่อทองคำโดยตรง พร้อมดอกเบี้ยแท้จริง 10 ปี สหรัฐฯ ดัชนีดอลลาร์ DXY และสถานะรายใหญ่ CFTC COT</description>
+    </item>
+    <item>
+      <title>เกี่ยวกับทีมวิจัยและแนวทางการบรรณาธิการ Trade Like a Boss</title>
+      <link>https://tlabgold.com/about.html</link>
+      <guid isPermaLink="true">https://tlabgold.com/about.html</guid>
+      <pubDate>Thu, 10 Dec 2026 03:50:00 +0700</pubDate>
+      <description>มาตรฐาน 5 เสาหลักด้านความโปร่งใส แหล่งข้อมูลสาธารณะตรวจสอบได้ และกรอบวิเคราะห์ทองคำ 4 มิติของทีม Trade Like a Boss</description>
+    </item>
+  </channel>
+</rss>

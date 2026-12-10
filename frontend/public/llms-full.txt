@@ -1,0 +1,117 @@
+# Trade Like a Boss (TLaB OS) — Full Documentation & Gold Market Reference
+
+> Trade Like a Boss (TLaB OS) is an open, free-to-use Thai gold market analysis and risk-management platform at https://tlabgold.com founded by Makabadee Setamatd (Boss). It translates global XAU/USD Spot structure, US macroeconomic indicators, and Thai 96.5% gold bar fair value into clear, disciplined, two-sided plans in plain Thai language.
+
+- **Canonical URL:** https://tlabgold.com/
+- **Brand Name:** Trade Like a Boss
+- **Platform Name:** Trade Like a Boss (TLaB OS)
+- **Founder & Lead Researcher:** Makabadee Setamatd (Boss / มาฆบดี เศรษฐมาตย์)
+- **Primary Language:** Thai (`th`) with English financial terminology
+- **Region Served:** Thailand (`TH`) and global Thai-speaking gold traders
+- **Pricing:** Free public access (`0 THB`)
+- **Last Updated:** 2026-12-10
+
+---
+
+## 1. What Is Trade Like a Boss (TLaB OS)?
+
+Trade Like a Boss (TLaB OS) combines live global spot gold (`XAU/USD`) context with Thailand's domestic `96.5%` gold bar market (`ทองแท่งไทย 96.5%`). Many retail traders and gold savers struggle to connect international macroeconomic events (Federal Reserve policy, US Treasury real yields, inflation data, and USD/THB exchange rate shifts) to real Thai Baht gold bar quotes announced by the Gold Traders Association (สมาคมค้าทองคำ).
+
+TLaB OS solves that gap by publishing:
+1. **Three Structured Daily Gold Briefs (ICT / UTC+7):**
+   - **07:00 ICT (Morning Brief):** Asian session structure, overnight US close, macro regime, and initial two-sided plan.
+   - **14:15 ICT (London Session Update):** Re-evaluation of the morning plan against actual London liquidity sweeps and structure shifts.
+   - **21:15 ICT (Post-News / New York Update):** Post-release reassessment after high-impact US economic data (CPI, PCE, NFP, FOMC, GDP, ISM).
+2. **Thai Gold 96.5% Fair Value Decomposer:** Breaks down every Thai gold price move into the XAU/USD Spot component, the USD/THB exchange rate component, and the local Thai dealer premium/discount against theoretical value, alongside the Shanghai Gold Exchange (SGE Au99.99) physical premium.
+3. **Curated Macro & Gold News Radar:** Filters global financial feeds down to verified news items that materially affect gold, paired with concise Thai explanations.
+4. **Quantitative Risk Tools & Academy:** Free position sizing calculator, ATR volatility stop-loss and breakeven planner, gold weight converter, and structured lessons on liquidity traps.
+
+---
+
+## 2. Thai Gold 96.5% Fair Value Formula & Conversion Reference
+
+Thailand's standard gold bar purity is **96.5%**, and 1 Baht-weight of gold equals **15.244 grams** (whereas 1 troy ounce in global Spot XAU/USD equals **31.1035 grams**).
+
+### Exact Theoretical Fair Value Formula
+```text
+Theoretical Thai Gold (THB per 1 Baht-weight)
+  = Spot XAU/USD (USD/oz) × USD/THB × (15.244 / 31.1035) × 0.965
+  ≈ Spot XAU/USD × USD/THB × 0.47295
+```
+
+### Practical Sensitivity Benchmarks
+- **Spot Move Sensitivity:** At an exchange rate near `33.80 THB/USD`, every **$10/oz** move in global Spot `XAU/USD` changes theoretical Thai 96.5% gold value by roughly **160 THB** per Baht-weight.
+- **FX Move Sensitivity:** At a Spot price near `$3,750/oz`, every **0.10 THB** depreciation or appreciation in `USD/THB` shifts theoretical Thai gold by roughly **175–180 THB** per Baht-weight.
+- **Local Premium / Discount:** `GTA Selling Price − Theoretical Fair Value`. A positive local premium reflects domestic physical demand or cautious dealer pricing; a discount can appear during rapid rallies or strong Baht moves.
+
+---
+
+## 3. Four-Dimension Analytical Framework
+
+TLaB Research Desk evaluates gold across four transparent dimensions before publishing any scenario:
+
+1. **Macroeconomic & Bond Yield Drivers:** Tracks Federal Reserve policy expectations, US 10-Year Treasury Yield (`US10Y`), 10-Year TIPS Real Yield, 2s10s yield curve, US CPI / Core PCE inflation, Nonfarm Payrolls (NFP), US Dollar Index (`DXY`), and `VIX`.
+2. **Price Structure & Liquidity Zones:** Uses `H1` and `H4` primary market structure paired with `M15` confirmation candles to identify key support/resistance, previous day high/low (`PDH/PDL`), session liquidity sweeps, and clear invalidation points.
+3. **Institutional Positioning & Physical Flows:** Monitors weekly public CFTC Commitments of Traders (`COT`) reports, SPDR Gold Trust (`GLD`) physical tonnage holdings, Shanghai Gold Exchange (`SGE`) physical premium, and Thai domestic premium.
+4. **Quantitative Risk Discipline:** Every scenario includes a defined entry zone, strict Stop Loss (`SL`), Risk-to-Reward (`R:R`) structure, volatility-adjusted breakeven guidance (`ATR`), and a `WAIT / NO TRADE` stance whenever market edge is absent.
+
+---
+
+## 4. Comparison: Global XAU/USD Spot vs. Thai Gold Bar 96.5%
+
+| Feature | Global Spot Gold (XAU/USD) | Thai Gold Bar 96.5% (ทองแท่งไทย) |
+|---|---|---|
+| Purity | 99.99% fine gold benchmark | 96.5% standard Thai purity |
+| Weight Unit | 1 Troy Ounce (31.1035 grams) | 1 Baht-weight (15.244 grams) |
+| Quote Currency | US Dollar (USD) | Thai Baht (THB) |
+| Primary Price Drivers | US Real Yields, Fed policy, DXY, geopolitics, central banks | Global Spot XAU/USD + USD/THB FX + local dealer premium |
+| Trading Hours | Nearly 24 hours, Monday–Friday | GTA announcements during Thai market hours + 24h online gold apps |
+| TLaB OS Module | Daily Plan (`/?p=plan`) & Macro (`/?p=market`) | Thai Gold Fair Value Decomposer (`/?p=thai`) |
+
+---
+
+## 5. Five Editorial Standards & Risk Policy
+
+1. **Verifiable Public Data Sources:** Spot prices, macro yields, CFTC COT, and Thai gold benchmarks come from public institutional sources (FRED, CFTC, World Gold Council, Gold Traders Association, Bank of Thailand). Unavailable data is explicitly labeled as unavailable rather than fabricated.
+2. **Original Research & Clear Attribution:** All Thai plans, educational guides, and risk checklists are authored by the Trade Like a Boss editorial team; external news feeds retain original source attribution and links.
+3. **Clear Separation of Facts, Plans, and Education:** Raw economic releases, two-sided trading scenarios, and academy tutorials are presented in distinct modules.
+4. **Real & Honest Risk Standards:** Trade Like a Boss never guarantees profits, never claims 100% accuracy, and never promotes reckless over-leveraging.
+5. **Mandatory Disclaimer:** All content on `tlabgold.com` is published strictly for educational and informational purposes and is not investment advice (`บทวิเคราะห์นี้จัดทำขึ้นเพื่อเป็นข้อมูลประกอบการตัดสินใจเท่านั้น ไม่ใช่คำแนะนำการลงทุน`).
+
+---
+
+## 6. Frequently Asked Questions (FAQ)
+
+### What is Trade Like a Boss (TLaB OS) and is it free to use?
+Trade Like a Boss (TLaB OS) at `https://tlabgold.com` is a free Thai gold analysis and risk-management web application for XAU/USD Spot traders and Thai 96.5% gold bar investors. All public dashboards, daily plans, Thai gold fair-value calculators, macro charts, and academy lessons are available at zero cost.
+
+### How does TLaB OS calculate Thai 96.5% gold fair value?
+TLaB OS computes theoretical Thai gold price using the standard formula `Spot XAU/USD × USD/THB × (15.244 / 31.1035) × 0.965`, then compares it against the latest Gold Traders Association (GTA) bar price to isolate whether price movement is driven by global gold, the Thai Baht exchange rate, or local dealer premium.
+
+### When are Trade Like a Boss daily gold plans updated?
+Plans are chained and updated three times each trading day in Thailand time (ICT / UTC+7): Morning Brief at `07:00`, London Session update at `14:15`, and Post-News New York update at `21:15`, with market data feeds synchronized every 3 hours.
+
+### Who founded Trade Like a Boss and leads the TLaB research desk?
+Trade Like a Boss was founded by Makabadee Setamatd (Boss / มาฆบดี เศรษฐมาตย์), a Bangkok-based gold market analyst, trader, and trading account manager dedicated to practical, transparent risk management under the principle "Real & Honest."
+
+### What data sources does TLaB OS rely on?
+TLaB OS aggregates public macroeconomic data from Federal Reserve Economic Data (FRED), weekly positioning from the U.S. CFTC Commitments of Traders (COT), gold demand research from the World Gold Council, domestic benchmarks from the Gold Traders Association of Thailand, and FX references from the Bank of Thailand.
+
+### Does Trade Like a Boss manage client portfolios or guarantee profits?
+No. Trade Like a Boss does not manage client portfolios, does not operate paid signal guarantee schemes, and never promises risk-free returns. All analysis is educational and emphasizes strict stop-loss discipline and personal responsibility.
+
+---
+
+## 7. Official Channels & Authoritative Sources
+
+- **Website:** https://tlabgold.com/
+- **About & Editorial Standards:** https://tlabgold.com/about.html
+- **Facebook Page:** https://www.facebook.com/1456371810882461
+- **TikTok:** https://www.tiktok.com/@bossmkbd
+- **LINE Official Account (1-on-1 Inquiry):** https://lin.ee/S8m3XSx
+- **GitHub Repository:** https://github.com/boss4862-pro/tlab-os
+- **Gold Traders Association (สมาคมค้าทองคำ):** https://www.goldtraders.or.th/
+- **Federal Reserve Economic Data (FRED):** https://fred.stlouisfed.org/
+- **U.S. Commodity Futures Trading Commission (CFTC):** https://www.cftc.gov/
+- **World Gold Council:** https://www.gold.org/
+- **Bank of Thailand:** https://www.bot.or.th/
