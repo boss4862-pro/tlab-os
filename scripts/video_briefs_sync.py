@@ -347,12 +347,18 @@ def build_video_briefs(
                 pass
 
     # 3b. Cloud Supabase market_feeds.video_briefs (preserves cloud-pushed videos when PC is off)
-    ingest(_fetch_from_supabase())
+    sb_items = _fetch_from_supabase()
+    ingest(sb_items)
 
     # 4. Optional live Queue CSV URL (highest priority when configured in GitHub Secrets)
     csv_url = (os.getenv("TLAB_QUEUE_CSV_URL") or "").strip()
-    if csv_url:
-        ingest(_fetch_from_csv_url(csv_url))
+    csv_items = _fetch_from_csv_url(csv_url) if csv_url else []
+    if csv_items:
+        ingest(csv_items)
+
+    # Track whether we actually merged a live external source (CSV / local override) vs only stale baseline.
+    has_live_external = bool(csv_items) or any(c.exists() for c in candidates)
+    has_supabase = bool(sb_items)
 
     items = sorted(
         by_post_id.values(),
@@ -363,6 +369,8 @@ def build_video_briefs(
     now_ict = datetime.now(THAI_TZ).isoformat(timespec="seconds")
     payload = {
         "schema": "tlab-video-briefs-v1",
+        "_source_has_live": has_live_external,
+        "_source_has_supabase": has_supabase,
         "updated_at_ict": now_ict,
         "member_safe": True,
         "view_only": True,
@@ -375,6 +383,7 @@ def build_video_briefs(
     }
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    public_payload = {k: v for k, v in payload.items() if not k.startswith("_")}
+    out_path.write_text(json.dumps(public_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {out_path.name}: {len(items)} view-only Facebook video briefs (latest={items[0]['date_ict'] if items else 'none'})")
     return payload

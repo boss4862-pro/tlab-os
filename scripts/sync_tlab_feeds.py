@@ -39,6 +39,7 @@ OUT_HISTORY = PUBLIC_DIR / "history" / "daily_history.json"
 OUT_CALENDAR = PUBLIC_DIR / "calendar.json"
 OUT_NEWS_WIRE = PUBLIC_DIR / "news_wire.json"
 OUT_VIDEO_BRIEFS = PUBLIC_DIR / "video_briefs.json"
+VIDEO_BRIEFS_PUSH_ALLOWED = {"value": False}
 THAI_TZ = timezone(timedelta(hours=7))
 
 MORNING_ANALYSIS_CANDIDATES = [
@@ -1457,6 +1458,11 @@ def push_feeds_to_supabase() -> bool:
             # Never overwrite the fresher cloud copy with an old committed file.
             print("Supabase push: morning_intel kept as is (no newer brief on this runner).")
             continue
+        if key == "video_briefs" and not VIDEO_BRIEFS_PUSH_ALLOWED["value"]:
+            # Authoritative cloud video_briefs come from tlab-cloud-automation (09 Sync Plans & Videos).
+            # Never overwrite Supabase with a stale local baseline when live CSV/override is absent.
+            print("Supabase push: video_briefs kept as is (no newer external video source on this runner).")
+            continue
         if payload:
             batches.append((key, {"feeds": {key: payload}}))
     state = load(OUT_MARKET_STATE) or {}
@@ -1696,6 +1702,7 @@ if __name__ == "__main__":
     past_macro = build_past_macro_analysis(cal_events)
     news_wire = build_news_wire(OUT_NEWS_WIRE, make_member_safe, find_blocked_wording)
     video_briefs = build_video_briefs(OUT_VIDEO_BRIEFS, make_member_safe, find_blocked_wording)
+    VIDEO_BRIEFS_PUSH_ALLOWED["value"] = bool(isinstance(video_briefs, dict) and video_briefs.get("_source_has_live"))
 
     # Embed past_macro_analysis + compact news_wire in macro_snapshot.json and past_macro_analysis in market_state.json
     if isinstance(mac_snap, dict):
@@ -1719,7 +1726,7 @@ if __name__ == "__main__":
         if flow_snap and not find_blocked_wording(flow_snap):
             state_snap["gold_orderflow"] = flow_snap
         if isinstance(video_briefs, dict) and video_briefs.get("items"):
-            state_snap["video_briefs"] = video_briefs
+            state_snap["video_briefs"] = {k: v for k, v in video_briefs.items() if not k.startswith("_")}
         OUT_MARKET_STATE.write_text(json.dumps(state_snap, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     build_liquidity_and_smart_money_feeds()
