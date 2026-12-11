@@ -1,15 +1,15 @@
 {
-  "updated_at": "2026-12-11 06:43 น.",
+  "updated_at": "2026-12-12 06:43 น.",
   "has_morning_brief": true,
   "xaudaily": {
     "attribution": "Source: Gold Data Reading · XAU Daily",
     "attribution_url": "https://xaudaily.com/",
-    "generated_at": "2026-12-11 08:43 JST",
+    "generated_at": "2026-12-12 08:43 JST",
     "highlights": [
       {
         "label": "SGE Au99.99 (ทองเซี่ยงไฮ้)",
-        "value": "802.02 CNY/g",
-        "as_of": "2026-12-11"
+        "value": "802.24 CNY/g",
+        "as_of": "2026-12-12"
       },
       {
         "label": "US CPI YoY",
@@ -33,70 +33,68 @@
       },
       {
         "label": "SPDR Gold Trust (GLD)",
-        "value": "1,033.00 ตัน",
+        "value": "1,034.40 ตัน",
         "as_of": ""
       },
       {
         "label": "FOMC Pricing (2027-01-28)",
-        "value": "ขึ้น 69.7% / คง 29.5% / ลด 1.5%",
-        "as_of": "2026-12-11 06:31"
+        "value": "ขึ้น 75.9% / คง 23.5% / ลด 1.6%",
+        "as_of": "2026-12-12 06:31"
       }
     ]
   },
-  "date_ict": "2026-12-10",
-  "generated_at_ict": "2026-12-10 07:33",
-  "spot_ref": 3823.56,
-  "h1_atr14": 28.03,
-  "h1_adx14": 16.59,
-  "pdh": 3866.56,
-  "pdl": 3725.36,
-  "asian_high": 3852.46,
-  "asian_low": 3821.56,
-  "market_regime": "TREND",
+  "date_ict": "2026-12-11",
+  "generated_at_ict": "2026-12-11 07:37",
+  "spot_ref": 3659.82,
+  "h1_atr14": 24.54,
+  "h1_adx14": 20.31,
+  "pdh": 3841.97,
+  "pdl": 3681.99,
+  "asian_high": 3690.09,
+  "asian_low": 3654.55,
+  "market_regime": "HIGH_VOL",
   "plan_mode": "ACTIVE_PLAN",
-  "bull_pct": 65,
-  "bear_pct": 35,
-  "headline_hook": "เฟดขึ้นดอกเบี้ยตามนัด แต่ทองดีดกลับเหนือ $3,814 คืนนี้จับตาเงินเฟ้อ CPI",
-  "daily_bias": "น้ำหนักฝั่งขึ้น 65% เปิด 3 กลยุทธ์ (ลดความเสี่ยง 0.5x ต่อแผน รวม 1.5x)",
-  "buy_setup": "Entry $3808-$3814 | SL $3793 | TP $3838 / $3852 (BE +$15)",
-  "sell_setup": "Entry $3852-$3858 | SL $3872 | TP $3828 / $3812 / $3794 (BE +$15)",
+  "bull_pct": 35,
+  "bear_pct": 65,
+  "headline_hook": "ดอลลาร์พุ่งสวน ทองร่วงเกือบ 4% จุดนี้คือกับดักล้างไส้หรือจุดกลับตัวขาลง?",
+  "daily_bias": "น้ำหนักฝั่งลง 65% เปิด 3 กลยุทธ์ (ถ่าง SL พ้นระยะสวิง + ลดขนาดไม้ 0.5x รวม 1.5x)",
+  "buy_setup": "Entry $3624-$3632 | SL $3606 | TP $3668 / $3692 / $3720 (BE +$22)",
+  "sell_setup": "Entry $3668-$3674 | SL $3692 | TP $3636 / $3616 (BE +$20)",
   "switches": [
     {
-      "be": 18,
-      "sl": 3850,
+      "be": 22,
+      "sl": 3674,
       "tps": [
-        3902,
-        3928
-      ],
-      "newSide": "Buy",
-      "trigger": 3874,
-      "zoneLow": 3864,
-      "zoneHigh": 3873,
-      "condition": "H1_CLOSE_ABOVE"
-    },
-    {
-      "be": 15,
-      "sl": 3803,
-      "tps": [
-        3757,
-        3740
+        3612,
+        3585
       ],
       "newSide": "Sell",
-      "trigger": 3783,
-      "zoneLow": 3781,
-      "zoneHigh": 3788,
+      "trigger": 3648,
+      "zoneLow": 3648,
+      "zoneHigh": 3656,
       "condition": "H1_CLOSE_BELOW"
+    },
+    {
+      "be": 20,
+      "sl": 3688,
+      "tps": [
+        3745,
+        3768
+      ],
+      "newSide": "Buy",
+      "trigger": 3715,
+      "zoneLow": 3706,
+      "zoneHigh": 3714,
+      "condition": "H1_CLOSE_ABOVE"
     }
   ],
-  "no_trade_windows": [
-    "20:15-20:45 น. (US CPI)"
-  ],
-  "thai_gold_morning": "รับซื้อ 60,500 / ขายออก 60,700 บาท",
+  "no_trade_windows": [],
+  "thai_gold_morning": "รับซื้อ 60,350 / ขายออก 60,550 บาท",
   "key_levels": {
-    "support": 3808,
-    "target2": 3788,
-    "bullTarget": 3884,
-    "resistance": 3856
+    "support": 3648,
+    "target2": 3612,
+    "bullTarget": 3715,
+    "resistance": 3674
   },
   "previous_day_recap": "",
   "upcoming_catalyst": "",
@@ -104,7 +102,7 @@
   "off_calendar_news": "",
   "off_calendar_sources": [],
   "trader_trap": "",
-  "post_content": "เฟดขึ้นดอกเบี้ยตามนัด แต่ทองดีดกลับเหนือ $3,814 คืนนี้จับตาเงินเฟ้อ CPI\n\n---\n\nเช้าวันพฤหัสบดีที่ 10 ธันวาคม 2026 ราคาทองคำโลก (XAU/USD) แกว่งพักตัวแถว $3,814.50 หลังผ่านคืนระทึกที่เฟดมีมติเอกฉันท์ 12-0 ขึ้นดอกเบี้ย +0.25% สู่ 4.00%-4.25% พร้อมส่งสัญญาณขึ้นต่ออีก 2 ครั้งในปี 2027\n\nราคาทองคำถูกเทขายลงไปทำจุดต่ำสุดถึง $3,714 ก่อนจะดีดกลับอย่างรุนแรงขึ้นมาแตะ $3,855 ระหว่างถ้อยแถลงของประธานเฟด เควิน วอร์ช ที่ยอมรับว่าภาวะการเงินตึงตัวขึ้นแล้ว\n\nส่วนแผนเทรดรอบบ่ายเมื่อวานที่สลับตามฝั่งซื้อเหนือ $3,785 โดนจังหวะสะบัดไส้ตอนตีสองลงไปแตะจุดตัดขาดทุน $3,769 ก่อนราคาจะวิ่งขึ้นจริงตามทิศทางหลัก ด้านทองแท่งไทย 96.5% ปิดเมื่อวานที่ รับซื้อ 60,500 / ขายออก 60,700 บาท เช้านี้เงินบาทแข็งค่าแถว 33.83 บาทต่อดอลลาร์ คาดเปิดตลาด 09:00 น. มีโอกาสขยับขึ้นแรง +500 ถึง +700 บาท\n\n---\n\nหน้ากราฟตอนนี้ฝั่งซื้อกลับมาคุมเกมระยะสั้นได้ชัดเจนหลังกวาดล้างฝั่งขายไปกว่า 2.9 แสนดอลลาร์ในตลาดทองคำดิจิทัล และราคายืนเหนือจุดสมดุลของสัปดาห์ที่ $3,778 ได้แล้ว\n\nอย่างไรก็ตาม คืนนี้เวลา 20:30 น. มีตัวเลขเงินเฟ้อสหรัฐฯ (US CPI) รออยู่ บวกกับกองทุน SPDR ข้อมูล ณ 8 ธ.ค. ยังขายออกเล็กน้อย -1.42 ตัน เหลือ 1,033.01 ตัน และความผันผวนแฝง (GVZ) อยู่ที่ 29.64 จึงต้องลดขนาดไม้ลงครึ่งหนึ่งเพื่อความปลอดภัยครับ\n\n---\n\nแผนเทรดสั้นวันนี้ (H1 / M15)\n\nน้ำหนัก : ฝั่งขึ้น 65% / ฝั่งลง 35%\nจุดเสียทรง : ปิดแท่ง 1 ชม. หลุด $3,788 แผนฝั่งขึ้นยกเลิกทันที\n\n1. เก็บสั้น (Scalp) — ฝั่ง Buy\nโซนเข้า : $3,808 – $3,814 (ย่อรับโซนฐานแรงซื้อ)\nตัดขาดทุน : $3,793\nเป้ากำไร : $3,838 / $3,852\nบังหน้าทุน : +$15 · รอแท่ง 15 นาทียืนยัน · ขนาดไม้ 0.5x\n\n2. เบรกเอาต์ (Breakout) — ฝั่ง Buy\nเงื่อนไข : ปิดแท่ง 1 ชม. เหนือ $3,856 แล้วรอย่อเข้า $3,846 – $3,855\nตัดขาดทุน : $3,832\nเป้ากำไร : $3,884 / $3,910\nบังหน้าทุน : +$18 · รอแท่ง 15 นาทียืนยัน · ขนาดไม้ 0.5x\n\n3. สไนเปอร์ (Sniper) — ฝั่ง Sell\nโซนเข้า : $3,852 – $3,858 (ดักขายแนวต้านสถาบันใหญ่)\nตัดขาดทุน : $3,872\nเป้ากำไร : $3,828 / $3,812 / $3,794\nบังหน้าทุน : +$15 · รอแท่ง 15 นาทียืนยัน · ขนาดไม้ 0.5x\n\n---\n\nจุดเปลี่ยนหน้าตามน้ำฝั่งขึ้น : หากแท่ง 1 ชม. ปิดเหนือ $3,856 ให้ยกเลิกฝั่งขายแล้วรอย่อซื้อโซน $3,846 – $3,855 ตัดขาดทุน $3,832 เป้า $3,884 / $3,910\n\nจุดเปลี่ยนหน้าตามน้ำฝั่งลง : หากแท่ง 1 ชม. ปิดหลุด $3,788 ให้ยกเลิกฝั่งซื้อแล้วรอเด้งขายโซน $3,786 – $3,793 ตัดขาดทุน $3,808 เป้า $3,762 / $3,745\n\nคุมความเสี่ยงรวมไม่เกิน 1.5x และฝั่งเดียวกันไม่เกิน 1.0x\n\nงดเปิดไม้ใหม่ช่วงข่าวแรงเวลา 20:15 - 20:45 น. (US CPI)\n\nคนถือออเดอร์ค้างฝั่ง Buy : ทยอยแบ่งปิดทำกำไรแถว $3,838-$3,852 และเลื่อนบังหน้าทุนขึ้นกันความเสี่ยงก่อนข่าว CPI คืนนี้\n\nคนถือออเดอร์ค้างฝั่ง Sell : หากติดอยู่ด้านล่าง ให้ระวังแรงดีดต่อถ้าราคาไม่หลุด $3,788 ควรใช้จังหวะย่อลดความเสี่ยงหรือคัดออกตามวินัย\n\n---\n\nแผนถือรอบ (Swing H4 / D1) โครงสร้าง 4 ชั่วโมงกลับมาตั้งลำขาขึ้นเหนือเส้นค่าเฉลี่ย $3,774 ตราบใดที่ไม่หลุดฐาน $3,744 ภาพรวมยังเปิดโอกาสไต่ระดับขึ้นทดสอบโซน $3,884 – $3,910 ได้ครับ\n\n---\n\nบทวิเคราะห์นี้จัดทำขึ้นเพื่อเป็นข้อมูลประกอบการตัดสินใจเท่านั้น ไม่ใช่คำแนะนำการลงทุน\n#TradeLikeABoss #โบรกเกอร์ #ราคาทองวันนี้ #วิเคราะห์ทองคำ #XAUUSD #เทรดทอง",
+  "post_content": "ดอลลาร์พุ่งสวน ทองร่วงเกือบ 4% จุดนี้คือกับดักล้างไส้หรือจุดกลับตัวขาลง?\n\nเมื่อคืนตัวเลขเงินเฟ้อสหรัฐฯ (CPI) ออกมาตามคาดที่ 3.7% แต่ตลาดกลับกังวลว่าเฟดยังไม่ยอมผ่อนคันเร่งดอกเบี้ยปีหน้า ดันดอลลาร์แข็งค่า +1.07% จนกดทองคำโลกเช้านี้ร่วงมาเคลื่อนไหวแถว $3,659.90 ส่วนทองแท่งไทยปิดเมื่อวานที่ รับซื้อ 60,350 / ขายออก 60,550 บาท เมื่อเทียบกับเงินบาทที่อ่อนค่ามาแถว 34.06 บาทต่อดอลลาร์ คาดว่าเปิดตลาด 09:00 น. มีโอกาสปรับลงแรงราว 1,200 ถึง 1,500 บาทครับ\n\nสำหรับแผนหลังข่าวเมื่อคืนที่ $3,784 ราคาดีดขึ้นไปชนแถว $3,836 ก่อนโดนแรงเทขายกดหลุดจุดเสียทรง $3,775 ลงมารวดเดียวถึง $3,670 ในช่วงเช้านี้\n\nลองนึกภาพตามนะครับ อาการลงรวดเดียวแบบนี้เหมือนคนในโรงหนังที่เบียดกันออกทางประตูเดียวพร้อมกัน เพราะในตลาดทองคำดิจิทัล 24 ชั่วโมงมียอดล้างพอร์ตฝั่งซื้อสูงถึง 1.19 ล้านดอลลาร์ กดดันให้ราคาไหลลงเร็วกว่าปกติ\n\nผมมองว่าแม้กองทุน SPDR ข้อมูล ณ 9 ธ.ค. จะยังเก็บสะสมเพิ่ม +1.42 ตัน มาอยู่ที่ 1,034.43 ตัน แต่ความผันผวนระยะสั้นพุ่งสูง (GVZ 30.90 และระยะสวิงรายชั่วโมงกว้างถึง $24.54) นี่คือเหตุผลที่วันนี้เราต้องถ่างจุดตัดขาดทุนให้พ้นระยะสวิง ลดขนาดไม้ลงเหลือ 0.5x และรอแท่ง 15 นาทียืนยันทุกแผนครับ\n\n---\n\nแผนเทรดสั้นวันนี้ (H1 / M15)\n\nน้ำหนัก : ฝั่งขึ้น 35% / ฝั่งลง 65%\nจุดเสียทรง : ปิดแท่ง 1 ชม. ยืนเหนือ $3,715 แผนฝั่งลงยกเลิกทันที\n\n1. เก็บสั้น (Scalp) — ฝั่ง Sell\nโซนเข้า : $3,668 – $3,674 (รอเด้งชนแนวต้านย่อยเอเชีย)\nตัดขาดทุน : $3,692\nเป้ากำไร : $3,636 / $3,616\nบังหน้าทุน : +$20 · รอแท่ง 15 นาทียืนยัน · ขนาดไม้ 0.5x\n\n2. เบรกเอาต์ (Breakout) — ฝั่ง Sell\nเงื่อนไข : ปิดแท่ง 1 ชม. หลุด $3,648 แล้วรอเด้งเข้า $3,648 – $3,656\nตัดขาดทุน : $3,674\nเป้ากำไร : $3,612 / $3,585\nบังหน้าทุน : +$22 · รอแท่ง 15 นาทียืนยัน · ขนาดไม้ 0.5x\n\n3. สไนเปอร์ (Sniper) — ฝั่ง Buy\nโซนเข้า : $3,624 – $3,632 (ช้อนรับแนวรับใหญ่โซนขายมากเกินไป)\nตัดขาดทุน : $3,606\nเป้ากำไร : $3,668 / $3,692 / $3,720\nบังหน้าทุน : +$22 · รอแท่ง 15 นาทียืนยัน · ขนาดไม้ 0.5x\n\nจุดเปลี่ยนหน้าตามน้ำฝั่งลง : หากแท่ง 1 ชม. ปิดหลุด $3,648 ให้ยกเลิกฝั่งซื้อแล้วรอเด้งขายโซน $3,648 – $3,656 ตัดขาดทุน $3,674 เป้า $3,612 / $3,585\n\nจุดเปลี่ยนหน้าตามน้ำฝั่งขึ้น : หากแท่ง 1 ชม. ปิดเหนือ $3,715 ให้ยกเลิกฝั่งขายแล้วรอย่อซื้อโซน $3,706 – $3,714 ตัดขาดทุน $3,688 เป้า $3,745 / $3,768\n\nคุมความเสี่ยงรวมไม่เกิน 1.5x และฝั่งเดียวกันไม่เกิน 1.0x เพื่อรักษาบัญชีให้รอดในวันที่ตลาดเหวี่ยงแรงครับ\n\nคืนนี้ไม่มีตัวเลขเศรษฐกิจสหรัฐฯ ระดับสูงประกาศ แต่ให้ระวังแรงเหวี่ยงช่วงเปิดตลาดนิวยอร์ก 20:30 น. ตามปกติ\n\nคนถือออเดอร์ค้างฝั่ง Buy : หากติดอยู่ด้านบน ควรใช้จังหวะเด้งทดสอบโซน $3,670-$3,690 ทยอยลดความเสี่ยงหากราคายังไม่กลับไปยืนเหนือ $3,715\n\nคนถือออเดอร์ค้างฝั่ง Sell : ทยอยแบ่งปิดทำกำไรบางส่วนแถว $3,636-$3,616 และเลื่อนบังหน้าทุนล็อกกำไรตามวินัย\n\nแผนถือรอบ (Swing H4 / D1) โครงสร้าง 4 ชั่วโมงพลิกหลุดเส้นค่าเฉลี่ยสำคัญลงมาแล้ว ตราบใดที่ยังไม่กลับไปยืนเหนือ $3,752 ภาพรวมระยะกลางยังมีโอกาสซึมลงทดสอบแนวรับถัดไปแถว $3,612 – $3,585\n\nตลาดไม่ได้ลงโทษคนที่คาดการณ์ผิด แต่ลงโทษคนที่ไม่ยอมลดขนาดไม้ในวันที่คลื่นลมแรง เพื่อนๆ มองว่ารอบนี้ทองจะไหลลงต่อถึง $3,600 หรือจะดีดกลับมายืนเหนือ $3,700 ได้ก่อนปิดสัปดาห์ครับ?\n\nบทวิเคราะห์นี้จัดทำขึ้นเพื่อเป็นข้อมูลประกอบการตัดสินใจเท่านั้น ไม่ใช่คำแนะนำการลงทุน\n#TradeLikeABoss #โบรกเกอร์ #ราคาทองวันนี้ #วิเคราะห์ทองคำ #XAUUSD #เทรดทอง",
   "source_line": "CFTC, Forex Factory, สมาคมค้าทองคำ",
   "spdr_tonnes": null,
   "cftc_cot_morning": {
@@ -230,205 +228,197 @@
       }
     ]
   },
-  "bias_up_pct": 65,
-  "bias_down_pct": 35,
+  "bias_up_pct": 35,
+  "bias_down_pct": 65,
   "bias_source": "bias_up_pct",
   "plan_chain": {
-    "date_ict": "2026-12-10",
+    "date_ict": "2026-12-11",
     "sessions": {
       "london": {
         "session": "london",
-        "spot_ref": 3775.98,
+        "spot_ref": 3675.33,
         "switches": [
           {
-            "be": 12,
-            "sl": 3781,
+            "be": 18,
+            "sl": 3659,
             "tps": [
-              3816,
-              3832
-            ],
-            "newSide": "Buy",
-            "trigger": 3798,
-            "zoneLow": 3794,
-            "zoneHigh": 3799,
-            "condition": "H1_CLOSE_ABOVE"
-          },
-          {
-            "be": 11,
-            "sl": 3760,
-            "tps": [
-              3726,
-              3713
+              3599,
+              3572
             ],
             "newSide": "Sell",
-            "trigger": 3742,
-            "zoneLow": 3742,
-            "zoneHigh": 3748,
+            "trigger": 3635,
+            "zoneLow": 3635,
+            "zoneHigh": 3643,
             "condition": "H1_CLOSE_BELOW"
+          },
+          {
+            "be": 18,
+            "sl": 3691,
+            "tps": [
+              3751,
+              3772
+            ],
+            "newSide": "Buy",
+            "trigger": 3715,
+            "zoneLow": 3707,
+            "zoneHigh": 3715,
+            "condition": "H1_CLOSE_ABOVE"
           }
         ],
-        "buy_setup": "Entry $3,746-$3,753 | SL $3,726 | TP $3,781 / $3,793 / $3,816 (BE +$20) · สไนเปอร์ (Sniper) (รอแท่ง 15 นาทียืนยัน)",
-        "daily_bias": "แผนเช้าเป็นโมฆะ · ระยะสั้นให้น้ำหนักฝั่งลง 55% (รอแท่ง M15 ยืนยัน · คุมไม้ 0.5x ก่อน CPI คืนนี้ 20:30 น.)",
-        "sell_setup": "Entry $3,785-$3,793 | SL $3,805 | TP $3,764 / $3,752 (BE +$15) · เก็บสั้น (Scalp) (รอแท่ง 15 นาทียืนยัน)",
+        "buy_setup": "Entry $3,604-$3,614 | SL $3,589 | TP $3,654 / $3,680 / $3,705 (BE +$20) · สไนเปอร์ (Sniper) (รอแท่ง 15 นาทียืนยัน)",
+        "daily_bias": "แผนเช้ายังใช้ได้ · น้ำหนักฝั่งลง 65% เปิด 3 กลยุทธ์ (SL >= 0.8x ATR · M15_CONFIRM · 0.5x)",
+        "sell_setup": "Entry $3,676-$3,684 | SL $3,700 | TP $3,640 / $3,616 (BE +$18) · เก็บสั้น (Scalp) (รอแท่ง 15 นาทียืนยัน)",
         "swing_plan": {
-          "biasUpPct": 55,
+          "biasUpPct": 35,
           "timeframe": "H4/D1",
-          "biasDownPct": 45,
-          "summaryThai": "ภาพใหญ่ H4 ยังประคองตัวยืนเหนือเส้นหลักได้ รอสะสม Buy ช่วง $3,746–$3,730 หาก H4/รายวันไม่ปิดหลุด $3,712 หรือรอเบรกปิดวันเหนือ $3,855",
-          "invalidationLevel": 3712
+          "biasDownPct": 65,
+          "summaryThai": "โครงสร้าง H4 ยังกดตัวใต้เส้นค่าเฉลี่ยสำคัญ ($3,740-$3,747) ตราบใดที่ยังไม่กลับไปยืนเหนือ $3,752 ภาพรวมระยะกลางยังเสี่ยงซึมลงทดสอบแนวรับ $3,602-$3,575",
+          "invalidationLevel": 3752
         },
-        "bias_up_pct": 45,
-        "bias_down_pct": 55,
-        "headline_hook": "ทองสะบัดแรง $104 หลังเฟดขึ้นดอกเบี้ย! เช็กแผนรอบบ่ายก่อนลุย CPI คืนนี้ 20:30 น.",
-        "thai_gold_bar": "รับซื้อ 60,350 / ขายออก 60,550 บาท",
-        "updated_at_ict": "2026-12-10 14:39",
+        "bias_up_pct": 35,
+        "bias_down_pct": 65,
+        "headline_hook": "แผนเช้ายังใช้ได้ แต่ปรับโซนรับแรงเหวี่ยง หลังดอลลาร์แข็งกดทองจ่อปิดสัปดาห์ลบ",
+        "thai_gold_bar": "รับซื้อ 58,850 / ขายออก 59,050 บาท (ครั้งที่ 22 · 13:46 น.)",
+        "updated_at_ict": "2026-12-11 14:27",
         "short_term_plan": {
           "guard": {
             "buyMode": "CONFIRM_ONLY",
             "sellMode": "CONFIRM_ONLY"
           },
-          "biasUpPct": 45,
+          "biasUpPct": 35,
           "timeframe": "H1/M15",
-          "biasDownPct": 55,
-          "summaryThai": "แผนเช้าเป็นโมฆะหลังหลุด $3,788 รอบบ่ายเน้นเก็บสั้น Sell ที่ $3,785–$3,793 และดักสไนเปอร์ Buy ที่ $3,746–$3,753 โดยรอแท่ง 15 นาทียืนยันทุกแผน ถ้า H1 ปิดทะลุ $3,798 ให้เปลี่ยนหน้าเป็น Buy",
-          "invalidationLevel": 3798
+          "biasDownPct": 65,
+          "summaryThai": "คงแกนฝั่งลงตามแผนเช้าโดยขยับโซนเด้งขายขึ้นมารอแถว $3,676-$3,684 และตามน้ำเมื่อแท่ง 1 ชม. ปิดหลุด $3,638 ส่วนไม้ช้อนสไนเปอร์ถอยลงไปรอรับที่ $3,604-$3,614 โดยใช้ M15_CONFIRM และลดไม้เหลือ 0.5x ทุกแผน",
+          "invalidationLevel": 3715
         },
-        "market_regime_v4": "PRE_EVENT_COMPRESSION",
-        "no_trade_windows": [
-          "20:15-20:45 น. (Core CPI m/m & CPI คืนนี้ 10 ธ.ค.)",
-          "01:45-02:15 น. (เช้ามืด 10 ธ.ค. · Federal Funds Rate)",
-          "02:15-02:45 น. (เช้ามืด 10 ธ.ค. · FOMC Press Conference)"
-        ],
-        "prior_plan_status": "",
-        "invalidation_level": 3798
+        "market_regime_v4": "RANGE_MEAN_REVERT",
+        "no_trade_windows": [],
+        "prior_plan_status": "แผนเช้ายังใช้ได้",
+        "invalidation_level": 3715
       },
       "morning": {
         "session": "morning",
-        "spot_ref": 3823.56,
+        "spot_ref": 3659.82,
         "switches": [
           {
-            "be": 18,
-            "sl": 3850,
+            "be": 22,
+            "sl": 3674,
             "tps": [
-              3902,
-              3928
+              3612,
+              3585
+            ],
+            "newSide": "Sell",
+            "trigger": 3648,
+            "zoneLow": 3648,
+            "zoneHigh": 3656,
+            "condition": "H1_CLOSE_BELOW"
+          },
+          {
+            "be": 20,
+            "sl": 3688,
+            "tps": [
+              3745,
+              3768
             ],
             "newSide": "Buy",
-            "trigger": 3874,
-            "zoneLow": 3864,
-            "zoneHigh": 3873,
+            "trigger": 3715,
+            "zoneLow": 3706,
+            "zoneHigh": 3714,
+            "condition": "H1_CLOSE_ABOVE"
+          }
+        ],
+        "buy_setup": "Entry $3,624-$3,632 | SL $3,606 | TP $3,668 / $3,692 / $3,720 (BE +$22) · สไนเปอร์ (Sniper) (รอแท่ง 15 นาทียืนยัน)",
+        "daily_bias": "น้ำหนักฝั่งลง 65% เปิด 3 กลยุทธ์ (ถ่าง SL พ้นระยะสวิง + ลดขนาดไม้ 0.5x รวม 1.5x)",
+        "sell_setup": "Entry $3,668-$3,674 | SL $3,692 | TP $3,636 / $3,616 (BE +$20) · เก็บสั้น (Scalp) (รอแท่ง 15 นาทียืนยัน)",
+        "swing_plan": {
+          "biasUpPct": 35,
+          "timeframe": "H4/D1",
+          "biasDownPct": 65,
+          "summaryThai": "โครงสร้าง H4 พลิกหลุดเส้นค่าเฉลี่ยสำคัญลงมาแล้ว หากยังไม่สามารถกลับไปยืนเหนือ $3,752 ได้ ภาพรวมระยะกลางยังเสี่ยงซึมทดสอบแนวรับถัดไปแถว $3,612-$3,585",
+          "invalidationLevel": 3752
+        },
+        "bias_up_pct": 35,
+        "bias_down_pct": 65,
+        "headline_hook": "ดอลลาร์พุ่งสวน ทองร่วงเกือบ 4% จุดนี้คือกับดักล้างไส้หรือจุดกลับตัวขาลง?",
+        "thai_gold_bar": "รับซื้อ 60,350 / ขายออก 60,550 บาท",
+        "updated_at_ict": "2026-12-11 07:37",
+        "short_term_plan": {
+          "guard": {
+            "buyMode": "CONFIRM_ONLY",
+            "sellMode": "ALLOW"
+          },
+          "biasUpPct": 35,
+          "timeframe": "H1/M15",
+          "biasDownPct": 65,
+          "summaryThai": "เน้นเด้งขายตามแรงกดดันดอลลาร์ที่ $3,668-$3,674 และตามน้ำเมื่อหลุด $3,648 โดยมีจุดช้อนสไนเปอร์แนวรับใหญ่ $3,624-$3,632 รอแท่ง 15 นาทียืนยันทุกแผน",
+          "invalidationLevel": 3715
+        },
+        "market_regime_v4": "SHORT_LONG_SQUEEZE",
+        "no_trade_windows": [],
+        "prior_plan_status": "",
+        "invalidation_level": 3715
+      },
+      "postnews": {
+        "session": "postnews",
+        "spot_ref": 3714.05,
+        "switches": [
+          {
+            "be": 15,
+            "sl": 3756,
+            "tps": [
+              3804,
+              3824
+            ],
+            "newSide": "Buy",
+            "trigger": 3777,
+            "zoneLow": 3772,
+            "zoneHigh": 3779,
             "condition": "H1_CLOSE_ABOVE"
           },
           {
             "be": 15,
-            "sl": 3803,
+            "sl": 3696,
             "tps": [
-              3757,
-              3740
+              3650,
+              3632
             ],
             "newSide": "Sell",
-            "trigger": 3783,
-            "zoneLow": 3781,
-            "zoneHigh": 3788,
+            "trigger": 3676,
+            "zoneLow": 3674,
+            "zoneHigh": 3681,
             "condition": "H1_CLOSE_BELOW"
           }
         ],
-        "buy_setup": "Entry $3,808-$3,814 | SL $3,793 | TP $3,838 / $3,852 (BE +$15) · เก็บสั้น (Scalp) (รอแท่ง 15 นาทียืนยัน)",
-        "daily_bias": "น้ำหนักฝั่งขึ้น 65% เปิด 3 กลยุทธ์ (ลดความเสี่ยง 0.5x ต่อแผน รวม 1.5x)",
-        "sell_setup": "Entry $3,852-$3,858 | SL $3,872 | TP $3,828 / $3,812 / $3,794 (BE +$15) · สไนเปอร์ (Sniper) (รอแท่ง 15 นาทียืนยัน)",
+        "buy_setup": "Entry $3,685-$3,693 | SL $3,670 | TP $3,720 / $3,738 (BE +$16) · สไนเปอร์ (Sniper) (รอแท่ง 15 นาทียืนยัน)",
+        "daily_bias": "แกว่งตัวในกรอบ $3,685–$3,745 หลังสะบัด $34.64 คุมความเสี่ยง 0.5x เพราะ GVZ 30.90",
+        "sell_setup": "Entry $3,736-$3,744 | SL $3,760 | TP $3,708 / $3,688 (BE +$16) · เก็บสั้น (Scalp) (รอแท่ง 15 นาทียืนยัน)",
         "swing_plan": {
-          "biasUpPct": 55,
+          "biasUpPct": 40,
           "timeframe": "H4/D1",
-          "biasDownPct": 45,
-          "summaryThai": "ภาพระยะกลาง H4 กลับมาตั้งลำขาขึ้นเหนือเส้นค่าเฉลี่ย $3,774 หากยืนเหนือ $3,744 ได้ยังมีลุ้นทดสอบโซน $3,884-$3,910",
-          "invalidationLevel": 3744
+          "biasDownPct": 60,
+          "summaryThai": "ภาพใหญ่ D1 ยังเป็นขาลงใต้ EMA50 โดย 10Y Yield ยืน 4.90% รอเบรกเอาต์พ้น $3,777 หรือหลุด $3,676 เพื่อเลือกทางสัปดาห์หน้า",
+          "invalidationLevel": 3777
         },
-        "bias_up_pct": 65,
-        "bias_down_pct": 35,
-        "headline_hook": "เฟดขึ้นดอกเบี้ยตามนัด แต่ทองดีดกลับเหนือ $3,814 คืนนี้จับตาเงินเฟ้อ CPI",
-        "thai_gold_bar": "รับซื้อ 60,500 / ขายออก 60,700 บาท",
-        "updated_at_ict": "2026-12-10 07:33",
+        "bias_up_pct": 45,
+        "bias_down_pct": 55,
+        "headline_hook": "ทองดีดแรงจาก $3,641 แล้วสะบัด $34 กลางดึก แผนรอบค่ำนี้ต้องดักโซนไหน",
+        "thai_gold_bar": "",
+        "updated_at_ict": "2026-12-11 21:47",
         "short_term_plan": {
           "guard": {
             "buyMode": "CONFIRM_ONLY",
             "sellMode": "ALLOW"
           },
-          "biasUpPct": 65,
+          "biasUpPct": 45,
           "timeframe": "H1/M15",
-          "biasDownPct": 35,
-          "summaryThai": "เน้นย่อรับฝั่งขึ้นโซน $3,808-$3,814 และรอเบรกเอาต์เหนือ $3,856 โดยมีแผนดักขายสไนเปอร์ที่แนวต้านใหญ่ $3,852-$3,858",
-          "invalidationLevel": 3788
-        },
-        "market_regime_v4": "RANGE_MEAN_REVERT",
-        "no_trade_windows": [
-          "20:15-20:45 น. (US CPI)",
-          "01:45-02:15 น. (เช้ามืด 10 ธ.ค. · Federal Funds Rate)",
-          "02:15-02:45 น. (เช้ามืด 10 ธ.ค. · FOMC Press Conference)"
-        ],
-        "prior_plan_status": "",
-        "invalidation_level": 3788
-      },
-      "postnews": {
-        "session": "postnews",
-        "spot_ref": 3784.28,
-        "switches": [
-          {
-            "be": 14,
-            "sl": 3800,
-            "tps": [
-              3838,
-              3853
-            ],
-            "newSide": "Buy",
-            "trigger": 3817,
-            "zoneLow": 3812,
-            "zoneHigh": 3818,
-            "condition": "H1_CLOSE_ABOVE"
-          },
-          {
-            "be": 14,
-            "sl": 3791,
-            "tps": [
-              3754,
-              3732
-            ],
-            "newSide": "Sell",
-            "trigger": 3775,
-            "zoneLow": 3774,
-            "zoneHigh": 3780,
-            "condition": "H1_CLOSE_BELOW"
-          }
-        ],
-        "buy_setup": "Entry $3,748-$3,755 | SL $3,736 | TP $3,777 / $3,790 / $3,805 (BE +$15) · สไนเปอร์ (Sniper) (รอแท่ง 15 นาทียืนยัน)",
-        "daily_bias": "กรอบแกว่งตัวหลังข่าว CPI · น้ำหนักฝั่งขึ้น 55% · รอแท่ง 15 นาทียืนยัน คุมไม้ 0.5x",
-        "sell_setup": "Entry $3,793-$3,799 | SL $3,806 | TP $3,777 / $3,762 (BE +$11) · เก็บสั้น (Scalp) (รอแท่ง 15 นาทียืนยัน)",
-        "swing_plan": {
-          "biasUpPct": 55,
-          "timeframe": "H4/D1",
-          "biasDownPct": 45,
-          "summaryThai": "ภาพรวมราย 4 ชม. ยังประคองตัวเหนือแนวรับสำคัญได้ รอสะสมฝั่ง Buy เมื่อย่อแตะโซน $3,748–$3,755 หรือ $3,720–$3,728 และต้องเห็นแท่ง 4 ชม. ยืนเหนือ $3,812 ก่อนจึงจะเพิ่มน้ำหนักฝั่งขึ้นชัดเจน",
-          "invalidationLevel": 3715
-        },
-        "bias_up_pct": 55,
-        "bias_down_pct": 45,
-        "headline_hook": "CPI ออกตามนัด 3.7% แต่ทองยังเลือกทางไม่ได้! ชนกำแพง $3,795 แล้วถอยกลับฐาน",
-        "thai_gold_bar": "รับซื้อ 60,350 / ขายออก 60,550 บาท",
-        "updated_at_ict": "2026-12-10 21:29",
-        "short_term_plan": {
-          "guard": {
-            "buyMode": "CONFIRM_ONLY",
-            "sellMode": "ALLOW"
-          },
-          "biasUpPct": 55,
-          "timeframe": "H1/M15",
-          "biasDownPct": 45,
-          "summaryThai": "วางแผนสองขอบในกรอบแกว่งตัว เก็บสั้น Sell ด้านบน $3,793–$3,799 และดักสไนเปอร์ Buy ด้านล่าง $3,748–$3,755 พร้อมรอแท่ง 15 นาทียืนยันทุกไม้ หากปิด 1 ชม. หลุด $3,775 หรือทะลุ $3,812 ให้สลับหน้าตามน้ำทันที",
-          "invalidationLevel": 3775
+          "biasDownPct": 55,
+          "summaryThai": "แผนรอบลอนดอน 14:27 น. เป็นโมฆะแล้ว รอเล่นในกรอบสะบัด: ดัก Sell โซน $3,736-$3,744 หรือรอรับ Buy โซน $3,685-$3,693 (M15_CONFIRM)",
+          "invalidationLevel": 3753
         },
         "market_regime_v4": "RANGE_MEAN_REVERT",
         "no_trade_windows": [],
         "prior_plan_status": "",
-        "invalidation_level": 3775
+        "invalidation_level": 3753
       }
     },
     "active_session": "postnews"
@@ -437,177 +427,185 @@
     "schema": "tlab-news-radar-v2",
     "featured": [
       {
-        "url": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxPMnlLYU51X1NSZnJoQ2Nnak9VWFQ4QktxQzFIVUN2aDNGRVZKY05DNmYwcUU3a2Q1NFlBNk95R0dCaEdJRlJRdXVOaVE5N1NDWHlIbXpCaTdEUjRPbnBCUFowQ0dpVDVtR1Vpd2xQSlJJM2RsNVBzSmNxekNiR2YxY09oMFJ2OG9UbzJseVA5WU5PU0hHUndkbjczWHdMajdZeG9saXdiX0ZOTGxXSUlWdWo1ZDJxcnJxSzh3?oc=5",
-        "hash": "92a420d9309f",
+        "url": "https://news.google.com/rss/articles/CBMiqAFBVV95cUxOT3J5LWhXT01JekxvZlpHNC02VkpuS1pTTXBJbXR4Q0JnbDJyaVhiMk00X3Q3UGt4R3BpVmVaY3h6a2JrWUNnTG1MeFNkdzJSV0hucFVhM3Fhd1dHaEUydHRTajlRRVBfX0lGcTJUNWdCUkUxSkRiMUQzc0M3U0pqZU03QVV0ZUo2WHZzNEt3MnBFZnlGc1dNT2dNbnRsSXJoT3ZjaWdZQnI?oc=5",
+        "hash": "e4bdbeb89dc5",
         "rank": 1,
-        "title": "Gold falls below $3,800, silver tumbles as Fed signals more rate hikes - Kitco AM Report",
+        "title": "Gold rises on softer oil and yields, set for weekly loss on Fed rate-hike bets",
+        "impact": "HIGH",
+        "source": "Reuters",
+        "category": "GOLD_WIRE",
+        "entities": [
+          "Fed",
+          "USYields",
+          "Gold"
+        ],
+        "gold_score": 97,
+        "impact_dir": "VOLATILE",
+        "published_at": "2026-12-11T19:13:32+07:00",
+        "source_count": 14,
+        "published_ict": "2026-12-11 19:13",
+        "thai_category": "นโยบายเฟดและดอกเบี้ย",
+        "why_it_matters_th": "ตลาดชะลอทิศทางรอความชัดเจนจากมติและถ้อยแถลงเฟด เสี่ยงเกิดการสะบัดราคาสองฝั่งใน XAU/USD และค่าเงินดอลลาร์",
+        "confirming_sources": [
+          "Reuters",
+          "CNBC",
+          "Bloomberg",
+          "TradingView"
+        ]
+      },
+      {
+        "url": "https://news.google.com/rss/articles/CBMiuAFBVV95cUxNeFlJd1AwdG5rUWJWb2xONGVzLU02Wi1wZnJ5SlFJbVEzWlE5bzJwTlRlV0U5Rm5fUmFjLW45RFdocm9QWlc1eXBCY0hFTzYteTlwbHlHcjZ0X0dnQ3p1QkNrV093clpZRkVxUTk5LUxYOXJyTTEzcHYtc05ZeFlkaUs0LTI4Z3Y2aXZjaUptdlBwVFVSMmdoZTZvaGRVMG42c0JVMjFkYkRZeUNkNEdNa1ppbVZVZFFV?oc=5",
+        "hash": "7f3446d6326a",
+        "rank": 2,
+        "title": "Gold and silver rebound as crude oil, U.S. dollar and Treasury yields retreat – Kitco AM Report",
         "impact": "HIGH",
         "source": "Kitco",
         "category": "GOLD_WIRE",
         "entities": [
-          "Fed",
+          "Oil",
+          "USYields",
           "Gold",
           "Silver"
         ],
         "gold_score": 97,
-        "impact_dir": "BEARISH_GOLD",
-        "published_at": "2026-12-10T20:58:36+07:00",
-        "source_count": 20,
-        "published_ict": "2026-12-10 20:58",
-        "thai_category": "นโยบายเฟดและดอกเบี้ย",
-        "why_it_matters_th": "แนวโน้มดอกเบี้ยเฟดที่ตึงตัวขึ้นหนุนดอลลาร์และบอนด์ยีลด์ สร้างแรงกดดันระยะสั้นต่อราคาทองคำ",
+        "impact_dir": "WATCH",
+        "published_at": "2026-12-11T20:51:20+07:00",
+        "source_count": 4,
+        "published_ict": "2026-12-11 20:51",
+        "thai_category": "บอนด์ยีลด์และดอลลาร์",
+        "why_it_matters_th": "ปัจจัยในหมวดบอนด์ยีลด์และดอลลาร์ที่อาจเปลี่ยนมุมมองตลาดต่อดอลลาร์ บอนด์ยีลด์ และทิศทางทองคำในรอบถัดไป",
         "confirming_sources": [
           "Kitco",
-          "Rediff MoneyWiz",
-          "شبكة تواصل الإخبارية",
-          "www.โบรกเกอร์.com"
+          "marketscreener.com",
+          "富途牛牛",
+          "investingLive"
         ]
       },
       {
-        "url": "https://news.google.com/rss/articles/CBMifkFVX3lxTFBpVVlMc0R6NGFtY3FDekNXRm1sV1pHUlFvRmp5Nzh4VDZtWjNuS1RSR0U3ZUNZdGl3TGFJWnM2eU9vcU5Gdi1XYkFXcXRmM1g5V0lmd3o4eVlmVnpndlRlb3Z1S2FLT3JQc3ZYeWRPSUJHd2syRkpiSmhZLS1jd9IBgwFBVV95cUxQUlhUNWo3UXk3WnhUZHlnMlYtcHF3NzNLRlpjYUNua3R1aWdlRUFORE1zYjJLYUprS0xPY3NmMG9tNkozNWtZR2NJVDFvZjFTNFlaQlhCOWdral8xb2wydTdQZzBPeGJ5UDB1Z2ozNXdaeHhvaXFGQzlpSUJSaFpxQXNCaw?oc=5",
-        "hash": "81a8ff06c8cd",
-        "rank": 2,
-        "title": "Gold falls from 3-week peak as Fed's hawkish outlook dents appeal",
-        "impact": "HIGH",
-        "source": "CNBC",
-        "category": "GOLD_WIRE",
-        "entities": [
-          "Fed",
-          "Gold"
-        ],
-        "gold_score": 94,
-        "impact_dir": "BEARISH_GOLD",
-        "published_at": "2026-12-10T12:22:03+07:00",
-        "source_count": 5,
-        "published_ict": "2026-12-10 12:22",
-        "thai_category": "นโยบายเฟดและดอกเบี้ย",
-        "why_it_matters_th": "แนวโน้มดอกเบี้ยเฟดที่ตึงตัวขึ้นหนุนดอลลาร์และบอนด์ยีลด์ สร้างแรงกดดันระยะสั้นต่อราคาทองคำ",
-        "confirming_sources": [
-          "CNBC",
-          "Business Recorder",
-          "www.โบรกเกอร์.com",
-          "Moomoo"
-        ]
-      },
-      {
-        "url": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxOYWh4eTJKb3l0c0Jzem1VT2N0SDN6NDRybUNCQkZ2NzBJTk1TUGZGNDl0M0ZxcmZWOGQ1aGlyekJVMjNYQnd1em9jVG5DZWpOZ1dmN0sxLVd1WjNuYVVabzJpU1dyTGtjQ0RoUi00b0ViUHNuN3NSeE9PMFhKS2lleFI3ck05UWRfcTBzUXRFVlF3ZW9oRENPaktJeHJ5VlFENU1NWXpVM0pUZw?oc=5",
-        "hash": "4344df572229",
+        "url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxOS20zMHdmb09UcU5LVkJ6NWR0azQ1bXNkNDhSVjlMVXR3VEdXcEVTOTFLQm9SaW5wVDVHdlVReXc0N01aS2ZTRGE5V1dvM0dWUFpOR2Vta1lsWVFUYjZocTZzUEhVeFlyOVk2Z3RlQzdxN3VBZkhCbkZTb2NDMHEyYUk4QUpIYlhNeE51SmFYcjU3aGFWY2c3TGstN01PYUsyelQ0UUZOMXJuanU3SlgxcTU0WEV6QUVuX212TEt4OVRSQjQ?oc=5",
+        "hash": "8b9ed65ed2c3",
         "rank": 3,
-        "title": "Gold remains under pressure as US CPI data backs Fed’s hawkish stance",
+        "title": "Gold bounces back above $3,700 as US Dollar retreats, hawkish Fed outlook caps gains",
         "impact": "HIGH",
         "source": "FXStreet",
         "category": "GOLD_WIRE",
         "entities": [
           "Fed",
-          "Inflation_CPI",
+          "DXY",
           "Gold"
         ],
         "gold_score": 88,
         "impact_dir": "BEARISH_GOLD",
-        "published_at": "2026-12-10T21:14:53+07:00",
+        "published_at": "2026-12-11T18:01:50+07:00",
         "source_count": 3,
-        "published_ict": "2026-12-10 21:14",
-        "thai_category": "เงินเฟ้อและตลาดแรงงาน",
-        "why_it_matters_th": "ความกังวลเงินเฟ้อและมุมมองเฟดคุมเข้มดอกเบี้ยหนุนบอนด์ยีลด์สหรัฐฯ กดดันต้นทุนการถือครองทองคำระยะสั้น",
+        "published_ict": "2026-12-11 18:01",
+        "thai_category": "นโยบายเฟดและดอกเบี้ย",
+        "why_it_matters_th": "แนวโน้มดอกเบี้ยเฟดที่ตึงตัวขึ้นหนุนดอลลาร์และบอนด์ยีลด์ สร้างแรงกดดันระยะสั้นต่อราคาทองคำ",
         "confirming_sources": [
           "FXStreet",
-          "Howl.Link",
+          "TradingPedia",
           "www.โบรกเกอร์.com"
         ]
       },
       {
-        "url": "https://www.marketwatch.com/story/gold-has-plunged-a-third-from-its-record-high-why-morgan-stanley-and-the-world-gold-council-still-see-potential-for-a-rebound-d8cd1536?mod=mw_rss_topstories",
-        "hash": "ad88f38cdeb8",
+        "url": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxObkVCVFJDV2xJNU04VU5TU1lkVktDaFRsT1E1dlVSc2ZWbWN1Z3gtREFBZFVmdGVyUjBFM2lxQUxyUktDcGZROS02QlpLY0pZV21oR0xsSTJCSHliOXpHa3hpOHI3bG1ucURuVnhCbWlsRjI5TlVvUTA5Q2s5dkJVa2xOVV93Mk5VU3JTQTkxclcyck1sS0U4Yk9xaERyTGEtb0t2VS13NUdSa1V0eFl3VldtSFZRSnhrWHRR?oc=5",
+        "hash": "f21069c6f670",
         "rank": 4,
-        "title": "Gold failed as a safe haven in 2026 — Morgan Stanley still calls it the top commodity pick for 2027",
+        "title": "Macro will drive gold prices in 2027, but central banks, China and India will play their part – World Gold Council",
         "impact": "HIGH",
-        "source": "MarketWatch",
-        "category": "MARKETS",
+        "source": "Kitco",
+        "category": "GOLD_WIRE",
         "entities": [
+          "China",
           "CentralBank",
           "Gold"
         ],
-        "gold_score": 73,
-        "impact_dir": "BULLISH_GOLD",
-        "published_at": "2026-12-10T20:45:00+07:00",
-        "source_count": 1,
-        "published_ict": "2026-12-10 20:45",
-        "thai_category": "กองทุนและธนาคารกลาง",
-        "why_it_matters_th": "แรงสะสมทองคำจากฝั่งสถาบันและธนาคารกลางช่วยหนุนฐานราคาทองโลกในระยะกลาง",
-        "confirming_sources": [
-          "MarketWatch"
-        ]
-      },
-      {
-        "url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxPN1lPc3FkbTdHVVFEbzZZWC1IeW5Rd3dscFdsZUZ1WGFqb0VWanZlRFp4X09LSzBsQmhuUjI4NnlGWnIwWDU1WENEa2ZyS3FWT0EwZUpNTk84dDVPU094UW05a1NuWUpQNFJWTmNVZE90bTA0MlNZSWRWVHJJcFh0cEp1MjllX2dKdk85T1cyaGRmUHpjZFZsbk40M2pISmExNnNGdUFLYnM1LWFmanNuNVNyUQ?oc=5",
-        "hash": "d1bc02925e00",
-        "rank": 5,
-        "title": "Gold Price Forecast: Can US CPI inflation data revive XAU/USD bulls?",
-        "impact": "HIGH",
-        "source": "FXStreet",
-        "category": "GOLD_WIRE",
-        "entities": [
-          "DXY",
-          "Inflation_CPI",
-          "Gold"
-        ],
-        "gold_score": 73,
+        "gold_score": 83,
         "impact_dir": "WATCH",
-        "published_at": "2026-12-10T10:41:54+07:00",
-        "source_count": 1,
-        "published_ict": "2026-12-10 10:41",
-        "thai_category": "เงินเฟ้อและตลาดแรงงาน",
-        "why_it_matters_th": "ปัจจัยในหมวดเงินเฟ้อและตลาดแรงงานที่อาจเปลี่ยนมุมมองตลาดต่อดอลลาร์ บอนด์ยีลด์ และทิศทางทองคำในรอบถัดไป",
+        "published_at": "2026-12-11T01:48:28+07:00",
+        "source_count": 6,
+        "published_ict": "2026-12-11 01:48",
+        "thai_category": "กองทุนและธนาคารกลาง",
+        "why_it_matters_th": "แรงสะสมทองคำของธนาคารกลางจีน (PBOC) เป็นปัจจัยพยุงโครงสร้างระยะกลาง แม้ราคาโลกยังผันผวนตามทิศทางดอกเบี้ยสหรัฐฯ",
         "confirming_sources": [
-          "FXStreet"
+          "Kitco",
+          "Caixin Global",
+          "富途牛牛",
+          "Haberler.com"
         ]
       },
       {
-        "url": "https://news.google.com/rss/articles/CBMi5wFBVV95cUxOQl83TkJJOGk0Z2hpclhualA4ak1EajZzTmJUSXVfdGl4QjdBZm1lTmwtWG82b3N3U082SGJqdzJZcFdaOU9KS3RGSGZWYW1CdEh1OVkwZEZKM3pIeXZIV3JLLVA4Mll2Q1hpQTR5MGhZM1pGdlBGQl94eWdoS3RQUi00TnhoNUJIUXhMaExoQVlwMG1lLUFhTnZJRWJ0YkxFRm9Tbm9UeFk4My1ZNkV2OVduNnJrNmNHNm83Y1VoVkpqcTA0TFFMdG5sVWJseF9COUFjX2liU29TMUxLMDdSeXg0TXUtSzA?oc=5",
-        "hash": "94c3343b6724",
-        "rank": 6,
-        "title": "Commodity Corner: Oil holds losses on supply outlook; gold gains as Treasury yields retreat",
+        "url": "https://think.ing.com/opinions/think-ahead-the-fed-is-getting-more-hawkish-europe-doesnt-need-to-follow/",
+        "hash": "203eadddcc05",
+        "rank": 5,
+        "title": "THINK Ahead: The Fed is getting more hawkish. Europe doesn’t need to follow",
         "impact": "HIGH",
-        "source": "TradingView",
+        "source": "ING Think",
+        "category": "BANK_RESEARCH",
+        "entities": [
+          "Fed",
+          "CentralBank",
+          "Inflation_CPI"
+        ],
+        "gold_score": 75,
+        "impact_dir": "BEARISH_GOLD",
+        "published_at": "2026-12-11T20:45:00+07:00",
+        "source_count": 1,
+        "published_ict": "2026-12-11 20:45",
+        "thai_category": "กองทุนและธนาคารกลาง",
+        "why_it_matters_th": "ความกังวลเงินเฟ้อและมุมมองเฟดคุมเข้มดอกเบี้ยหนุนบอนด์ยีลด์สหรัฐฯ กดดันต้นทุนการถือครองทองคำระยะสั้น",
+        "confirming_sources": [
+          "ING Think"
+        ]
+      },
+      {
+        "url": "https://news.google.com/rss/articles/CBMipAJBVV95cUxPcEktanJ3ZDRHc2RVUmxaT0tENkZ4cVJOa1JOQ3VpaWp3dEp6VGdabjdhTDZSUFh2RlFGSGZobHp3czdCa013a09qSWZQYnQ0eV9yaTVpVE9CU3dWM285SzNXbk13SVRaTTRYYnVEb1U3Q1g2TEhqTHVVeWNlWWc0T0NraFNUd0VocVhIaENwNTZaREhsYWRMUm0yTWtOZEs1QUNKaEFXQ1ZhaGtvbDFxOTR2R0RyRktWeGNFRVNNZXA3enpnWEtwbzE1NS1uN0xGZXlEbFdFWjVDREVvU2xSUW93ZTVoYWpmTzZ2UEdRZXoyWDVTUk1CcmlBeVMydGRMTFpqZTVHWUhmUXlOajJEX3o0MkhqV0tZQmdfY0xoSkZ5UWFp?oc=5",
+        "hash": "24e47012084a",
+        "rank": 6,
+        "title": "Gold price today, Friday, December 11, 2026: Gold prices fall hard at open as rate increase makes presence felt across markets",
+        "impact": "HIGH",
+        "source": "Yahoo Finance",
         "category": "GOLD_WIRE",
         "entities": [
-          "USYields",
           "Gold"
         ],
-        "gold_score": 71,
-        "impact_dir": "BULLISH_GOLD",
-        "published_at": "2026-12-10T09:33:00+07:00",
-        "source_count": 2,
-        "published_ict": "2026-12-10 09:33",
-        "thai_category": "บอนด์ยีลด์และดอลลาร์",
-        "why_it_matters_th": "การอ่อนตัวของดอลลาร์หรือบอนด์ยีลด์สหรัฐฯ ช่วยคลายแรงกดดันและเอื้อต่อการดีดตัวของราคาทองคำ",
+        "gold_score": 72,
+        "impact_dir": "BEARISH_GOLD",
+        "published_at": "2026-12-11T19:24:26+07:00",
+        "source_count": 4,
+        "published_ict": "2026-12-11 19:24",
+        "thai_category": "ตลาดทองคำโลก",
+        "why_it_matters_th": "ประเด็นในหมวดตลาดทองคำโลกสร้างแรงกดดันระยะสั้นต่อทองคำ จับตาแรงรับตามแนวโครงสร้างสำคัญ",
         "confirming_sources": [
-          "TradingView",
-          "FXEmpire"
+          "Yahoo Finance",
+          "Kotak Neo",
+          "DT Next",
+          "Mitrade"
         ]
       },
       {
-        "url": "https://news.google.com/rss/articles/CBMitgFBVV95cUxNRTNybkluaTdIbngwUlBUZllVOUp0MXJYUE9YSTdRUnJfN1pYOV8yMEJYWFE0Zkd1a1ppbVFxX3NIQ2tqZnRTVjdMdXBjRzYzYXpnSndsUDB1OWtaeUhVS1J5RndXVldYVGlpeGZTdVBweEtpQ05qYkMzWmEzMTVyb1lpUDhmVGlaUlR6aUdJaG1sdGpzWW9tYzYwUTFMcVBINzF2OHo0b08tYjZLNlloRGgzYWQtUQ?oc=5",
-        "hash": "96c0442a691d",
+        "url": "https://news.google.com/rss/articles/CBMi6AFBVV95cUxQSUNVZFhkQlJwRDJIWlFzeUR3SUFjek90VTRLSnVKbWNJUnNXQTZUYU03S2FibzBNdkxPWXJjX3NxZTIydzQ1cWxkTF9jTm5hQllFUERBZGpCOTZJazVleHVPVlh4TXpFUjZCYTVWVW9mNW0zQkNCaV90QUpmUEc4OGR6RmdwSVNZSXJ4TWRpOS1LVHh1SE9DVDdRV1VzdFZnbENiN0lrYmlSTEMtQ29BeFZFb21TQ1NNR0pQWkVmaXJSVms2bUc0VkxNbExRbHRRU1prRW1uR2N5aC1waEQwSmkybXJDN255?oc=5",
+        "hash": "07ba60c779f9",
         "rank": 7,
-        "title": "World Gold Council Sees 10%-20% Gold Recovery In 2027 If Growth Slows",
+        "title": "Gold weakens below $3,650 as USD sits near 21-month top on Fed hike bets and Iran risks",
         "impact": "HIGH",
-        "source": "Forbes Middle East",
-        "category": "GOLD_WIRE",
+        "source": "www.โบรกเกอร์.com",
+        "category": "GEOPOLITICS",
         "entities": [
-          "CentralBank",
+          "Fed",
+          "MiddleEast",
+          "DXY",
           "Gold"
         ],
         "gold_score": 69,
-        "impact_dir": "WATCH",
-        "published_at": "2026-12-10T20:18:50+07:00",
-        "source_count": 2,
-        "published_ict": "2026-12-10 20:18",
-        "thai_category": "กองทุนและธนาคารกลาง",
-        "why_it_matters_th": "ปัจจัยในหมวดกองทุนและธนาคารกลางที่อาจเปลี่ยนมุมมองตลาดต่อดอลลาร์ บอนด์ยีลด์ และทิศทางทองคำในรอบถัดไป",
+        "impact_dir": "BEARISH_GOLD",
+        "published_at": "2026-12-11T11:44:13+07:00",
+        "source_count": 1,
+        "published_ict": "2026-12-11 11:44",
+        "thai_category": "ภูมิรัฐศาสตร์และภาษี",
+        "why_it_matters_th": "ความตึงเครียดภูมิรัฐศาสตร์และราคาน้ำมันเพิ่มความเสี่ยงเงินเฟ้อและกระตุ้นแรงซื้อทองคำในฐานะสินทรัพย์ปลอดภัย",
         "confirming_sources": [
-          "Forbes Middle East",
-          "The Economic Times"
+          "www.โบรกเกอร์.com"
         ]
       },
       {
@@ -625,9 +623,9 @@
         ],
         "gold_score": 69,
         "impact_dir": "BEARISH_GOLD",
-        "published_at": "2026-12-10T08:39:50+07:00",
+        "published_at": "2026-12-11T07:14:00+07:00",
         "source_count": 1,
-        "published_ict": "2026-12-10 08:39",
+        "published_ict": "2026-12-11 07:14",
         "thai_category": "ภูมิรัฐศาสตร์และภาษี",
         "why_it_matters_th": "ความตึงเครียดภูมิรัฐศาสตร์และราคาน้ำมันเพิ่มความเสี่ยงเงินเฟ้อและกระตุ้นแรงซื้อทองคำในฐานะสินทรัพย์ปลอดภัย",
         "confirming_sources": [
@@ -637,18 +635,18 @@
     ],
     "ok_feeds": 10,
     "filter_stats": {
-      "raw_fetched": 261,
+      "raw_fetched": 259,
       "top_items_count": 12,
-      "blocked_noise_spam": 5,
+      "blocked_noise_spam": 3,
       "min_web_gold_score": 58,
-      "passed_time_window": 190,
-      "rejected_off_topic": 26,
+      "passed_time_window": 184,
+      "rejected_off_topic": 29,
       "web_featured_count": 8,
-      "clustered_duplicates": 68,
-      "after_event_clustering": 91
+      "clustered_duplicates": 56,
+      "after_event_clustering": 96
     },
     "fetched_feeds": 12,
-    "updated_at_ict": "2026-12-10T22:07:09+07:00",
-    "updated_label_ict": "2026-12-10 22:07"
+    "updated_at_ict": "2026-12-11T21:47:45+07:00",
+    "updated_label_ict": "2026-12-11 21:47"
   }
 }
