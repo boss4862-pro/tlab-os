@@ -27,3 +27,6 @@ verify_jwt = false
 
 [functions.member-alerts]
 verify_jwt = false
+
+[functions.mt5-investor-sync]
+verify_jwt = false

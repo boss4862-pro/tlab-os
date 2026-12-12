@@ -1,3 +1,15 @@
+## 2026-12-12 — TLaB Gold v13 Secure MT5 Investor Password Auto-Sync & Myfxbook-Grade Portfolio Analytics (@Head)
+- **Backend & Security (supabase/migrations/20261212140000_mt5_investor_analytics.sql + supabase/functions/mt5-investor-sync/index.ts):**
+  - Added mt5_connections, zero-policy mt5_connection_secrets (AES-256-GCM encrypted Investor Password vault accessible only to service_role), mt5_sync_jobs, mt5_open_positions, mt5_equity_snapshots, mt5_worker_heartbeats, and extended journal_trades with deduplicated (connection_id, ticket) upsert preserving manual notes/tags/emotions.
+  - Added public get_public_portfolio(p_slug) RPC for Myfxbook-style Verified Track Record sharing with granular privacy switches (share_hide_money, share_hide_lots, share_hide_open, share_hide_history).
+  - Enforced automatic **Master Password rejection & immediate secret wipe** when worker detects 	rade_allowed == True.
+- **Isolated Read-Only MT5 Sync Worker (scripts/mt5_investor_worker.py):**
+  - Runs in an isolated /portable MT5 sandbox (portable=True), zero trade execution calls (verified by unit test), pairs deals by position_id, computes true Time-Weighted Return (TWR ignoring deposits/withdrawals), Max Drawdown %, Sharpe Ratio, and daily equity snapshots.
+- **Frontend (rontend/src/v12/myfxbook/):**
+  - Rebuilt Trading Journal into an institutional Myfxbook-grade Portfolio Analytics Hub: Multi-account selector, live MT5 Sync Engine status pill, Privacy Mode toggle, secure Investor Password Connect Modal with real-time progress polling, 8-card KPI strip, Lightweight Charts 5-mode Growth/Balance/Equity/Drawdown/R chart, 24-metric Advanced Stats Matrix (Sharpe, Sortino, Z-Score, AHPR/GHPR, Risk of Ruin, Half-Kelly), Year×Month Returns Heatmap, Live Open Positions, Interactive PnL Calendar + Click-Day Drilldown, Hourly (00–23 ICT) / Weekday / Session / Holding Duration breakdowns, 1,000-run interactive Monte Carlo Stress Simulator, TLaB Plan Discipline & Cost-of-Mistakes Audit, searchable Trade Ledger with inline review editor, Verified Public Share Link manager, and 1080×1080 PNG Verified Performance Card export.
+- **Verification:** check_compliance.mjs PASSED (175 files, 0 leaks), 	sc -b && vite build PASSED (0 errors), pytest -q tests PASSED (57/57).
+
+---
 ## 2026-12-12 — TLaB Gold v12 Institutional Data-Driven Desk, 5-Service Hub, Alerts Hub & Membership/Referral Backend (@Head)
 - **Backend & Supabase (`supabase/migrations/20261212100000_data_driven_desk.sql` + Edge Functions):**
   - Extended `public.market_feeds` with 4 real member-safe feeds (`desk_levels`, `round_history`, `plan_results`, `news_impact_stats`) wired into `sync-feeds/index.ts`, `cloud-automation/scripts/desk_feeds_builder.mjs`, and `push_tlab_os_supabase.mjs`.

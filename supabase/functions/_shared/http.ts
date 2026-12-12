@@ -1,7 +1,7 @@
 export const corsHeaders: Record<string, string> = {
   // Auth travels in headers (never cookies), so any origin may call; credentials are checked per function.
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-tlab-sync-secret, x-mt5-token',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-tlab-sync-secret, x-mt5-token, x-mt5-worker-secret',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
 };
 

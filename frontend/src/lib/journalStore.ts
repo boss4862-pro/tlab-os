@@ -54,6 +54,10 @@ const fromRow = (r: any) => ({
   pnl: num(r.pnl),
   r_multiple: num(r.r_multiple),
   risk_usd: num(r.risk_usd),
+  commission: num(r.commission),
+  swap: num(r.swap),
+  pips: num(r.pips),
+  duration_sec: num(r.duration_sec),
   followed_plan: r.followed_plan ? 1 : 0,
 });
 

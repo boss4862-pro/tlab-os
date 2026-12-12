@@ -80,7 +80,7 @@ jobs:
                   frontend/public/macro_snapshot.json frontend/public/morning_intel.json \
                   frontend/public/liquidity_map.json frontend/public/smart_money.json \
                   frontend/public/history/daily_history.json frontend/public/news_wire.json \
-                  frontend/public/video_briefs.json
+                  frontend/public/video_briefs.json frontend/public/news_impact_stats.json
           if git diff --staged --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "No feed changes."
