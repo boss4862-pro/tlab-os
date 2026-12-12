@@ -16,7 +16,7 @@ import { ComplianceFooter } from './components/ComplianceFooter';
 import { PrefsProvider, usePrefs } from './v7/prefs';
 import { hubGroupFor, type PageKey } from './v7/nav';
 import { BottomNav, Ticker, TopBar } from './v7/components/AppChrome';
-import { HomePage, LabPage, MapPage, PlanPage, ThaiPage } from './v7/pages';
+import { LabPage, MapPage, PlanPage, ThaiPage } from './v7/pages';
 import { LandingShowcase } from './v9/LandingShowcase';
 import { SubHubBar } from './v9/SubHubBar';
 import './v7/v7.css';
@@ -24,6 +24,14 @@ import './v8/v8.css';
 import './v9/v9-luxury.css';
 import './v9/v9-modules.css';
 import './v11/tlab-v11.css';
+import './v12/desk.css';
+import { DataDrivenDeskPage } from './v12/DataDrivenDeskPage';
+import { AiInsightsPage } from './v12/AiInsightsPage';
+import { AutoTradeEaPage } from './v12/AutoTradeEaPage';
+import { IndicatorsPage } from './v12/IndicatorsPage';
+import { AlertsHubPage } from './v12/AlertsHubPage';
+import { MembershipPage } from './v12/MembershipPage';
+import { JournalSyncWrapper } from './v12/JournalSyncWrapper';
 
 class PageErrorBoundary extends React.Component<
   { children: React.ReactNode; onReset: () => void },
@@ -60,7 +68,7 @@ class PageErrorBoundary extends React.Component<
   }
 }
 
-const PUBLIC_PAGES: PageKey[] = ['welcome', 'today', 'plan', 'thai', 'map', 'lab', 'market', 'academy', 'chart', 'tools'];
+const PUBLIC_PAGES: PageKey[] = ['welcome', 'today', 'plan', 'thai', 'map', 'lab', 'market', 'academy', 'chart', 'tools', 'journal', 'autotrade', 'indicators', 'ai_insights', 'alerts', 'membership'];
 const MARKET_TABS: MarketTab[] = ['overview', 'news', 'insights', 'videos', 'calendar', 'compare', 'editorial'];
 const TOOL_IDS: ToolId[] = ['lot', 'atr', 'clock', 'prop', 'units', 'pivot', 'check', 'gamma', 'pwa'];
 
@@ -273,7 +281,13 @@ function Shell() {
               onLogin={() => openAuthModal('login')}
             />
           )}
-          {page === 'today' && <HomePage {...pageProps} />}
+          {page === 'today' && <DataDrivenDeskPage termData={termData} quote={xau} thaiGoldCtx={thaiGoldCtx} onNavigate={navigate} />}
+          {page === 'ai_insights' && <AiInsightsPage termData={termData} quote={xau} thaiGoldCtx={thaiGoldCtx} onNavigate={navigate} />}
+          {page === 'autotrade' && <AutoTradeEaPage />}
+          {page === 'indicators' && <IndicatorsPage />}
+          {page === 'alerts' && <AlertsHubPage livePrice={xau?.price ?? termData?.market?.price} onLogin={() => openAuthModal('login')} />}
+          {page === 'membership' && <MembershipPage onLogin={() => openAuthModal('login')} onNavigate={navigate} />}
+          {page === 'journal' && <JournalSyncWrapper livePrice={xau?.price ?? termData?.market?.price} onFirewallUpdated={() => loadTerminal(symbol, timeframe, true)} />}
           {page === 'plan' && <PlanPage {...pageProps} />}
           {page === 'thai' && <ThaiPage {...pageProps} />}
           {page === 'map' && <MapPage {...pageProps} />}

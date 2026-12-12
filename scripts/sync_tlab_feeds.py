@@ -1690,6 +1690,14 @@ def fetch_thai_gold_brokers(spot_usd: float | None, usd_thb: float | None) -> di
     return result
 
 
+
+def _sync_news_impact():
+    try:
+        from scripts.news_impact_sync import enrich_news_impact_stats
+        enrich_news_impact_stats()
+    except Exception as e:
+        print(f"[warn] news_impact_sync skipped: {e}")
+
 if __name__ == "__main__":
     from scripts.calendar_news_sync import build_calendar_with_actuals, build_news_wire, build_past_macro_analysis
     from scripts.gold_orderflow_sync import fetch_gold_orderflow

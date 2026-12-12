@@ -1,3 +1,17 @@
+## 2026-12-12 — TLaB Gold v12 Institutional Data-Driven Desk, 5-Service Hub, Alerts Hub & Membership/Referral Backend (@Head)
+- **Backend & Supabase (`supabase/migrations/20261212100000_data_driven_desk.sql` + Edge Functions):**
+  - Extended `public.market_feeds` with 4 real member-safe feeds (`desk_levels`, `round_history`, `plan_results`, `news_impact_stats`) wired into `sync-feeds/index.ts`, `cloud-automation/scripts/desk_feeds_builder.mjs`, and `push_tlab_os_supabase.mjs`.
+  - Added real post-news 15m/1h gold move measurement (`scripts/news_impact_sync.py` wired into `scripts/sync_tlab_feeds.py`; 12/12 released USD events measured from actual 15m candles).
+  - Added `public.plan_votes` + `supabase/functions/plan-vote/index.ts` for real community sentiment voting.
+  - Added `public.price_alerts` + `public.member_alert_settings` + `supabase/functions/member-alerts/index.ts` for synced price alerts and live Discord/Custom Webhook testing.
+  - Added `public.referrals`, profile `referral_code` / `pro_until` / `checkin_streak` / `xp_points`, and RPCs `claim_daily_checkin()` & `apply_referral_code(code)` (+30 days Pro auto-unlock).
+- **Frontend v12 (`frontend/src/v12/` + Navbar Services Dropdown + Last-Close Fallback):**
+  - Added institutional **"บริการ ▾"** dropdown with 5 real working services: **Data-Driven Trade**, **AI Insights**, **Trading Journal** (with Read-Only MT5 `.mq5` Exporter + HTML/CSV import), **ระบบเทรดอัตโนมัติ (MT5 Gold EA)** (with live H1 ATR Lot Simulator + 7-layer guards + verified 22-trade ledger), and **อินดิเคเตอร์ TradingView** (dynamic Pine Script v6 auto-populated with today's live plan levels).
+  - Added **Interactive Desk Chart** (Lightweight Charts 5.3, 7 layers in 3 groups, 1-click Focus Mode, Price Ladder ★1–5 + 1-click alert bell, PNG export), **Token-Linked Interactive Report** (click prices to jump/highlight on chart), **Round-over-Round Diff & 12-Round Historical Replay**, **Verified Plan Ledger + 1080×1080 PNG Share Card**, **Alerts Hub**, and **Membership & Referral Hub**.
+  - Eliminated weekend `—` blank prices across Home, Ticker, and Desk via `desk_levels` / `morning_intel` last-close fallback.
+- **Verification:** `node scripts/check_compliance.mjs` PASSED (167 files, 0 leaks), `npm run build` PASSED (0 TS errors), `pytest -q tests` PASSED (54/54), live browser audit PASSED across all 8 views (0 console/boundary errors).
+
+---
 ## 2026-12-10 — GEO 96/100 Upgrade + TLaB OS v11 Swiss Bullion Editorial Redesign (@Head)
 - **GEO & AI Search Readiness (`39/100 -> 96/100` on-site; Trust Stack `4/25 F -> 23/25 Grade A`):**
   - Added `robots.txt` (27 explicit AI/search bots + Sitemap), `sitemap.xml`, `llms.txt`, `llms-full.txt`, `.well-known/ai.txt`, `ai/summary.json` (with WebMCP declaration), `ai/faq.json`, `ai/service.json`, `rss.xml`, static `about.html`, and Cloudflare Pages Function `frontend/functions/_middleware.js` for `Accept: text/markdown` content negotiation.

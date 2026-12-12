@@ -21,3 +21,9 @@ verify_jwt = false
 
 [functions.send-plan]
 verify_jwt = false
+
+[functions.plan-vote]
+verify_jwt = false
+
+[functions.member-alerts]
+verify_jwt = false

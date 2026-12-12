@@ -30,6 +30,8 @@ import { CuratedNewsRadar } from '../v8/CuratedNewsRadar';
 import { DailyVideoBriefs } from '../v8/DailyVideoBriefs';
 import { ThaiFairValue } from '../v7/components/ThaiFairValue';
 import { GoldConvertWidget } from './GoldConvertWidget';
+import { SERVICE_MENU_ITEMS } from '../v7/nav';
+import { useDeskLevels, usePlanResults } from '../v12/hooks';
 
 interface LandingShowcaseProps {
   termData: any;
@@ -86,16 +88,18 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
   const isThai = persona === 'thai';
   const gm = termData?.global_macro;
   const intel = termData?.morning_intel;
+  const { data: desk } = useDeskLevels();
+  const { data: planResults } = usePlanResults();
   const marketState = goldMarketState(now);
   const session = currentSession(now);
 
-  const spot = num(quote?.price ?? termData?.market?.price);
-  const chg = typeof quote?.change_24h_pct === 'number' ? quote.change_24h_pct : null;
-  const usdthb = num(quote?.usdthb ?? gm?.usdthb);
+  const spot = num(quote?.price ?? termData?.market?.price ?? desk?.spot_live ?? intel?.spot_ref);
+  const chg = typeof quote?.change_24h_pct === 'number' ? quote.change_24h_pct : (desk?.spot_chg_24h_pct ?? null);
+  const usdthb = num(quote?.usdthb ?? gm?.usdthb ?? desk?.thai_gold?.usd_thb);
   const thaiGoldRaw = quote?.thai_gold ?? gm?.thai_gold;
-  const thaiSell = num(thaiGoldCtx?.anchorSell || thaiGoldRaw?.bar_sell);
-  const thaiBuy = num(thaiGoldCtx?.anchorBuy || thaiGoldRaw?.bar_buy);
-  const fairBasis = typeof thaiGoldCtx?.basisThb === 'number' ? Math.round(thaiGoldCtx.basisThb) : null;
+  const thaiSell = num(thaiGoldCtx?.anchorSell || thaiGoldRaw?.bar_sell || desk?.thai_gold?.bar_sell);
+  const thaiBuy = num(thaiGoldCtx?.anchorBuy || thaiGoldRaw?.bar_buy || desk?.thai_gold?.bar_buy);
+  const fairBasis = typeof thaiGoldCtx?.basisThb === 'number' ? Math.round(thaiGoldCtx.basisThb) : (desk?.thai_gold?.premium_baht != null ? Math.round(desk.thai_gold.premium_baht) : null);
 
   const rawBull = Number(intel?.bull_pct ?? intel?.bull_probability ?? intel?.bias_pct ?? 55);
   const bullPct = Number.isFinite(rawBull) && rawBull > 0 && rawBull < 100 ? Math.round(rawBull) : 55;
@@ -369,6 +373,36 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
             <ArrowRight size={16} />
           </button>
         </aside>
+      </section>
+
+      {/* 1.5 LIVE INSTITUTIONAL SERVICES DIRECTORY (ALL 5 WORKING MODULES) */}
+      <section className="v12-card v12-home-services" aria-label="บริการหลักของ TLaB Gold">
+        <div className="v12-section-head">
+          <div>
+            <div className="v12-eyebrow">TLAB GOLD ECOSYSTEM · บริการทั้งหมดใช้งานได้จริง</div>
+            <h2 className="v12-h2">เลือกเครื่องมือและบริการที่ต้องการใช้งาน</h2>
+          </div>
+          {planResults && (
+            <button type="button" className="v12-link-btn" onClick={() => onNavigate('today')}>
+              ผลตรวจแผนจริง {planResults.summary.executed_count} ไม้ (Win+BE {planResults.summary.win_or_be_pct}%) ↗
+            </button>
+          )}
+        </div>
+        <div className="v12-top-kpis" style={{ marginTop: 12 }}>
+          {SERVICE_MENU_ITEMS.map((svc) => (
+            <button
+              key={svc.id}
+              type="button"
+              className="v12-top-kpi"
+              style={{ textAlign: 'left', cursor: 'pointer' }}
+              onClick={() => onNavigate(svc.id)}
+            >
+              <span className="v12-nav-dd-icon" style={{ marginBottom: 6 }}>{svc.icon}</span>
+              <b style={{ fontSize: 14, color: 'var(--v12-ink)' }}>{svc.title}</b>
+              <span className="v12-muted tiny" style={{ lineHeight: 1.4 }}>{svc.desc}</span>
+            </button>
+          ))}
+        </div>
       </section>
 
       {/* 2. QUICK TASK RAIL (4 CORE USER WORKFLOWS) */}

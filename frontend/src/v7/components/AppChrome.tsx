@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, LayoutGrid, LogIn, LogOut, Moon, RefreshCw, ShieldCheck, Sun, TrendingUp, User, X } from 'lucide-react';
 import { usePrefs, type Persona } from '../prefs';
-import { isNavActive, navFor, type NavDef, type PageKey } from '../nav';
+import { isNavActive, navFor, SERVICE_MENU_ITEMS, type NavDef, type PageKey } from '../nav';
+import { useDeskLevels } from '../../v12/hooks';
 import { fmt2 } from '../lib/format';
 import { computeMacroBias } from '../lib/macroBias';
 import { currentSession, goldMarketState, ictClock, ictHm, useNow } from '../../v8/lib/market';
@@ -83,6 +84,7 @@ export const TopBar: React.FC<TopBarProps> = ({ page, onNavigate, isAdmin, user,
   const nav = navFor(persona, isAdmin);
   const [moreOpen, setMoreOpen] = useState(false);
   const [megaOpen, setMegaOpen] = useState<MegaKey | null>(null);
+  const [servicesOpen, setServicesOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
   const navRef = useRef<HTMLElement | null>(null);
   const closeTimer = useRef<number | null>(null);
@@ -99,7 +101,7 @@ export const TopBar: React.FC<TopBarProps> = ({ page, onNavigate, isAdmin, user,
     if (!moreOpen && !megaOpen) return;
     const h = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setMoreOpen(false);
-      if (navRef.current && !navRef.current.contains(e.target as Node)) setMegaOpen(null);
+      if (navRef.current && !navRef.current.contains(e.target as Node)) { setMegaOpen(null); setServicesOpen(false); }
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -113,7 +115,7 @@ export const TopBar: React.FC<TopBarProps> = ({ page, onNavigate, isAdmin, user,
       document.removeEventListener('mousedown', h);
       document.removeEventListener('keydown', onKey);
     };
-  }, [moreOpen, megaOpen]);
+  }, [moreOpen, megaOpen, servicesOpen]);
 
   const moreActive = nav.more.some((m) => m.id === page);
 
@@ -130,32 +132,69 @@ export const TopBar: React.FC<TopBarProps> = ({ page, onNavigate, isAdmin, user,
 
         <nav className="v7-tabs" ref={navRef} aria-label="เมนูหลัก" onMouseLeave={scheduleClose} onMouseEnter={cancelClose}>
           {nav.primary.map((it) => {
-            const megaKind: MegaKey | null = it.id === 'plan' ? 'analyze' : it.id === 'tools' ? 'toolkit' : null;
-            const isOpen = megaKind !== null && megaOpen === megaKind;
+            const isServices = it.id === 'today';
+            const megaKind: MegaKey | null = it.id === 'tools' ? 'toolkit' : null;
+            const isOpen = isServices ? servicesOpen : megaKind !== null && megaOpen === megaKind;
             return (
               <div
                 key={it.id}
-                className="v10-nav-slot"
+                className={isServices ? 'v10-nav-slot v12-nav-dd-wrap' : 'v10-nav-slot'}
                 onMouseEnter={() => {
                   cancelClose();
-                  if (megaKind) setMegaOpen(megaKind);
-                  else setMegaOpen(null);
+                  if (isServices) {
+                    setServicesOpen(true);
+                    setMegaOpen(null);
+                  } else if (megaKind) {
+                    setMegaOpen(megaKind);
+                    setServicesOpen(false);
+                  } else {
+                    setMegaOpen(null);
+                    setServicesOpen(false);
+                  }
                 }}
               >
                 <button
                   className={`v7-tab ${isNavActive(it, page) ? 'on' : ''} ${isOpen ? 'mega-open' : ''}`}
-                  aria-expanded={megaKind ? isOpen : undefined}
-                  aria-haspopup={megaKind ? 'menu' : undefined}
+                  aria-expanded={isServices || megaKind ? isOpen : undefined}
+                  aria-haspopup={isServices || megaKind ? 'menu' : undefined}
                   onClick={() => {
-                    onNavigate(it.id);
-                    setMegaOpen(null);
+                    if (isServices) {
+                      setServicesOpen((v) => !v);
+                      setMegaOpen(null);
+                    } else {
+                      onNavigate(it.id);
+                      setMegaOpen(null);
+                      setServicesOpen(false);
+                    }
                   }}
                 >
                   {it.icon}
                   <span>{it.label}</span>
-                                    {megaKind && <ChevronDown size={13} className={`v10-chev ${isOpen ? 'rot' : ''}`} />}
+                  {(isServices || megaKind) && <ChevronDown size={13} className={`v10-chev ${isOpen ? 'rot' : ''}`} />}
                 </button>
-                {isOpen && megaKind && (
+                {isServices && servicesOpen && (
+                  <div className="v12-nav-dd-panel" role="menu" onMouseEnter={cancelClose} onMouseLeave={scheduleClose}>
+                    {SERVICE_MENU_ITEMS.map((svc) => (
+                      <button
+                        key={svc.id}
+                        type="button"
+                        role="menuitem"
+                        className={`v12-nav-dd-item ${page === svc.id ? 'on' : ''}`}
+                        onClick={() => {
+                          onNavigate(svc.id);
+                          setServicesOpen(false);
+                        }}
+                      >
+                        <span className="v12-nav-dd-icon">{svc.icon}</span>
+                        <span className="v12-nav-dd-text">
+                          <b>{svc.title}</b>
+                          <small>{svc.desc}</small>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {!isServices && isOpen && megaKind && (
                   <div className="v10-mega-anchor" onMouseEnter={cancelClose} onMouseLeave={scheduleClose}>
                     <MegaMenu
                       kind={megaKind}
@@ -227,13 +266,14 @@ const Chg: React.FC<{ v?: number | null }> = ({ v }) =>
 export const Ticker: React.FC<TickerProps> = ({ quote, termData, lastTickAt, thaiGoldCtx }) => {
   const now = useNow(1000);
   const gm = termData?.global_macro;
-  const price = num(quote?.price ?? termData?.market?.price);
+  const { data: deskFallback } = useDeskLevels();
+  const price = num(quote?.price ?? termData?.market?.price ?? deskFallback?.spot_live ?? termData?.morning_intel?.spot_ref);
   const dxy = quote?.dxy ?? gm?.dxy;
   const us10y = quote?.us10y ?? gm?.us10y;
   const vix = quote?.vix ?? gm?.vix;
   const silver = quote?.silver ?? gm?.silver;
-  const usdthb = num(quote?.usdthb ?? gm?.usdthb);
-  const thaiSell = num(thaiGoldCtx?.anchorSell || (quote?.thai_gold ?? gm?.thai_gold)?.bar_sell);
+  const usdthb = num(quote?.usdthb ?? gm?.usdthb ?? deskFallback?.thai_gold?.usd_thb);
+  const thaiSell = num(thaiGoldCtx?.anchorSell || (quote?.thai_gold ?? gm?.thai_gold)?.bar_sell || deskFallback?.thai_gold?.bar_sell);
   const thaiTip = thaiGoldCtx?.brokers?.length
     ? `ค่ากลางโบรคไทย (${thaiGoldCtx.brokers.map((b) => b.short).join(' · ')}): รับซื้อ ${thaiGoldCtx.anchorBuy.toLocaleString('en-US')} / ขายออก ${thaiGoldCtx.anchorSell.toLocaleString('en-US')} บาท`
     : 'ทองแท่งไทย 96.5%';
@@ -321,7 +361,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ page, onNavigate, isAdmin 
         {nav.mobileMore.length > 0 && (
           <button className={moreActive || open ? 'on' : ''} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
             <LayoutGrid size={18} />
-            <span>ผู้ดูแล</span>
+            <span>เมนู</span>
           </button>
         )}
       </nav>

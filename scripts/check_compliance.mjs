@@ -53,6 +53,10 @@ const PUBLIC_FEEDS = [
   'frontend/public/calendar.json',
   'frontend/public/news_wire.json',
   'frontend/public/video_briefs.json',
+  'frontend/public/desk_levels.json',
+  'frontend/public/round_history.json',
+  'frontend/public/plan_results.json',
+  'frontend/public/news_impact_stats.json',
   'frontend/public/history/daily_history.json',
 ];
 const files = [];

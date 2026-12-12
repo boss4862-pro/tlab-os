@@ -4,7 +4,7 @@ import { serviceClient } from '../_shared/db.ts';
 import { HttpError, json, readJson, requireMethod, requireSharedSecret, serve } from '../_shared/http.ts';
 import { findBlockedWording } from '../_shared/safety.ts';
 
-const FEED_KEYS = ['market_state', 'morning_intel', 'calendar', 'macro_snapshot', 'liquidity_map', 'smart_money', 'daily_history', 'news_wire', 'video_briefs'];
+const FEED_KEYS = ['market_state', 'morning_intel', 'calendar', 'macro_snapshot', 'liquidity_map', 'smart_money', 'daily_history', 'news_wire', 'video_briefs', 'desk_levels', 'round_history', 'plan_results', 'news_impact_stats'];
 const ROUNDS = ['morning', 'london', 'postnews'];
 
 serve(async (req) => {

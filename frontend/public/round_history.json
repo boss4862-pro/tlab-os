@@ -1,0 +1,408 @@
+{
+  "schema": "tlab-round-history-v1",
+  "member_safe": true,
+  "updated_at_ict": "2026-12-12 07:17",
+  "count": 12,
+  "diff_from_prev": {
+    "current_round_id": "2026-12-12:morning",
+    "current_label_th": "2026-12-12 · รอบเช้า (07:00)",
+    "prev_round_id": "2026-12-11:postnews",
+    "prev_label_th": "2026-12-11 · รอบดึก / หลังข่าว (21:00)",
+    "spot_delta": 15.23,
+    "pivot_delta": 39.95,
+    "resistance_delta": -98.88,
+    "support_delta": -36.88,
+    "weekly_1sd_delta": -21.7,
+    "bull_pct_delta": 0,
+    "buy_zone_delta": null,
+    "sell_zone_delta": null
+  },
+  "rounds": [
+    {
+      "id": "2026-12-12:morning",
+      "date_ict": "2026-12-12",
+      "round": "morning",
+      "round_label_th": "รอบเช้า (07:00)",
+      "updated_at_ict": "2026-12-12 07:17",
+      "spot_ref": 3729.28,
+      "bull_pct": 55,
+      "bear_pct": 45,
+      "market_regime": "SIDEWAYS",
+      "headline_hook": "ทองดีดกลับเหนือ $3,729 ก่อนปิดสัปดาห์ บอนด์ยีลด์ถอย-น้ำมันร่วง หนุนเปิดสัปดาห์หน้า",
+      "daily_bias": "ตลาดโลกปิดเสาร์-อาทิตย์ (NO TRADE) · น้ำหนักฟื้นตัวระยะสั้น 50% / 50% เตรียมโซนเปิดวันจันทร์",
+      "pivot": 3732.19,
+      "resistance_1": 3743.76,
+      "support_1": 3645.78,
+      "weekly_1sd_move": 4.92,
+      "buy_zone": null,
+      "sell_zone": null,
+      "thai_gold_bar": "รับซื้อ 59,550 / ขายออก 59,750 บาท"
+    },
+    {
+      "id": "2026-12-11:postnews",
+      "date_ict": "2026-12-11",
+      "round": "postnews",
+      "round_label_th": "รอบดึก / หลังข่าว (21:00)",
+      "updated_at_ict": "2026-12-11 21:47",
+      "spot_ref": 3714.05,
+      "bull_pct": 55,
+      "bear_pct": 45,
+      "market_regime": "HIGH_VOL",
+      "headline_hook": "ทองดีดแรงจาก $3,641 แล้วสะบัด $34 กลางดึก แผนรอบค่ำนี้ต้องดักโซนไหน",
+      "daily_bias": "แกว่งตัวในกรอบ $3,685–$3,745 หลังสะบัด $34.64 คุมความเสี่ยง 0.5x เพราะ GVZ 30.90",
+      "pivot": 3692.24,
+      "resistance_1": 3842.64,
+      "support_1": 3682.66,
+      "weekly_1sd_move": 26.62,
+      "buy_zone": {
+        "low": 3685,
+        "high": 3693,
+        "mid": 3689,
+        "sl": 3670,
+        "tps": []
+      },
+      "sell_zone": {
+        "low": 3736,
+        "high": 3744,
+        "mid": 3740,
+        "sl": 3760,
+        "tps": []
+      },
+      "thai_gold_bar": ""
+    },
+    {
+      "id": "2026-12-11:london",
+      "date_ict": "2026-12-11",
+      "round": "london",
+      "round_label_th": "รอบลอนดอน (14:00)",
+      "updated_at_ict": "2026-12-11 14:27",
+      "spot_ref": 3675.33,
+      "bull_pct": 55,
+      "bear_pct": 45,
+      "market_regime": "HIGH_VOL",
+      "headline_hook": "แผนเช้ายังใช้ได้ แต่ปรับโซนรับแรงเหวี่ยง หลังดอลลาร์แข็งกดทองจ่อปิดสัปดาห์ลบ",
+      "daily_bias": "แผนเช้ายังใช้ได้ · น้ำหนักฝั่งลง 65% เปิด 3 กลยุทธ์ (SL >= 0.8x ATR · M15_CONFIRM · 0.5x)",
+      "pivot": 3658.88,
+      "resistance_1": 3836.51,
+      "support_1": 3676.53,
+      "weekly_1sd_move": 68.11,
+      "buy_zone": {
+        "low": 3604,
+        "high": 3614,
+        "mid": 3609,
+        "sl": 3589,
+        "tps": []
+      },
+      "sell_zone": {
+        "low": 3676,
+        "high": 3684,
+        "mid": 3680,
+        "sl": 3700,
+        "tps": []
+      },
+      "thai_gold_bar": "รับซื้อ 58,850 / ขายออก 59,050 บาท (ครั้งที่ 22 · 13:46 น.)"
+    },
+    {
+      "id": "2026-12-11:morning",
+      "date_ict": "2026-12-11",
+      "round": "morning",
+      "round_label_th": "รอบเช้า (07:00)",
+      "updated_at_ict": "2026-12-11 07:37",
+      "spot_ref": 3659.82,
+      "bull_pct": 55,
+      "bear_pct": 45,
+      "market_regime": "HIGH_VOL",
+      "headline_hook": "ดอลลาร์พุ่งสวน ทองร่วงเกือบ 4% จุดนี้คือกับดักล้างไส้หรือจุดกลับตัวขาลง?",
+      "daily_bias": "น้ำหนักฝั่งลง 65% เปิด 3 กลยุทธ์ (ถ่าง SL พ้นระยะสวิง + ลดขนาดไม้ 0.5x รวม 1.5x)",
+      "pivot": 3670.38,
+      "resistance_1": 3841.97,
+      "support_1": 3681.99,
+      "weekly_1sd_move": 67.86,
+      "buy_zone": {
+        "low": 3624,
+        "high": 3632,
+        "mid": 3628,
+        "sl": 3606,
+        "tps": [
+          3668,
+          3692,
+          3720
+        ]
+      },
+      "sell_zone": {
+        "low": 3668,
+        "high": 3674,
+        "mid": 3671,
+        "sl": 3692,
+        "tps": [
+          3636,
+          3616
+        ]
+      },
+      "thai_gold_bar": "รับซื้อ 60,350 / ขายออก 60,550 บาท"
+    },
+    {
+      "id": "2026-12-10:postnews",
+      "date_ict": "2026-12-10",
+      "round": "postnews",
+      "round_label_th": "รอบดึก / หลังข่าว (21:00)",
+      "updated_at_ict": "2026-12-10 21:00",
+      "spot_ref": 3784.28,
+      "bull_pct": 55,
+      "bear_pct": 45,
+      "market_regime": "SIDEWAYS",
+      "headline_hook": "CPI ออกตามนัด 3.7% แต่ทองยังเลือกทางไม่ได้! ชนกำแพง $3,795 แล้วถอยกลับฐาน",
+      "daily_bias": "กรอบแกว่งตัวหลังข่าว CPI · น้ำหนักฝั่งขึ้น 55% · รอแท่ง 15 นาทียืนยัน คุมไม้ 0.5x",
+      "pivot": 3779,
+      "resistance_1": 3795,
+      "support_1": 3775,
+      "weekly_1sd_move": null,
+      "buy_zone": {
+        "low": 3748,
+        "high": 3755,
+        "mid": 3751.5,
+        "sl": 3736,
+        "tps": []
+      },
+      "sell_zone": {
+        "low": 3793,
+        "high": 3799,
+        "mid": 3796,
+        "sl": 3806,
+        "tps": []
+      },
+      "thai_gold_bar": "รับซื้อ 60,350 / ขายออก 60,550 บาท"
+    },
+    {
+      "id": "2026-12-10:london",
+      "date_ict": "2026-12-10",
+      "round": "london",
+      "round_label_th": "รอบลอนดอน (14:00)",
+      "updated_at_ict": "2026-12-10 14:00",
+      "spot_ref": 3775.98,
+      "bull_pct": 55,
+      "bear_pct": 45,
+      "market_regime": "HIGH_VOL",
+      "headline_hook": "ทองสะบัดแรง $104 หลังเฟดขึ้นดอกเบี้ย! เช็กแผนรอบบ่ายก่อนลุย CPI คืนนี้ 20:30 น.",
+      "daily_bias": "แผนเช้าเป็นโมฆะ · ระยะสั้นให้น้ำหนักฝั่งลง 55% (รอแท่ง M15 ยืนยัน · คุมไม้ 0.5x ก่อน CPI คืนนี้ 20:30 น.)",
+      "pivot": 3779,
+      "resistance_1": 3796,
+      "support_1": 3749,
+      "weekly_1sd_move": null,
+      "buy_zone": {
+        "low": 3746,
+        "high": 3753,
+        "mid": 3749.5,
+        "sl": 3726,
+        "tps": []
+      },
+      "sell_zone": {
+        "low": 3785,
+        "high": 3793,
+        "mid": 3789,
+        "sl": 3805,
+        "tps": []
+      },
+      "thai_gold_bar": "รับซื้อ 60,350 / ขายออก 60,550 บาท"
+    },
+    {
+      "id": "2026-12-10:morning",
+      "date_ict": "2026-12-10",
+      "round": "morning",
+      "round_label_th": "รอบเช้า (07:00)",
+      "updated_at_ict": "2026-12-10 07:33",
+      "spot_ref": 3823.56,
+      "bull_pct": 55,
+      "bear_pct": 45,
+      "market_regime": "TREND",
+      "headline_hook": "เฟดขึ้นดอกเบี้ยตามนัด แต่ทองดีดกลับเหนือ $3,814 คืนนี้จับตาเงินเฟ้อ CPI",
+      "daily_bias": "น้ำหนักฝั่งขึ้น 65% เปิด 3 กลยุทธ์ (ลดความเสี่ยง 0.5x ต่อแผน รวม 1.5x)",
+      "pivot": 3834.62,
+      "resistance_1": 3866.56,
+      "support_1": 3725.36,
+      "weekly_1sd_move": 97.1,
+      "buy_zone": {
+        "low": 3808,
+        "high": 3814,
+        "mid": 3811,
+        "sl": 3793,
+        "tps": [
+          3838,
+          3852
+        ]
+      },
+      "sell_zone": {
+        "low": 3852,
+        "high": 3858,
+        "mid": 3855,
+        "sl": 3872,
+        "tps": [
+          3828,
+          3812,
+          3794
+        ]
+      },
+      "thai_gold_bar": "รับซื้อ 60,500 / ขายออก 60,700 บาท"
+    },
+    {
+      "id": "2026-12-09:london",
+      "date_ict": "2026-12-09",
+      "round": "london",
+      "round_label_th": "รอบลอนดอน (14:00)",
+      "updated_at_ict": "2026-12-09 14:00",
+      "spot_ref": 3765.04,
+      "bull_pct": 55,
+      "bear_pct": 45,
+      "market_regime": "SIDEWAYS",
+      "headline_hook": "ทำเนียบขาวกดดันลดดอกเบี้ย สวนทางตลาดแทงเฟดขึ้นดอกเบี้ย 98.85% คืนนี้ ทองโลกแกว่ง $3,765 รอชี้ชะตารอบลอนดอน",
+      "daily_bias": "แผนเช้าเป็นโมฆะ · แกว่งในกรอบรอเฟด 02:00 น. น้ำหนักลง 55% เน้นเก็บสั้น Buy $3,756-$3,761 คู่ดัก Sell สไนเปอร์ $3,776-$3,782 (รอแท่ง 15 นาทียืนยัน)",
+      "pivot": 3765,
+      "resistance_1": 3771,
+      "support_1": 3756,
+      "weekly_1sd_move": null,
+      "buy_zone": {
+        "low": 3756,
+        "high": 3761,
+        "mid": 3758.5,
+        "sl": 3748,
+        "tps": []
+      },
+      "sell_zone": {
+        "low": 3776,
+        "high": 3782,
+        "mid": 3779,
+        "sl": 3792,
+        "tps": []
+      },
+      "thai_gold_bar": "รับซื้อ 60,150 / ขายออก 60,350 บาท"
+    },
+    {
+      "id": "2026-12-09:morning",
+      "date_ict": "2026-12-09",
+      "round": "morning",
+      "round_label_th": "รอบเช้า (07:00)",
+      "updated_at_ict": "2026-12-09 10:28",
+      "spot_ref": 3762.03,
+      "bull_pct": 55,
+      "bear_pct": 45,
+      "market_regime": "HIGH_VOL",
+      "headline_hook": "ทองสะบัด 2 ทางเกือบ $40! ทองไทยขยับ 15 รอบ แตะ 60,350 ก่อนเฟดตี 2",
+      "daily_bias": "น้ำหนักฝั่งลง 55% · รอเฟด 02:00 น. คุมไม้ 0.5x",
+      "pivot": 3762.22,
+      "resistance_1": 3809.79,
+      "support_1": 3762.39,
+      "weekly_1sd_move": 99.94,
+      "buy_zone": {
+        "low": 3720,
+        "high": 3726,
+        "mid": 3723,
+        "sl": 3708,
+        "tps": []
+      },
+      "sell_zone": {
+        "low": 3768,
+        "high": 3775,
+        "mid": 3771.5,
+        "sl": 3783,
+        "tps": []
+      },
+      "thai_gold_bar": "รับซื้อ 60,150 / ขายออก 60,350 บาท (ครั้งที่ 15 · 10:26 น.)"
+    },
+    {
+      "id": "2026-12-08:london",
+      "date_ict": "2026-12-08",
+      "round": "london",
+      "round_label_th": "รอบลอนดอน (14:00)",
+      "updated_at_ict": "2026-12-08 14:39",
+      "spot_ref": 3779.91,
+      "bull_pct": 55,
+      "bear_pct": 45,
+      "market_regime": "HIGH_VOL",
+      "headline_hook": "แผนเช้าเก็บเป้าครบ $3,788! ทองยืน $3,786 รอเปิดลอนดอน ขยับโซนรับลุยต่อ",
+      "daily_bias": "แผนเช้ายังใช้ได้ · น้ำหนักฝั่งขึ้น 55% แกว่งตัวรอเฟด ปรับโซนเก็บสั้น Buy $3,772-$3,778",
+      "pivot": 3774.82,
+      "resistance_1": 3817.31,
+      "support_1": 3741.11,
+      "weekly_1sd_move": 113.67,
+      "buy_zone": {
+        "low": 3772,
+        "high": 3778,
+        "mid": 3775,
+        "sl": 3758,
+        "tps": []
+      },
+      "sell_zone": {
+        "low": 3808,
+        "high": 3816,
+        "mid": 3812,
+        "sl": 3828,
+        "tps": []
+      },
+      "thai_gold_bar": "รับซื้อ 60,600 / ขายออก 60,800 บาท (ประกาศล่าสุด 8 ธ.ค. 13:57 น.)"
+    },
+    {
+      "id": "2026-12-08:morning",
+      "date_ict": "2026-12-08",
+      "round": "morning",
+      "round_label_th": "รอบเช้า (07:00)",
+      "updated_at_ict": "2026-12-08 07:00",
+      "spot_ref": 3769.23,
+      "bull_pct": 55,
+      "bear_pct": 45,
+      "market_regime": "SIDEWAYS",
+      "headline_hook": "จีนตุนทองคำเพิ่มเป็นเดือนที่ 25 ติดต่อกัน แต่ทำไมทองโลกยังดีดไม่ผ่าน $3,800?",
+      "daily_bias": "แกว่งในกรอบรอผลเฟด น้ำหนักขึ้น 60% เน้นเก็บสั้น Buy $3,758-$3,765 (รอยืนยัน 15 นาที) คู่ดัก Sell สไนเปอร์ $3,787.5-$3,793.5",
+      "pivot": 3766,
+      "resistance_1": 3776,
+      "support_1": 3757,
+      "weekly_1sd_move": null,
+      "buy_zone": {
+        "low": 3758,
+        "high": 3765,
+        "mid": 3761.5,
+        "sl": 3747,
+        "tps": []
+      },
+      "sell_zone": {
+        "low": 3787.5,
+        "high": 3793.5,
+        "mid": 3790.5,
+        "sl": 3803,
+        "tps": []
+      },
+      "thai_gold_bar": "รับซื้อ 60,400 / ขายออก 60,600 บาท"
+    },
+    {
+      "id": "2026-12-07:postnews",
+      "date_ict": "2026-12-07",
+      "round": "postnews",
+      "round_label_th": "รอบดึก / หลังข่าว (21:00)",
+      "updated_at_ict": "2026-12-07 21:19",
+      "spot_ref": 3759.33,
+      "bull_pct": 55,
+      "bear_pct": 45,
+      "market_regime": "HIGH_VOL",
+      "headline_hook": "ไม่มีข่าวแรงสหรัฐฯ แต่ทองร่วงเฉียด $30 แตะ $3,753... แผนลอนดอนยังใช้ได้หรือต้องปรับเกม?",
+      "daily_bias": "แผนรอบลอนดอนยังใช้ได้ (เข้าโซน Sell $3,775-$3,785 และย่อแตะ $3,753) · รอบดึกเน้น 3 กลยุทธ์คุมไม้ละ 0.5x",
+      "pivot": 3781.64,
+      "resistance_1": 3803.73,
+      "support_1": 3635.83,
+      "weekly_1sd_move": 129.81,
+      "buy_zone": {
+        "low": 3715,
+        "high": 3724,
+        "mid": 3719.5,
+        "sl": 3700,
+        "tps": []
+      },
+      "sell_zone": {
+        "low": 3768,
+        "high": 3776,
+        "mid": 3772,
+        "sl": 3788,
+        "tps": []
+      },
+      "thai_gold_bar": "รับซื้อ 60,400 / ขายออก 60,600 บาท (ปิดตลาด 7 ธ.ค. 17:19 น. ลดลง 350 บาท)"
+    }
+  ]
+}
