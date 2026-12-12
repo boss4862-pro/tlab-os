@@ -1,0 +1,241 @@
+/* ==========================================================================
+   TLaB OS v13 — Warm Ivory Cream x Burnished Gold + Obsidian Velvet Dark
+   Calibrated with UI/UX Pro Max (WCAG AA >= 4.5:1, zero neon, quiet luxury)
+   Loaded last in App.tsx so every page inherits both luxury themes cleanly.
+   ========================================================================== */
+
+:root,
+html[data-theme="light"],
+:root[data-visual][data-theme="light"] {
+  --v13-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Light Mode: Warm Ivory Cream x Burnished Gold */
+  --v11-canvas: #faf5eb;
+  --v11-surface: #fffdf9;
+  --v11-surface-2: #f2e9d8;
+  --v11-surface-3: #e7dac2;
+  --v11-ink: #1c1711;
+  --v11-ink-2: #4a3f31;
+  --v11-muted: #736552;
+  --v11-border: rgba(94, 72, 34, 0.12);
+  --v11-border-strong: rgba(94, 72, 34, 0.24);
+  --v11-gold: #b58420;
+  --v11-gold-text: #835b0d;
+  --v11-gold-hover: #976c14;
+  --v11-gold-bg: rgba(181, 132, 32, 0.11);
+  --v11-gold-border: rgba(181, 132, 32, 0.30);
+  --v11-cta-bg: #1c1711;
+  --v11-cta-ink: #faf5eb;
+  --v11-cta-hover: #2e261c;
+  --v11-bull: #0e7c57;
+  --v11-bull-bg: rgba(14, 124, 87, 0.10);
+  --v11-bear: #b92d3a;
+  --v11-bear-bg: rgba(185, 45, 58, 0.10);
+  --v11-shadow-sm: 0 1px 2px rgba(42, 31, 14, 0.05);
+  --v11-shadow-md: 0 2px 6px rgba(42, 31, 14, 0.05), 0 14px 32px -18px rgba(68, 49, 18, 0.18);
+  --v11-shadow-lg: 0 4px 12px rgba(42, 31, 14, 0.06), 0 24px 48px -20px rgba(68, 49, 18, 0.22);
+
+  --v12-bg: #faf5eb;
+  --v12-surface: #fffdf9;
+  --v12-surface-2: #f2e9d8;
+  --v12-ink: #1c1711;
+  --v12-ink-2: #4a3f31;
+  --v12-muted: #736552;
+  --v12-border: rgba(94, 72, 34, 0.12);
+  --v12-border-strong: rgba(94, 72, 34, 0.24);
+  --v12-gold: #b58420;
+  --v12-gold-bg: rgba(181, 132, 32, 0.11);
+  --v12-gold-border: rgba(181, 132, 32, 0.30);
+  --v12-bull: #0e7c57;
+  --v12-bull-bg: rgba(14, 124, 87, 0.10);
+  --v12-bear: #b92d3a;
+  --v12-bear-bg: rgba(185, 45, 58, 0.10);
+  --v12-cta: #1c1711;
+  --v12-cta-ink: #faf5eb;
+  --v12-shadow: var(--v11-shadow-md);
+
+  --bg: var(--v11-canvas);
+  --paper: var(--v11-surface);
+  --surface: var(--v11-surface);
+  --surface-2: var(--v11-surface-2);
+  --surface-3: var(--v11-surface-3);
+  --surface-tint: var(--v11-surface);
+  --card: var(--v11-surface);
+  --fg: var(--v11-ink);
+  --fg-2: var(--v11-ink-2);
+  --ink: var(--v11-ink);
+  --text: var(--v11-ink);
+  --muted: var(--v11-muted);
+  --line: var(--v11-border);
+  --border: var(--v11-border);
+  --border-strong: var(--v11-border-strong);
+  --gold: var(--v11-gold);
+  --gold-hover: var(--v11-gold-hover);
+  --gold-soft: var(--v11-gold-bg);
+  --gold-line: var(--v11-gold-border);
+  --green: var(--v11-bull);
+  --green-soft: var(--v11-bull-bg);
+  --red: var(--v11-bear);
+  --red-soft: var(--v11-bear-bg);
+  --shadow: var(--v11-shadow-md);
+  --shadow-lg: var(--v11-shadow-lg);
+  --chart-bg: #fffdf9;
+  --v9-nav-bg: rgba(255, 253, 249, 0.88);
+  --v9-nav-shadow: 0 8px 30px rgba(68, 49, 18, 0.08), 0 1px 2px rgba(68, 49, 18, 0.05);
+  --v13-gold-grad: linear-gradient(135deg, #d9b14e 0%, #b58420 55%, #8f6512 100%);
+  --v13-ambient: radial-gradient(960px 440px at 82% -12%, rgba(212, 175, 55, 0.12), transparent 62%);
+}
+
+html[data-theme="dark"],
+:root[data-visual][data-theme="dark"] {
+  /* Dark Mode: Obsidian Velvet x Champagne Bullion Gold */
+  --v11-canvas: #090a0d;
+  --v11-surface: #111318;
+  --v11-surface-2: #171a22;
+  --v11-surface-3: #212530;
+  --v11-ink: #f8f4ec;
+  --v11-ink-2: #cbc3b4;
+  --v11-muted: #90887a;
+  --v11-border: rgba(240, 212, 138, 0.11);
+  --v11-border-strong: rgba(240, 212, 138, 0.24);
+  --v11-gold: #e6c05a;
+  --v11-gold-text: #f0ce6e;
+  --v11-gold-hover: #f3d170;
+  --v11-gold-bg: rgba(230, 192, 90, 0.13);
+  --v11-gold-border: rgba(230, 192, 90, 0.30);
+  --v11-cta-bg: #e6c05a;
+  --v11-cta-ink: #0c0d10;
+  --v11-cta-hover: #f4d273;
+  --v11-bull: #27c58b;
+  --v11-bull-bg: rgba(39, 197, 139, 0.13);
+  --v11-bear: #f05864;
+  --v11-bear-bg: rgba(240, 88, 100, 0.13);
+  --v11-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --v11-shadow-md: 0 2px 10px rgba(0, 0, 0, 0.42), 0 16px 36px -18px rgba(0, 0, 0, 0.65);
+  --v11-shadow-lg: 0 6px 18px rgba(0, 0, 0, 0.50), 0 28px 56px -22px rgba(0, 0, 0, 0.78);
+
+  --v12-bg: #090a0d;
+  --v12-surface: #111318;
+  --v12-surface-2: #171a22;
+  --v12-ink: #f8f4ec;
+  --v12-ink-2: #cbc3b4;
+  --v12-muted: #90887a;
+  --v12-border: rgba(240, 212, 138, 0.11);
+  --v12-border-strong: rgba(240, 212, 138, 0.24);
+  --v12-gold: #e6c05a;
+  --v12-gold-bg: rgba(230, 192, 90, 0.13);
+  --v12-gold-border: rgba(230, 192, 90, 0.30);
+  --v12-bull: #27c58b;
+  --v12-bull-bg: rgba(39, 197, 139, 0.13);
+  --v12-bear: #f05864;
+  --v12-bear-bg: rgba(240, 88, 100, 0.13);
+  --v12-cta: #e6c05a;
+  --v12-cta-ink: #0c0d10;
+  --v12-shadow: var(--v11-shadow-md);
+
+  --bg: var(--v11-canvas);
+  --paper: var(--v11-surface);
+  --surface: var(--v11-surface);
+  --surface-2: var(--v11-surface-2);
+  --surface-3: var(--v11-surface-3);
+  --surface-tint: var(--v11-surface);
+  --card: var(--v11-surface);
+  --fg: var(--v11-ink);
+  --fg-2: var(--v11-ink-2);
+  --ink: var(--v11-ink);
+  --text: var(--v11-ink);
+  --muted: var(--v11-muted);
+  --line: var(--v11-border);
+  --border: var(--v11-border);
+  --border-strong: var(--v11-border-strong);
+  --gold: var(--v11-gold);
+  --gold-hover: var(--v11-gold-hover);
+  --gold-soft: var(--v11-gold-bg);
+  --gold-line: var(--v11-gold-border);
+  --green: var(--v11-bull);
+  --green-soft: var(--v11-bull-bg);
+  --red: var(--v11-bear);
+  --red-soft: var(--v11-bear-bg);
+  --shadow: var(--v11-shadow-md);
+  --shadow-lg: var(--v11-shadow-lg);
+  --chart-bg: #101218;
+  --v9-nav-bg: rgba(17, 19, 24, 0.86);
+  --v9-nav-shadow: 0 14px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(240, 212, 138, 0.12);
+  --v13-gold-grad: linear-gradient(135deg, #f5d781 0%, #dfb445 55%, #b88b22 100%);
+  --v13-ambient: radial-gradient(960px 460px at 80% -12%, rgba(230, 192, 90, 0.085), transparent 64%);
+}
+
+/* Subtle luxury ambient canvas */
+body,
+.v7-shell {
+  background-color: var(--v11-canvas) !important;
+  background-image: var(--v13-ambient) !important;
+  background-attachment: fixed;
+  transition: background-color 220ms var(--v13-ease), color 220ms var(--v13-ease);
+}
+
+/* Frosted architectural top bar in both Cream & Obsidian modes */
+.v7-top {
+  background: var(--v9-nav-bg) !important;
+  backdrop-filter: blur(14px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+  border-bottom: 1px solid var(--v11-border) !important;
+  box-shadow: var(--v9-nav-shadow) !important;
+}
+
+/* Card surface luxury polish + subtle gold hairline on hover */
+.card-v7,
+.v9-card,
+.v12-card,
+.v8-card {
+  background: var(--v11-surface);
+  border-color: var(--v11-border);
+  transition: border-color 180ms var(--v13-ease), box-shadow 200ms var(--v13-ease), transform 200ms var(--v13-ease);
+}
+
+.card-v7:hover,
+.v9-card:hover,
+.v12-card:hover {
+  border-color: var(--v11-gold-border);
+}
+
+/* Primary button luxury styling & guaranteed 44px touch target */
+.btn-v7.primary,
+.v9-btn-primary,
+.v12-btn-primary {
+  background: var(--v11-cta-bg) !important;
+  color: var(--v11-cta-ink) !important;
+  border: 1px solid var(--v11-gold-border) !important;
+  cursor: pointer;
+  min-height: 44px;
+  transition: transform 160ms var(--v13-ease), background-color 160ms var(--v13-ease), box-shadow 180ms var(--v13-ease);
+}
+
+.btn-v7.primary:hover,
+.v9-btn-primary:hover,
+.v12-btn-primary:hover {
+  background: var(--v11-cta-hover) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px -10px rgba(181, 132, 32, 0.45);
+}
+
+/* Accessible focus ring & smooth reduced motion */
+button,
+a,
+[role="button"],
+[role="tab"] {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--v11-gold) !important;
+  outline-offset: 2px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

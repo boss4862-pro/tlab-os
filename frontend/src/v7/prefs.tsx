@@ -54,7 +54,7 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     root.setAttribute('data-theme', effectiveTheme);
     root.setAttribute('data-persona', persona);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', effectiveTheme === 'dark' ? '#080a0f' : '#f3f3f3');
+    if (meta) meta.setAttribute('content', effectiveTheme === 'dark' ? '#090a0d' : '#faf5eb');
   }, [visual, effectiveTheme, persona]);
 
   // Kept for compatibility: the terminal skin was retired in v8.

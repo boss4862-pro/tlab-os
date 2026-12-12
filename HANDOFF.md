@@ -1,3 +1,13 @@
+## 2026-12-12 — TLaB OS v13 Luxury Cream-Gold + Obsidian Velvet Dual Theme & Real-Time Meta Comment-to-DM Webhook (@Head)
+- **Frontend Theme Upgrade (rontend/src/v13/luxury-cream-gold.css, rontend/src/App.tsx, rontend/src/v7/prefs.tsx):**
+  - Added v13 dual luxury palette calibrated via ui-ux-pro-max (WCAG AA >= 4.5:1): Warm Ivory Cream (#FAF5EB canvas / #FFFDF9 surface / #B58420 burnished gold) + Obsidian Velvet Dark (#090A0D canvas / #111318 satin obsidian / #E6C05A champagne gold), frosted architectural topbar, gold-hairline hover states, 44px mobile touch targets, accessible :focus-visible rings, and prefers-reduced-motion.
+- **Real-Time Meta Comment-to-DM Webhook (rontend/functions/api/meta-webhook.js, scripts/test_meta_webhook.mjs):**
+  - Added Cloudflare Pages Function at /api/meta-webhook for < 2s instant Private Reply + Public Confirm/Fallback across all 6 active TLAB keyword groups (แผน, ทอง, GAMMA, ข่าว, เครื่องมือ, YIELD), with HMAC-SHA256 X-Hub-Signature-256 verification, anti-self-reply loop guard, and zero hardcoded secrets.
+- **Verification:** 
+ode scripts/test_meta_webhook.mjs PASSED (7/7), 
+ode scripts/check_compliance.mjs PASSED (177 files, 0 leaks), 	sc -b && vite build PASSED (0 errors).
+
+---
 ## 2026-12-12 — TLaB Gold v13 Secure MT5 Investor Password Auto-Sync & Myfxbook-Grade Portfolio Analytics (@Head)
 - **Backend & Security (supabase/migrations/20261212140000_mt5_investor_analytics.sql + supabase/functions/mt5-investor-sync/index.ts):**
   - Added mt5_connections, zero-policy mt5_connection_secrets (AES-256-GCM encrypted Investor Password vault accessible only to service_role), mt5_sync_jobs, mt5_open_positions, mt5_equity_snapshots, mt5_worker_heartbeats, and extended journal_trades with deduplicated (connection_id, ticket) upsert preserving manual notes/tags/emotions.
