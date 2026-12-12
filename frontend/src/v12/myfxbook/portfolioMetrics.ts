@@ -451,9 +451,10 @@ export function computeMyfxbookMetrics(
   const nWL = wins + losses;
   if (nWL >= 6 && wins > 0 && losses > 0) {
     const P = 2 * wins * losses;
-    const denom = Math.sqrt((P * (P - nWL)) / (nWL * nWL * (nWL - 1)));
-    if (denom > 1e-9) {
-      zScore = +((nWL * (runs - 0.5) - P) / denom).toFixed(2);
+    const expectedRuns = P / nWL + 1;
+    const variance = (P * (P - nWL)) / (nWL * nWL * (nWL - 1));
+    if (variance > 1e-9) {
+      zScore = +((runs - expectedRuns) / Math.sqrt(variance)).toFixed(2);
     }
   }
   const zScoreConfidencePct = normalCdfConfidence(Math.abs(zScore));

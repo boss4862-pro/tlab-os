@@ -1173,28 +1173,29 @@ export async function parseMt5FileBrowser(content: string) {
   };
 
   if (content.includes(',') && !content.toLowerCase().includes('<table')) {
-    const lines = content.trim().split(/\r?\n/);
-    const headers = lines[0].split(',').map((h) => h.trim().toLowerCase());
+    const lines = content.replace(/^\uFEFF/, '').trim().split(/\r?\n/);
+    const headers = lines[0].split(',').map((h) => h.trim().toLowerCase().replace(/^"|"$/g, ''));
     for (let i = 1; i < lines.length; i++) {
-      const cols = lines[i].split(',').map((c) => c.trim());
+      const cols = lines[i].split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
       const row: Record<string, string> = {};
       headers.forEach((h, idx) => { row[h] = cols[idx] || ''; });
       const side = (row.type || row.side || '').toUpperCase();
       const lots = parseFloat(row.volume || row.lots || '');
       if ((side !== 'BUY' && side !== 'SELL') || !(lots > 0)) continue;
-      const entry = parseFloat(row.entry || row.price || row['open price'] || '') || 0;
-      const closed = new Date(row.closed_at || row['close time'] || '');
+      const entry = parseFloat(row.entry_price || row.entry || row.price || row['open price'] || '') || 0;
+      const exit = parseFloat(row.exit_price || row.exit || row['close price'] || '') || entry;
+      const closed = new Date(row.closed_at || row['close time'] || row.time || '');
       push(i, {
         ticket: row.ticket,
         symbol: (row.symbol || row.pair || 'XAUUSD').toUpperCase(),
         side,
         lots,
         entry,
-        exit: parseFloat(row.exit || row['close price'] || '') || entry,
+        exit,
         pnl: parseFloat(row.profit || row.pnl || '0') || 0,
         risk: parseFloat(row.risk || row.risk_usd || '') || 0,
         session: row.session,
-        setup: row.setup || 'MT5 CSV',
+        setup: row.setup || row.setup_tag || 'MT5 CSV',
         closedAt: Number.isNaN(closed.getTime()) ? undefined : closed.toISOString(),
       });
     }
