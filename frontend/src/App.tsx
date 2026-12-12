@@ -26,6 +26,7 @@ import './v9/v9-modules.css';
 import './v11/tlab-v11.css';
 import './v12/desk.css';
 import './v13/luxury-cream-gold.css';
+import './v14/editorial-gold-os.css';
 import { DataDrivenDeskPage } from './v12/DataDrivenDeskPage';
 import { AiInsightsPage } from './v12/AiInsightsPage';
 import { AutoTradeEaPage } from './v12/AutoTradeEaPage';
