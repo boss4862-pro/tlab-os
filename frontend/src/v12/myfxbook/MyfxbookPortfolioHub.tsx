@@ -267,6 +267,19 @@ export const MyfxbookPortfolioHub: React.FC<Props> = ({ livePrice, onFirewallUpd
         setJobs([]);
         setOpenPositions([]);
         setSnapshots([]);
+        if (supabase) {
+          try {
+            const cutoff = new Date(Date.now() - 2 * 60_000).toISOString();
+            const { data: hb } = await supabase
+              .from('mt5_worker_heartbeats')
+              .select('worker_id, last_seen_at')
+              .gte('last_seen_at', cutoff)
+              .limit(1);
+            setWorkerOnline(Boolean(hb && hb.length > 0));
+          } catch {
+            // Keep standby badge if heartbeat table is unavailable
+          }
+        }
       }
     } catch (err: any) {
       setLoadError(err?.message || 'โหลดข้อมูลพอร์ตไม่สำเร็จ');

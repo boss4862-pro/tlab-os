@@ -105,13 +105,14 @@ serve(async (req) => {
     if (action === 'worker-heartbeat') {
       const version = String(body.version || '1.0.0').slice(0, 24);
       const jobsProcessed = Math.max(0, Math.trunc(num(body.jobs_processed)));
-      await db.from('mt5_worker_heartbeats').upsert({
+      const { error: hbErr } = await db.from('mt5_worker_heartbeats').upsert({
         worker_id: workerId,
         status: 'online',
         version,
         jobs_processed: jobsProcessed,
         last_seen_at: new Date().toISOString(),
       });
+      if (hbErr) throw new HttpError(500, hbErr.message);
 
       // Auto-enqueue periodic sync jobs for connected accounts past their sync_interval_min
       const { data: conns } = await db
